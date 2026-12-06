@@ -1913,6 +1913,9 @@ impl Sim {
 
     /// Hang `grams` from the cloth around a vertex (spread over a 20 mm radius, like a strap or hook).
     pub fn add_weight(&mut self, id: &str, vertex: usize, grams: f64) {
+        if vertex >= self.x.len() || !grams.is_finite() {
+            return;
+        }
         let p = self.rest2d[vertex];
         let piece = self.piece_of[vertex];
         let near: Vec<usize> = (0..self.x.len()).filter(|&i| self.piece_of[i] == piece && self.rest2d[i].dist(p) < 20.0).collect();
@@ -3004,7 +3007,12 @@ impl Sim {
             let n = f[2].abs();
             let p = self.info.pieces.iter().find(|p| (p.vertex_start as usize..(p.vertex_start + p.vertex_count) as usize).contains(&i));
             let t = p.map_or(1.0, |p| p.thickness_mm) / 1000.0;
-            let allow = self.springs.first().map_or(20e6, |s| s.strength_pa) * t * 0.010;
+            let piece_idx = self.piece_of.get(i).copied();
+            let strength = piece_idx
+                .and_then(|pi| self.springs.iter().find(|s| self.piece_of.get(s.a) == Some(&pi)))
+                .or_else(|| self.springs.first())
+                .map_or(20e6, |s| s.strength_pa);
+            let allow = strength * t * 0.010;
             if n > m.max_pin_n {
                 m.max_pin_n = n;
                 m.pin_capacity_n = allow;

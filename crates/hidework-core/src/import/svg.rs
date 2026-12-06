@@ -13,7 +13,7 @@ const SVG_NS: &str = "http://www.w3.org/2000/svg";
 pub fn read(bytes: &[u8], opts: &ImportOptions, warnings: &mut Vec<String>) -> Result<(Vec<Path>, String), String> {
     let text = String::from_utf8_lossy(bytes);
     let text = text.trim_start_matches('\u{feff}');
-    let po = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
+    let po = roxmltree::ParsingOptions { allow_dtd: false, ..Default::default() };
     let doc = roxmltree::Document::parse_with_options(text, po).map_err(|e| format!("This SVG file could not be read ({e})."))?;
     let root = doc.root_element();
     if root.tag_name().name() != "svg" {

@@ -221,16 +221,20 @@ fn run(doc: &Document, ops: &[lopdf::content::Operation], ctm0: Affine, res: &[&
                             }
                         }
                         inner.extend_from_slice(res);
-                        let data = s.decompressed_content().unwrap_or_else(|_| s.content.clone());
-                        if let Ok(c) = Content::decode(&data) {
-                            run(doc, &c.operations, ctm.then_after(&mt), &inner, depth + 1, out, st);
+                        if s.content.len() <= MAX_CONTENT {
+                            let data = s.decompressed_content().unwrap_or_else(|_| s.content.clone());
+                            if data.len() <= MAX_CONTENT {
+                                if let Ok(c) = Content::decode(&data) {
+                                    run(doc, &c.operations, ctm.then_after(&mt), &inner, depth + 1, out, st);
+                                }
+                            }
                         }
                     }
                     Some(b"Image") => st.images += 1,
                     _ => {}
                 }
             }
-            "BI" | "EI" => st.images += 1,
+            "BI" => st.images += 1,
             _ => {}
         }
     }

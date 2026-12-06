@@ -263,6 +263,11 @@ fn stretch(pc: &mut Piece, axis: Axis, at: f64, by: f64) {
     for m in pc.marks.iter_mut() {
         mv(&mut m.center);
     }
+    for t in pc.tooling.iter_mut() {
+        for p in t.points.iter_mut() {
+            mv(p);
+        }
+    }
     for f in pc.folds.iter_mut() {
         let along = matches!((axis, f.orientation), (Axis::X, Orientation::Vertical) | (Axis::Y, Orientation::Horizontal));
         if along && f.position > at {
@@ -960,7 +965,7 @@ impl<'a> Ctx<'a> {
             let hand = matches!(pc.stitch.kind, StitchKind::Saddle | StitchKind::Backstitch | StitchKind::Running);
             let pitch = pc.stitch.pitch_mm;
             if hand {
-                let nearest = IRONS_MM.iter().copied().min_by(|a, b| (a - pitch).abs().partial_cmp(&(b - pitch).abs()).unwrap()).unwrap();
+                let nearest = IRONS_MM.iter().copied().min_by(|a, b| (a - pitch).abs().total_cmp(&(b - pitch).abs())).unwrap();
                 if (nearest - pitch).abs() > 0.05 {
                     let i = Issue::new("pitch", Severity::Tip, &pc.id).piece(&pc.id).text(
                         format!("Stitch spacing on {name} is unusual"),
@@ -1454,6 +1459,7 @@ impl<'a> Ctx<'a> {
         let compatible = |a: &Fastener, b: &Fastener| a.family == b.family || (a.family == "rivetHole" && matches!(b.family, "rivet" | "screw")) || (b.family == "rivetHole" && matches!(a.family, "rivet" | "screw"));
         // Candidate partners: (i, j, distance, where j should go, design) and whether found.
         let mut ok: HashSet<usize> = HashSet::new();
+        let mut paired: HashSet<(usize, usize)> = HashSet::new();
         let mut near: Vec<(usize, usize, f64, Vec2, Option<[f64; 3]>)> = Vec::new();
         const TOL: f64 = 1.5;
         const NEAR: f64 = 12.0;
@@ -1469,7 +1475,7 @@ impl<'a> Ctx<'a> {
                     let (ca, cb) = (coord(a.design, o), coord(b.design, o));
                     let (lo, hi) = (ca.min(cb), ca.max(cb));
                     let mut v: Vec<&Fold> = pc.folds.iter().filter(|f| f.orientation == o && f.position > lo + 0.5 && f.position < hi - 0.5).collect();
-                    v.sort_by(|x, y| (x.position - ca).abs().partial_cmp(&(y.position - ca).abs()).unwrap());
+                    v.sort_by(|x, y| (x.position - ca).abs().total_cmp(&(y.position - ca).abs()));
                     v
                 };
                 let (h, vt) = (between(Orientation::Horizontal), between(Orientation::Vertical));
@@ -1495,6 +1501,7 @@ impl<'a> Ctx<'a> {
                 if d <= TOL {
                     ok.insert(i);
                     ok.insert(j);
+                    paired.insert((i, j));
                     for f in &fl {
                         self.paired_folds.insert((a.piece, f.id.clone()));
                     }
@@ -1534,6 +1541,7 @@ impl<'a> Ctx<'a> {
                     if tang <= TOL + 1.0 {
                         ok.insert(i);
                         ok.insert(j);
+                        paired.insert((i, j));
                     } else if tang < NEAR {
                         let target = fb.inverse(wa);
                         let design = b.design + (target - b.comp);
@@ -1543,7 +1551,7 @@ impl<'a> Ctx<'a> {
             }
         }
         // Report near misses where neither half found its partner.
-        near.sort_by(|x, y| x.2.partial_cmp(&y.2).unwrap());
+        near.sort_by(|x, y| x.2.total_cmp(&y.2));
         let mut used = HashSet::new();
         for (i, j, d, to, world) in near {
             if ok.contains(&i) || ok.contains(&j) || used.contains(&i) || used.contains(&j) {
@@ -1590,7 +1598,7 @@ impl<'a> Ctx<'a> {
         for i in 0..fs.len() {
             for j in i + 1..fs.len() {
                 let (a, b) = (&fs[i], &fs[j]);
-                if a.family != "snap" || b.family != "snap" || a.kind == b.kind || !ok.contains(&i) || !ok.contains(&j) {
+                if a.family != "snap" || b.family != "snap" || a.kind == b.kind || !paired.contains(&(i, j)) {
                     continue;
                 }
                 if a.piece == b.piece && a.design.dist(b.design) < 1.0 {
@@ -1770,8 +1778,6 @@ impl<'a> Ctx<'a> {
     // ----- seams too thick for the thread and needle -----
 
     fn stacks(&mut self) {
-        let lace = self.p.pieces.iter().any(|pc| pc.edges.iter().any(|e| e.stitched) && craft::stitch_info(pc.stitch.kind).lace);
-        let thread = craft::thread(self.p.thread.as_deref(), lace);
         let p = self.p;
         let thick = |pc: &Piece| p.material(&pc.material_id).map_or(1.0, |m| m.thickness_mm);
         let laminate_extra = |id: &str| -> f64 {
@@ -1788,6 +1794,8 @@ impl<'a> Ctx<'a> {
             if !stitched || j.construction == Construction::Zipper {
                 continue;
             }
+            let lace = craft::stitch_info(pa.stitch.kind).lace || craft::stitch_info(pb.stitch.kind).lace;
+            let thread = craft::thread(self.p.thread.as_deref(), lace);
             let insert = j.insert_material_id.as_deref().and_then(|id| self.p.material(id)).map_or(0.0, |m| m.thickness_mm);
             let ins = match j.construction {
                 Construction::Welted => insert,

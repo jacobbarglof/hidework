@@ -7,14 +7,20 @@
 
 use hidework_core::bags::{self, BagParams, BagStyle};
 use hidework_core::bom;
+use hidework_core::costing::{self, Prices};
 use hidework_core::drape::{self, DrapeRequest};
 use hidework_core::generators::{self, StrapParams};
 use hidework_core::geom::Vec2;
+use hidework_core::hide::{self, Hide};
+use hidework_core::import::{self, ImportOptions};
 use hidework_core::model::{Piece, Project};
+use hidework_core::nest::{self, NestOptions};
 use hidework_core::pdf::{self, PageSize};
 use hidework_core::physics;
 use hidework_core::print::PrintLayout;
 use hidework_core::sim::{ObjectSpec, Prop, Sim, SimSpec};
+use hidework_core::tooling::{self, DesignRequest};
+use hidework_core::trace::{self, TraceOptions};
 use hidework_core::{arrange, compute, craft, templates};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
@@ -73,6 +79,36 @@ impl Bridge {
         match cmd {
             "compute_project" => ok(compute(&project()?)),
             "check_project" => ok(hidework_core::check::check(&project()?)),
+            "tooling_design" => ok(tooling::design(&arg::<Piece>(a, "piece")?, &arg::<DesignRequest>(a, "request")?, &arg::<String>(a, "id")?)),
+            "sim_diagnose" => {
+                let seconds = a.get("seconds").and_then(|v| v.as_f64()).unwrap_or(4.0);
+                ok(hidework_core::sim::diagnose_project(&project()?, SimSpec { resolution: 300, ..SimSpec::default() }, seconds)?)
+            }
+            "hide_presets" => ok(hide::presets()),
+            "nest_on_hide" => {
+                let p = project()?;
+                let h: Hide = arg(a, "hide")?;
+                let opts: NestOptions = a.get("options").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+                ok(nest::nest(&p, &compute(&p), &h, &opts)?)
+            }
+            "cost_project" => {
+                let p = project()?;
+                let prices: Prices = a.get("prices").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+                ok(costing::cost(&p, &compute(&p), &prices))
+            }
+            "import_pattern" => {
+                let path: String = arg(a, "path")?;
+                let bytes = std::fs::read(&path).map_err(|e| format!("Could not open {path}: {e}"))?;
+                let ext = std::path::Path::new(&path).extension().and_then(|e| e.to_str()).unwrap_or("").to_string();
+                let opts: ImportOptions = a.get("options").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+                ok(import::import_file(&bytes, &ext, &opts)?)
+            }
+            "trace_pattern" => {
+                let path: String = arg(a, "path")?;
+                let bytes = std::fs::read(&path).map_err(|e| format!("Could not open {path}: {e}"))?;
+                let opts: TraceOptions = a.get("options").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+                ok(trace::trace_image(&bytes, &opts)?)
+            }
             "list_templates" => ok(templates::list()),
             "from_template" => {
                 let id: String = arg(a, "id")?;
@@ -239,10 +275,20 @@ impl Bridge {
     }
 }
 
-fn respond(mut s: TcpStream, status: &str, kind: &str, body: &[u8]) {
+const MAX_BODY: usize = 64 << 20;
+
+fn allowed_origin(origin: &str) -> &str {
+    match origin {
+        "http://localhost:1420" | "http://127.0.0.1:1420" => origin,
+        _ => "http://localhost:1420",
+    }
+}
+
+fn respond(mut s: TcpStream, status: &str, kind: &str, origin: &str, body: &[u8]) {
     let head = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: *\r\nAccess-Control-Allow-Methods: POST, OPTIONS\r\nConnection: close\r\n\r\n",
-        body.len()
+        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: {}\r\nVary: Origin\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Methods: POST, OPTIONS\r\nConnection: close\r\n\r\n",
+        body.len(),
+        allowed_origin(origin)
     );
     let _ = s.write_all(head.as_bytes());
     let _ = s.write_all(body);
@@ -256,7 +302,8 @@ fn handle(bridge: &mut Bridge, stream: TcpStream) -> std::io::Result<()> {
     let method = parts.next().unwrap_or("").to_string();
     let path = parts.next().unwrap_or("").to_string();
     let mut len = 0usize;
-    loop {
+    let mut origin = String::new();
+    for _ in 0..64 {
         let mut h = String::new();
         if r.read_line(&mut h)? == 0 || h == "\r\n" || h == "\n" {
             break;
@@ -264,25 +311,35 @@ fn handle(bridge: &mut Bridge, stream: TcpStream) -> std::io::Result<()> {
         if let Some((k, v)) = h.split_once(':') {
             if k.trim().eq_ignore_ascii_case("content-length") {
                 len = v.trim().parse().unwrap_or(0);
+            } else if k.trim().eq_ignore_ascii_case("origin") {
+                origin = v.trim().to_string();
             }
         }
     }
-    let mut body = vec![0u8; len];
-    r.read_exact(&mut body)?;
     if method == "OPTIONS" {
-        respond(stream, "204 No Content", "text/plain", b"");
+        respond(stream, "204 No Content", "text/plain", &origin, b"");
         return Ok(());
     }
+    if !origin.is_empty() && origin != "http://localhost:1420" && origin != "http://127.0.0.1:1420" {
+        respond(stream, "403 Forbidden", "application/json", &origin, b"\"Origin not allowed\"");
+        return Ok(());
+    }
+    if len > MAX_BODY {
+        respond(stream, "413 Payload Too Large", "application/json", &origin, b"\"Request body too large\"");
+        return Ok(());
+    }
+    let mut body = vec![0u8; len];
+    r.read_exact(&mut body)?;
     let cmd = path.trim_start_matches("/invoke/").to_string();
     let args: Value = if body.is_empty() { json!({}) } else { serde_json::from_slice(&body).unwrap_or(json!({})) };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| bridge.call(&cmd, &args)))
         .unwrap_or_else(|_| Err(format!("{cmd} panicked in the core")));
     match result {
-        Ok(Reply::Json(v)) => respond(stream, "200 OK", "application/json", v.to_string().as_bytes()),
-        Ok(Reply::Bytes(b)) => respond(stream, "200 OK", "application/octet-stream", &b),
+        Ok(Reply::Json(v)) => respond(stream, "200 OK", "application/json", &origin, v.to_string().as_bytes()),
+        Ok(Reply::Bytes(b)) => respond(stream, "200 OK", "application/octet-stream", &origin, &b),
         Err(e) => {
             eprintln!("{cmd}: {e}");
-            respond(stream, "400 Bad Request", "application/json", Value::String(e).to_string().as_bytes())
+            respond(stream, "400 Bad Request", "application/json", &origin, Value::String(e).to_string().as_bytes())
         }
     }
     Ok(())

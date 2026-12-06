@@ -368,13 +368,13 @@ pub fn bag(params: &BagParams) -> Project {
         put_at(&mut p, "front", [0.0, -fdp / 2.0, world[2]], catch, 0.0, "closure-front");
     } else if params.closure != Closure::None && matches!(params.style, BagStyle::Tote | BagStyle::BoxedTote) {
         // A pair at the top centre, on the inside faces.
-        let kind = match params.closure {
-            Closure::Snap => "snap-20",
-            Closure::TurnLock => "magnet-18",
-            _ => "magnet-18",
+        let (front_kind, back_kind) = match params.closure {
+            Closure::Snap => ("snap-20", "snap-20"),
+            Closure::TurnLock => ("turnlock-catch", "turnlock-eyelet"),
+            _ => ("magnet-18", "magnet-18"),
         };
-        put_at(&mut p, "front", [0.0, -fdp / 2.0, fh - 25.0], kind, 0.0, "closure-front");
-        put_at(&mut p, "back", [0.0, fdp / 2.0, fh - 25.0], kind, 0.0, "closure-back");
+        put_at(&mut p, "front", [0.0, -fdp / 2.0, fh - 25.0], front_kind, 0.0, "closure-front");
+        put_at(&mut p, "back", [0.0, fdp / 2.0, fh - 25.0], back_kind, 0.0, "closure-back");
     }
 
     // Front patch pocket.

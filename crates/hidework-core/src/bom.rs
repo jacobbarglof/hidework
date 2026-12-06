@@ -80,6 +80,23 @@ pub struct Bom {
     pub total_cost: Option<f64>,
 }
 
+fn is_paired_half(id: &str, all_hw_ids: &std::collections::HashSet<&str>) -> bool {
+    let Some(base) = id.strip_suffix('b') else { return false };
+    if base.is_empty() {
+        return false;
+    }
+    if all_hw_ids.contains(base) {
+        return true;
+    }
+    if let Some((_, rest)) = base.split_once('-') {
+        let suffix = format!("-{rest}");
+        if all_hw_ids.iter().any(|other| *other != id && other.ends_with(&suffix)) {
+            return true;
+        }
+    }
+    false
+}
+
 fn add_glue(glue: &mut Vec<GlueLine>, a: Adhesive, area_cm2: f64) {
     let info = craft::adhesive_info(a);
     let grams = area_cm2 * 1e-4 * info.grams_per_m2;
@@ -98,6 +115,8 @@ pub fn bom(project: &Project, computed: &ComputedProject, waste_pct: f64) -> Bom
     let mut hardware: Vec<HardwareLine> = Vec::new();
     let mut seam = 0.0;
     let mut holes_total = 0;
+    // Collect all hardware ids so we only deduplicate paired "-b"/"b" halves that have a matching primary id.
+    let all_hw_ids: std::collections::HashSet<&str> = project.pieces.iter().flat_map(|pc| pc.hardware.iter().map(|h| h.id.as_str())).collect();
     // Stitch-line length per stitch kind (every row); the second side of joined seams comes off below.
     let mut by_kind: Vec<(crate::model::StitchKind, f64)> = Vec::new();
     for cp in &computed.pieces {
@@ -141,9 +160,10 @@ pub fn bom(project: &Project, computed: &ComputedProject, waste_pct: f64) -> Bom
         for hw in &pc.hardware {
             let Some(info) = craft::hardware_info(&hw.kind) else { continue };
             let size = if hw.size_mm > 0.0 { hw.size_mm } else { info.default_size_mm };
-            // The bag builder puts a fastener's second half on the other piece with an id ending
-            // in "b"; count the pair once.
-            if info.fastens && hw.id.ends_with('b') {
+            // The bag builder ("<onto>-<kind>-<k>-<n>b") and "through piece" action ("<id>b") put
+            // a fastener's second half on the other piece; count the pair once when its primary
+            // half exists in the project.
+            if info.fastens && is_paired_half(&hw.id, &all_hw_ids) {
                 continue;
             }
             let grams = if hw.kind == "zipper" { info.grams * size } else { info.grams };
@@ -157,11 +177,19 @@ pub fn bom(project: &Project, computed: &ComputedProject, waste_pct: f64) -> Bom
     for j in &project.joins {
         let Some(rep) = computed.joins.iter().find(|r| r.id == j.id) else { continue };
         if rep.a_stitch_mm > 0.0 && rep.b_stitch_mm > 0.0 {
-            let shared = rep.a_stitch_mm.min(rep.b_stitch_mm);
-            seam -= shared;
-            let kind = project.piece(&j.b.piece_id).map(|p| p.stitch.kind);
+            let pa = project.piece(&j.a.piece_id);
+            let pb = project.piece(&j.b.piece_id);
+            let copies = match (pa, pb) {
+                (Some(a), Some(b)) if a.id == b.id => a.cut_count.max(1) as f64,
+                (Some(a), Some(b)) => a.cut_count.max(1).min(b.cut_count.max(1)) as f64,
+                _ => 1.0,
+            };
+            let shared = rep.a_stitch_mm.min(rep.b_stitch_mm) * copies;
+            seam = (seam - shared).max(0.0);
+            let b_rows = pb.map_or(1, |p| p.stitch.rows.max(1)) as f64;
+            let kind = pb.map(|p| p.stitch.kind);
             if let Some(k) = by_kind.iter_mut().find(|k| Some(k.0) == kind) {
-                k.1 -= shared;
+                k.1 = (k.1 - shared * b_rows).max(0.0);
             }
         }
     }

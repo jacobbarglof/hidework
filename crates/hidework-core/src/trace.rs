@@ -642,15 +642,26 @@ fn file_dpi(b: &[u8]) -> Option<f64> {
             if kind == b"IDAT" {
                 return None;
             }
-            i += 12 + len;
+            i = i.checked_add(12)?.checked_add(len)?;
         }
         return None;
     }
     if b.starts_with(&[0xFF, 0xD8]) {
         let mut i = 2;
-        while i + 4 <= b.len() && b[i] == 0xFF {
+        while i + 2 <= b.len() && b[i] == 0xFF {
             let marker = b[i + 1];
+            // Standalone markers without a length payload (RST0..RST7, SOI, EOI, TEM).
+            if marker == 0x01 || (0xD0..=0xD9).contains(&marker) {
+                i += 2;
+                continue;
+            }
+            if i + 4 > b.len() {
+                return None;
+            }
             let len = u16::from_be_bytes([b[i + 2], b[i + 3]]) as usize;
+            if len < 2 {
+                return None;
+            }
             if marker == 0xE0 && i + 16 <= b.len() && &b[i + 4..i + 9] == b"JFIF\0" {
                 let units = b[i + 11];
                 let x = u16::from_be_bytes([b[i + 12], b[i + 13]]) as f64;
@@ -663,7 +674,7 @@ fn file_dpi(b: &[u8]) -> Option<f64> {
             if marker == 0xDA {
                 return None;
             }
-            i += 2 + len;
+            i = i.checked_add(2)?.checked_add(len)?;
         }
     }
     None

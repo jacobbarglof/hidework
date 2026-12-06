@@ -287,7 +287,11 @@ impl Grid {
         let segs = if closed { n } else { n - 1 };
         for i in 0..segs {
             let (a, b) = (pts[i], pts[(i + 1) % n]);
-            let steps = (a.dist(b) / 0.2).ceil().max(1.0) as usize;
+            let d = a.dist(b);
+            if !d.is_finite() {
+                continue;
+            }
+            let steps = (d / 0.2).ceil().clamp(1.0, 200_000.0) as usize;
             for k in 0..=steps {
                 let p = a + (b - a) * (k as f64 / steps as f64);
                 self.set(p.x, p.y);
@@ -314,7 +318,7 @@ impl Grid {
                     xs.push(a.x + (yc - a.y) / (b.y - a.y) * (b.x - a.x));
                 }
             }
-            xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            xs.sort_by(|a, b| a.total_cmp(b));
             for pair in xs.chunks(2) {
                 if pair.len() < 2 || self.w == 0 {
                     continue;
@@ -552,7 +556,7 @@ fn place_big(items: &[PieceItem], big: &[usize], ctx: &Ctx, columns: Option<usiz
         let (_, s) = turned_box(items[i].cut.iter().copied(), 0.0);
         s.x * s.y
     };
-    order.sort_by(|&a, &b| area(b).partial_cmp(&area(a)).unwrap());
+    order.sort_by(|&a, &b| area(b).total_cmp(&area(a)));
     let masks: Vec<Vec<Mask>> = order.iter().map(|&i| [0.0, 90.0].iter().map(|&a| mask(&items[i].variants[0], a, ctx)).collect()).collect();
     let rows = 1 + masks.iter().map(|ms| ms.iter().map(|m| m.h.div_ceil(ctx.gh)).max().unwrap()).sum::<usize>();
     let mut sheet = Bin::new(k * ctx.gw, rows * ctx.gh, None);

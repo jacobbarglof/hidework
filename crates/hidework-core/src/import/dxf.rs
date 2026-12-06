@@ -327,7 +327,10 @@ impl Cx<'_> {
                 if depth > 16 {
                     return;
                 }
-                let (cols, rows) = (e.i(70).max(1), e.i(71).max(1));
+                let (cols, rows) = (e.i(70).clamp(1, 1024), e.i(71).clamp(1, 1024));
+                if (cols as i64) * (rows as i64) > 4096 {
+                    return;
+                }
                 let (cs, rs) = (e.f(44), e.f(45));
                 let rot = e.f(50);
                 let base = Affine::scale(e.f_or(41, 1.0), e.f_or(42, 1.0)).then_after(&Affine::translate(-block.base.x, -block.base.y));
@@ -454,6 +457,9 @@ fn de_boor(deg: usize, knots: &[f64], ctrl: &[Vec2], w: &[f64], u: f64) -> Vec2 
         }
     }
     let (x, y, ww) = d[deg];
+    if !ww.is_finite() || ww.abs() < 1e-15 {
+        return v(0.0, 0.0);
+    }
     v(x / ww, y / ww)
 }
 

@@ -12,7 +12,7 @@ use hidework_core::drape::{self, DrapeRequest, DrapeResult};
 use hidework_core::fab::{self, FabOptions};
 use hidework_core::generators::{self, StrapParams};
 use hidework_core::geom::Vec2;
-use hidework_core::model::{Piece, Project, FORMAT};
+use hidework_core::model::{Piece, Project, FORMAT, VERSION};
 use hidework_core::pdf::{self, PageSize};
 use hidework_core::print::PrintLayout;
 use hidework_core::physics::{self, MaterialStats, Preset};
@@ -52,10 +52,39 @@ fn from_template(id: String) -> Res<Project> {
     templates::by_id(&id).ok_or_else(|| format!("No template called {id}"))
 }
 
+fn check_ext(path: &str, allowed: &[&str]) -> Res<()> {
+    let ext = std::path::Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if allowed.iter().any(|a| *a == ext) {
+        Ok(())
+    } else {
+        Err(format!("Refusing to write {path}: expected file extension {}", allowed.iter().map(|e| format!(".{e}")).collect::<Vec<_>>().join(" or ")))
+    }
+}
+
+fn atomic_write(path: &str, bytes: &[u8]) -> Res<()> {
+    static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let dest = std::path::Path::new(path);
+    if let Some(parent) = dest.parent() {
+        if !parent.as_os_str().is_empty() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+    }
+    let n = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = dest.with_extension(format!("tmp.{}.{n}", std::process::id()));
+    if std::fs::write(&tmp, bytes).is_ok() {
+        if std::fs::rename(&tmp, dest).is_ok() {
+            return Ok(());
+        }
+        let _ = std::fs::remove_file(&tmp);
+    }
+    std::fs::write(dest, bytes).map_err(|e| format!("Could not write {path}: {e}"))
+}
+
 #[tauri::command]
 fn save_project(project: Project, path: String) -> Res<()> {
+    check_ext(&path, &["hidework", "json"])?;
     let json = serde_json::to_string_pretty(&project).map_err(|e| e.to_string())?;
-    std::fs::write(&path, json).map_err(|e| format!("Could not save {path}: {e}"))
+    atomic_write(&path, json.as_bytes()).map_err(|e| format!("Could not save {path}: {e}"))
 }
 
 #[tauri::command]
@@ -64,6 +93,9 @@ fn load_project(path: String) -> Res<Project> {
     let project: Project = serde_json::from_str(&text).map_err(|e| format!("{path} is not a Hidework project: {e}"))?;
     if project.format != FORMAT {
         return Err(format!("{path} is not a Hidework project"));
+    }
+    if project.version > VERSION {
+        return Err(format!("{path} was saved by a newer version of Hidework (format version {}, this app reads up to {VERSION}). Update Hidework before opening it.", project.version));
     }
     Ok(project)
 }
@@ -75,17 +107,19 @@ fn render_pdf(project: &Project, page: PageSize, layout: Option<PrintLayout>) ->
 }
 
 fn write(path: &str, bytes: &[u8]) -> Res<()> {
-    std::fs::write(path, bytes).map_err(|e| format!("Could not write {path}: {e}"))
+    atomic_write(path, bytes)
 }
 
 #[tauri::command]
 fn export_svg(project: Project, path: String) -> Res<()> {
+    check_ext(&path, &["svg"])?;
     let c = compute(&project);
     write(&path, svg::to_svg(&sheet::build_sheet(&project, &c)).as_bytes())
 }
 
 #[tauri::command]
 fn export_pdf(project: Project, path: String, page: PageSize, layout: Option<PrintLayout>) -> Res<usize> {
+    check_ext(&path, &["pdf"])?;
     let (bytes, pages) = render_pdf(&project, page, layout);
     write(&path, &bytes)?;
     Ok(pages)
@@ -93,16 +127,19 @@ fn export_pdf(project: Project, path: String, page: PageSize, layout: Option<Pri
 
 #[tauri::command]
 fn export_laser_svg(project: Project, path: String, options: FabOptions) -> Res<()> {
+    check_ext(&path, &["svg"])?;
     write(&path, fab::laser_svg(&project, &options).as_bytes())
 }
 
 #[tauri::command]
 fn export_dxf(project: Project, path: String, options: FabOptions) -> Res<()> {
+    check_ext(&path, &["dxf"])?;
     write(&path, fab::dxf(&project, &options).as_bytes())
 }
 
 #[tauri::command]
 fn export_stl(project: Project, path: String, options: FabOptions) -> Res<usize> {
+    check_ext(&path, &["stl"])?;
     let bytes = fab::stl(&project, &options);
     write(&path, &bytes)?;
     Ok((bytes.len().saturating_sub(84)) / 50)
@@ -111,9 +148,12 @@ fn export_stl(project: Project, path: String, options: FabOptions) -> Res<usize>
 /// Write the template to a temporary PDF and open it in the system viewer for printing.
 #[tauri::command]
 fn print_pdf(project: Project, page: PageSize, layout: Option<PrintLayout>) -> Res<usize> {
+    static PRINT_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let (bytes, pages) = render_pdf(&project, page, layout);
     let safe: String = project.name.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
-    let path: PathBuf = std::env::temp_dir().join(format!("hidework-{safe}.pdf"));
+    let seq = PRINT_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+    let path: PathBuf = std::env::temp_dir().join(format!("hidework-{safe}-{stamp}-{seq}.pdf"));
     std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
     tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| e.to_string())?;
     Ok(pages)
@@ -412,6 +452,7 @@ fn sim_nearest(state: State<'_, Arc<SimState>>, world: [f64; 3]) -> Res<usize> {
 
 #[tauri::command]
 fn save_png(path: String, data: String) -> Res<()> {
+    check_ext(&path, &["png"])?;
     let bytes = decode_base64(&data).ok_or("bad image data")?;
     write(&path, &bytes)
 }
@@ -460,12 +501,13 @@ fn startup_file() -> Option<String> {
     std::env::args().skip(1).find(|a| a.to_lowercase().ends_with(".hidework") && std::path::Path::new(a).is_file())
 }
 
-/// Where hidework-mcp.exe sits next to this app, for the "Connect an AI agent" help.
+/// Where hidework-mcp sits next to this app, for the "Connect an AI agent" help.
 #[tauri::command]
 fn mcp_path() -> Option<String> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
-    let p = dir.join("hidework-mcp.exe");
+    let name = if cfg!(windows) { "hidework-mcp.exe" } else { "hidework-mcp" };
+    let p = dir.join(name);
     p.exists().then(|| p.to_string_lossy().into_owned())
 }
 
