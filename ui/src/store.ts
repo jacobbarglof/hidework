@@ -228,9 +228,14 @@ async function recompute(): Promise<void> {
     state.computed = await api.compute(state.project);
   } catch (e) {
     state.status = `Could not compute the pattern: ${e}`;
+  } finally {
+    inflight = false;
   }
-  inflight = false;
-  notify();
+  try {
+    notify();
+  } catch (e) {
+    console.error("listener error:", e);
+  }
   if (again) {
     again = false;
     void recompute();

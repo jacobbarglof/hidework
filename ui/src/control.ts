@@ -137,7 +137,9 @@ async function shot(view?: string, maxSize = 1200, format?: string): Promise<{ i
 }
 
 async function ensureSim(): Promise<void> {
+  await settledBuild();
   if (!sim3d.info || needsRebuild()) await rebuild();
+  await settledBuild();
   if (!sim3d.info) throw new Error(sim3d.error || "Could not start the simulation.");
 }
 
@@ -1061,14 +1063,14 @@ export async function initControl(): Promise<void> {
         const extra = NON_PATTERN.has(method) || READ_ONLY.has(method) ? {} : { seamsMatching: `${joins.length - bad.length}/${joins.length}`, ...(bad.length ? { seamProblems: bad } : {}) };
         await api.controlReply(id, {
           ok: true,
-          result: result && typeof result === "object" ? { ...(result as object), ...extra } : result,
+          result: result && typeof result === "object" && !Array.isArray(result) ? { ...(result as object), ...extra } : result,
           image,
           imageMime,
         });
       } catch (e) {
-        await api.controlReply(id, { ok: false, error: e instanceof Error ? e.message : String(e) });
+        await api.controlReply(id, { ok: false, error: e instanceof Error ? e.message : String(e) }).catch(() => {});
       }
-    });
+    }).catch(() => {});
   });
   await invoke("control_ready");
 }
