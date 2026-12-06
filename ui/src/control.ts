@@ -4,25 +4,34 @@
 import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
 import { captureCanvas, fitView, zoomBy } from "./canvas";
+import { applyFix } from "./checker";
 import { captureDrape, defaultsFor, drape, loadPresets, setDrapeVisible } from "./drape";
 import { deleteVertex, duplicatePiece, insertVertex, mirrorPiece, rectPiece, rotatePiece, roundedRectPiece, toggleCurve } from "./ops";
 import { addStrap, closeFabricTest, deletePiece, makeGusset, openFabricTest, panel } from "./panels";
-import { OBJECT_PRESETS, bounds, capture3d, dropObject, frameView, lookFrom, needsRebuild, rebuild, refreshStatus, removeSceneItem, resetSim, runFrames, setHeat, setMetal, setProps, sim3d, viewPreset } from "./view3d";
+import { bounds, capture3d, dropObject, frameView, lookFrom, needsRebuild, rebuild, refreshStatus, removeSceneItem, resetSim, runFrames, setHeat, setMetal, setProps, sim3d, viewPreset } from "./view3d";
 import * as THREE from "three";
 import { invoke } from "@tauri-apps/api/core";
 import { COMMANDS, exactCommand, runCommand } from "./commands";
 import { mirroredPiece, ovalPiece, slotPiece } from "./shapeops";
 import { alignSelected, copySelection, cutSelection, distributeSelected, mergeSelected, pasteClipboard, selectPieces, selectedPieces, setSnapGrid, toggleSnap, type AlignTo } from "./editing";
 import { setLayout, type Layout } from "./layout";
+import type { FixAction } from "./checktypes";
 import type { Prop } from "./simtypes";
-import { edit, notify, piece, redo, setProject, state, uid, undo, whenComputed, type Sel } from "./store";
+import { edit, fixSelection, historyCounts, notify, piece, redo, setProject, state, uid, undo, whenComputed, withBatch, type Sel } from "./store";
 import { OZ_MM, typing } from "./units";
 import type { Edge, Material, Physics, Piece, Project, Scene, StrapParams, V } from "./types";
 
 type Params = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Handler = (p: Params) => Promise<unknown> | unknown;
 
-const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+// WebView2/Chromium pauses requestAnimationFrame when minimized or occluded; never deadlock.
+const nextFrame = (): Promise<void> => {
+  if (document.hidden) return new Promise((r) => setTimeout(r, 16));
+  return Promise.race([
+    new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+    new Promise<void>((r) => setTimeout(r, 150)),
+  ]);
+};
 
 function need<T>(v: T | undefined | null, what: string): T {
   if (v === undefined || v === null) throw new Error(`${what} not found.`);
@@ -33,9 +42,50 @@ function pc(p: Params): Piece {
   return need(piece(String(p.pieceId ?? "")), `Piece ${p.pieceId}`);
 }
 
-function summary(includeProject: boolean): unknown {
+function pieceDetail(p: Piece) {
+  const c = state.computed;
+  const cp = c?.pieces.find((x) => x.id === p.id);
+  return {
+    id: p.id,
+    name: p.name,
+    materialId: p.materialId,
+    position: p.position,
+    cutCount: p.cutCount,
+    grainDeg: p.grainDeg,
+    notes: p.notes ?? "",
+    stitch: p.stitch,
+    seamAllowanceMm: p.seamAllowanceMm,
+    size: cp ? { width: +(cp.bounds.max.x - cp.bounds.min.x).toFixed(2), height: +(cp.bounds.max.y - cp.bounds.min.y).toFixed(2) } : null,
+    vertices: p.vertices,
+    edges: p.edges.map((e, i) => {
+      const ce = cp?.edges[i];
+      return {
+        index: i,
+        type: e.type,
+        ...(e.type === "cubic" ? { c1: e.c1, c2: e.c2 } : {}),
+        stitched: e.stitched,
+        skiveMm: e.skiveMm ?? 0,
+        finish: e.finish ?? "raw",
+        turnMm: e.turnMm ?? 0,
+        crease: !!e.crease,
+        lengthMm: ce ? +ce.lengthMm.toFixed(2) : null,
+        stitchLengthMm: ce ? +ce.stitchLengthMm.toFixed(2) : null,
+        holes: ce ? ce.holeCount : null,
+      };
+    }),
+    folds: p.folds.map((f) => ({ ...f, allowanceMm: cp?.folds.find((g) => g.id === f.id)?.shiftMm ?? null })),
+    holes: p.holes,
+    hardware: p.hardware ?? [],
+    marks: p.marks ?? [],
+    tooling: p.tooling ?? [],
+    place: p.place ?? { face: "flat" },
+  };
+}
+
+async function summary(includeProject: boolean): Promise<unknown> {
   const c = state.computed;
   const proj = state.project;
+  const stats = await api.materialStats(proj).catch(() => []);
   return {
     name: proj.name,
     units: proj.units,
@@ -45,39 +95,17 @@ function summary(includeProject: boolean): unknown {
     tool: state.tool,
     selection: state.sel,
     printPages: state.pages,
-    materials: proj.materials.map((m) => ({ id: m.id, name: m.name, kind: m.kind, thicknessMm: +m.thicknessMm.toFixed(3), oz: +(m.thicknessMm / OZ_MM).toFixed(2), costPerSqft: m.costPerSqft ?? null, physics: m.physics ?? "kind defaults" })),
-    pieces: proj.pieces.map((p) => {
-      const cp = c?.pieces.find((x) => x.id === p.id);
-      return {
-        id: p.id,
-        name: p.name,
-        materialId: p.materialId,
-        position: p.position,
-        cutCount: p.cutCount,
-        grainDeg: p.grainDeg,
-        notes: p.notes ?? "",
-        stitch: p.stitch,
-        seamAllowanceMm: p.seamAllowanceMm,
-        size: cp ? { width: +(cp.bounds.max.x - cp.bounds.min.x).toFixed(2), height: +(cp.bounds.max.y - cp.bounds.min.y).toFixed(2) } : null,
-        vertices: p.vertices,
-        edges: p.edges.map((e, i) => ({
-          index: i,
-          type: e.type,
-          stitched: e.stitched,
-          skiveMm: e.skiveMm ?? 0,
-          finish: e.finish ?? "raw",
-          crease: !!e.crease,
-          lengthMm: cp ? +cp.edges[i].lengthMm.toFixed(2) : null,
-          stitchLengthMm: cp ? +cp.edges[i].stitchLengthMm.toFixed(2) : null,
-          holes: cp ? cp.edges[i].holeCount : null,
-        })),
-        folds: p.folds.map((f) => ({ ...f, allowanceMm: cp?.folds.find((g) => g.id === f.id)?.shiftMm ?? null })),
-        holes: p.holes,
-        hardware: p.hardware ?? [],
-        marks: p.marks ?? [],
-        place: p.place ?? { face: "flat" },
-      };
-    }),
+    materials: proj.materials.map((m, idx) => ({
+      id: m.id,
+      name: m.name,
+      kind: m.kind,
+      thicknessMm: +m.thicknessMm.toFixed(3),
+      oz: +(m.thicknessMm / OZ_MM).toFixed(2),
+      costPerSqft: m.costPerSqft ?? null,
+      bendingLengthMm: stats[idx] ? +stats[idx].bendingLengthMm.toFixed(1) : null,
+      physics: m.physics ?? "kind defaults",
+    })),
+    pieces: proj.pieces.map(pieceDetail),
     seams: proj.joins.map((j) => ({ ...j, construction: j.construction ?? "edgeToEdge", glue: j.glue ?? "none", check: c?.joins.find((r) => r.id === j.id) ?? null })),
     thread: proj.thread ?? "poly-0.6",
     form: proj.form ?? null,
@@ -90,14 +118,22 @@ function summary(includeProject: boolean): unknown {
 /** Which window the last action concerned, for its automatic screenshot. */
 let lastView: "pattern" | "3d" | "fabric" = "pattern";
 
-async function shot(view?: string): Promise<string> {
+function normalizeView(v?: string): "pattern" | "3d" | "fabric" {
+  if (v === "drape" || v === "fabric") return "fabric";
+  if (v === "3d") return "3d";
+  if (v === "pattern") return "pattern";
+  return lastView;
+}
+
+async function shot(view?: string, maxSize = 1200, format?: string): Promise<{ image: string; mime: "image/png" | "image/jpeg" }> {
   await whenComputed();
-  const v = (view as typeof lastView) ?? lastView;
+  const v = normalizeView(view);
+  const mime: "image/png" | "image/jpeg" = format === "jpeg" ? "image/jpeg" : "image/png";
+  const cap = Math.min(2048, Math.max(64, Math.round(Number(maxSize) || 1200)));
   await nextFrame();
-  await nextFrame();
-  if (v === "fabric") return captureDrape();
-  if (v === "3d") return capture3d();
-  return captureCanvas();
+  if (v === "fabric") return { image: captureDrape(cap, mime), mime };
+  if (v === "3d") return { image: capture3d(cap, mime), mime };
+  return { image: captureCanvas(cap, mime), mime };
 }
 
 async function ensureSim(): Promise<void> {
@@ -110,11 +146,45 @@ function physicsFromPreset(id: string): { name: string; kind: Material["kind"]; 
   return { name: p.name, kind: p.kind, thicknessMm: p.thicknessMm, physics: { ...p.physics } };
 }
 
+function addImportedPieces(imported: Piece[], materialId?: string): string[] {
+  const mat = materialId || state.project.materials[0]?.id || "";
+  const b = state.computed?.bounds;
+  const startX = b ? b.max.x + 30 : 20;
+  let minX = Infinity;
+  for (const p of imported) {
+    for (const q of p.vertices) minX = Math.min(minX, p.position.x + q.x);
+  }
+  const shiftX = Number.isFinite(minX) ? startX - minX : 0;
+  const ids: string[] = [];
+  edit((proj) => {
+    for (const raw of imported) {
+      const id = uid("p");
+      const copy: Piece = { ...raw, id, materialId: raw.materialId || mat, position: { x: raw.position.x + shiftX, y: raw.position.y } };
+      proj.pieces.push(copy);
+      ids.push(id);
+    }
+  });
+  if (ids.length) selectPieces(ids);
+  return ids;
+}
+
 const handlers: Record<string, Handler> = {
   get_state: (p) => summary(!!p.includeProject),
+  get_piece: (p) => {
+    const x = pc(p);
+    const seams = state.project.joins
+      .filter((j) => j.a.pieceId === x.id || j.b.pieceId === x.id)
+      .map((j) => ({ ...j, check: state.computed?.joins.find((r) => r.id === j.id) ?? null }));
+    return { ...pieceDetail(x), seams };
+  },
   screenshot: async (p) => {
-    if (p.fit) fitView();
-    if (p.view) lastView = p.view === "drape" ? "fabric" : p.view; return { view: lastView };
+    const v = normalizeView(p.view);
+    lastView = v;
+    if (p.fit) {
+      if (v === "3d") frameView();
+      else if (v === "pattern") fitView();
+    }
+    return { view: lastView };
   },
   list_templates: () => api.templates(),
   new_project: async (p) => {
@@ -140,9 +210,35 @@ const handlers: Record<string, Handler> = {
   },
   set_project: async (p) => {
     const proj = p.project as Project;
-    if (!proj || !Array.isArray(proj.pieces)) throw new Error("project must be a Hidework project object.");
-    edit((x) => Object.assign(x, proj));
+    if (!proj || !Array.isArray(proj.pieces) || !Array.isArray(proj.materials)) {
+      throw new Error("project must be a Hidework project object with pieces and materials.");
+    }
+    edit((x) => {
+      // Remove stale keys from the previous project before copying so optional fields do not leak.
+      for (const k of Object.keys(x) as (keyof Project)[]) delete (x as unknown as Record<string, unknown>)[k];
+      Object.assign(x, JSON.parse(JSON.stringify(proj)));
+    });
+    fixSelection();
+    await whenComputed();
     return summary(false);
+  },
+  batch: async (p) => {
+    const ops = p.ops as { tool: string; params?: Params }[];
+    if (!Array.isArray(ops) || !ops.length) throw new Error("Give a non-empty ops array.");
+    return withBatch(async () => {
+      const results: { tool: string; result: unknown }[] = [];
+      for (const step of ops) {
+        const name = String(step?.tool ?? "");
+        if (!name || name === "batch" || name === "launch_app") {
+          throw new Error(`Invalid tool in batch: ${name}`);
+        }
+        const h = handlers[name];
+        if (!h) throw new Error(`Unknown tool in batch: ${name}`);
+        const res = await h(step.params ?? {});
+        results.push({ tool: name, result: res });
+      }
+      return { count: results.length, results };
+    });
   },
   add_piece: (p) => {
     const at: V = { x: Number(p.x ?? 20), y: Number(p.y ?? 20) };
@@ -158,14 +254,11 @@ const handlers: Record<string, Handler> = {
     } else if (p.shape === "rounded") {
       piece = roundedRectPiece(at, w, ht, Number(p.radius ?? 6), String(p.name ?? "Panel"));
     } else if (p.shape === "oval" || p.shape === "circle") {
-      // A circle takes its size from width (the distance across).
       piece = ovalPiece(at, w, p.shape === "circle" ? w : ht, String(p.name ?? (p.shape === "circle" ? "Circle" : "Oval")));
     } else if (p.shape === "slot" || p.shape === "strap_end") {
       const ends = p.shape === "slot" ? "both" : p.end === "point" ? "point" : "round";
       piece = slotPiece(at, w, ht, ends, String(p.name ?? (p.shape === "slot" ? "Slot" : "Strap end")));
     } else if (p.shape === "mirror_half") {
-      // vertices: one half, from a point on the centre line round to another point on it; the
-      // centre line is the vertical line through the first vertex.
       const verts = ((p.vertices ?? []) as V[]).map((v) => ({ x: Number(v.x) + at.x, y: Number(v.y) + at.y }));
       if (verts.length < 3) throw new Error("mirror_half needs at least three vertices: start on the centre line, one or more beside it, end on the centre line.");
       piece = mirroredPiece(verts.map((v) => ({ p: v })), verts[0].x, String(p.name ?? "Panel"));
@@ -207,12 +300,14 @@ const handlers: Record<string, Handler> = {
       edit((proj) => proj.pieces.push(copy));
       return { pieceId: copy.id };
     }
+    if (!["mirror_x", "mirror_y", "rotate_cw", "rotate_ccw"].includes(String(p.op))) {
+      throw new Error(`Unknown op ${p.op}`);
+    }
     edit(() => {
       if (p.op === "mirror_x") mirrorPiece(x, "x");
       else if (p.op === "mirror_y") mirrorPiece(x, "y");
       else if (p.op === "rotate_cw") rotatePiece(x, true);
       else if (p.op === "rotate_ccw") rotatePiece(x, false);
-      else throw new Error(`Unknown op ${p.op}`);
     });
     return { pieceId: x.id };
   },
@@ -230,18 +325,22 @@ const handlers: Record<string, Handler> = {
       edit((proj) => (k = insertVertex(proj, x, i, { x: Number(p.x), y: Number(p.y) })));
       return { vertex: k };
     }
-    let ok = false;
-    edit((proj) => (ok = deleteVertex(proj, x, i)));
-    if (!ok) throw new Error("A piece needs at least three corners.");
-    return { deleted: i };
+    if (p.op === "delete") {
+      need(x.vertices[i], `Vertex ${i}`);
+      if (x.vertices.length <= 3) throw new Error("A piece needs at least three corners.");
+      edit((proj) => deleteVertex(proj, x, i));
+      return { deleted: i };
+    }
+    throw new Error(`Unknown edit_vertex op ${p.op}; expected move, insert or delete.`);
   },
   set_edge: (p) => {
     const x = pc(p);
     const idx: number[] = p.indices ?? (p.index !== undefined ? [p.index] : []);
     if (!idx.length) throw new Error("Give index or indices.");
+    for (const i of idx) need(x.edges[i], `Edge ${i}`);
     edit(() => {
       for (const i of idx) {
-        const e = need(x.edges[i], `Edge ${i}`);
+        const e = x.edges[i];
         if (p.stitched !== undefined) e.stitched = !!p.stitched;
         if (p.skiveMm !== undefined) e.skiveMm = Math.max(0, Number(p.skiveMm));
         if (p.finish !== undefined) e.finish = p.finish;
@@ -305,21 +404,44 @@ const handlers: Record<string, Handler> = {
   },
   delete_item: (p) => {
     const id = String(p.id);
+    const kind = String(p.kind);
+    const targets = p.pieceId ? [pc(p)] : state.project.pieces;
+    // Validate existence before creating an undo snapshot.
+    if (kind === "join") {
+      if (!state.project.joins.some((j) => j.id === id)) throw new Error(`Seam ${id} not found.`);
+    } else if (kind === "laminate") {
+      if (!(state.project.laminates ?? []).some((l) => l.id === id)) throw new Error(`Laminate ${id} not found.`);
+    } else if (kind === "material") {
+      if (!state.project.materials.some((m) => m.id === id)) throw new Error(`Material ${id} not found.`);
+      if (state.project.pieces.some((x) => x.materialId === id)) throw new Error("That material is still used by a piece.");
+    } else if (["fold", "hole", "hardware", "mark", "tooling"].includes(kind)) {
+      const found = targets.some((x) =>
+        kind === "fold" ? x.folds.some((f) => f.id === id)
+          : kind === "hole" ? x.holes.some((h) => h.id === id)
+          : kind === "hardware" ? (x.hardware ?? []).some((h) => h.id === id)
+          : kind === "mark" ? (x.marks ?? []).some((m) => m.id === id)
+          : (x.tooling ?? []).some((t) => t.id === id),
+      );
+      if (!found) throw new Error(`${kind} ${id} not found.`);
+    } else {
+      throw new Error(`Unknown kind ${kind}`);
+    }
     edit((proj) => {
-      if (p.kind === "join") proj.joins = proj.joins.filter((j) => j.id !== id);
-      else if (p.kind === "laminate") proj.laminates = (proj.laminates ?? []).filter((l) => l.id !== id);
-      else if (p.kind === "material") {
-        if (proj.pieces.some((x) => x.materialId === id)) throw new Error("That material is still used by a piece.");
-        proj.materials = proj.materials.filter((m) => m.id !== id);
-      } else
-        for (const x of proj.pieces) {
-          if (p.kind === "fold") x.folds = x.folds.filter((f) => f.id !== id);
-          if (p.kind === "hole") x.holes = x.holes.filter((f) => f.id !== id);
-          if (p.kind === "hardware") x.hardware = (x.hardware ?? []).filter((f) => f.id !== id);
-          if (p.kind === "mark") x.marks = (x.marks ?? []).filter((f) => f.id !== id);
+      const scoped = p.pieceId ? proj.pieces.filter((x) => x.id === String(p.pieceId)) : proj.pieces;
+      if (kind === "join") proj.joins = proj.joins.filter((j) => j.id !== id);
+      else if (kind === "laminate") proj.laminates = (proj.laminates ?? []).filter((l) => l.id !== id);
+      else if (kind === "material") proj.materials = proj.materials.filter((m) => m.id !== id);
+      else
+        for (const x of scoped) {
+          if (kind === "fold") x.folds = x.folds.filter((f) => f.id !== id);
+          if (kind === "hole") x.holes = x.holes.filter((f) => f.id !== id);
+          if (kind === "hardware") x.hardware = (x.hardware ?? []).filter((f) => f.id !== id);
+          if (kind === "mark") x.marks = (x.marks ?? []).filter((f) => f.id !== id);
+          if (kind === "tooling") x.tooling = (x.tooling ?? []).filter((f) => f.id !== id);
         }
     });
-    return { deleted: id };
+    fixSelection();
+    return { deleted: id, kind };
   },
   add_strap: async (p) => {
     const params: StrapParams = { ...p };
@@ -379,6 +501,54 @@ const handlers: Record<string, Handler> = {
     return { materialId: m.id, bendingModulusMpa: +e.toFixed(3) };
   },
   bill_of_materials: (p) => api.bom(state.project, Number(p.wastePct ?? state.wastePct)),
+  import_pattern: async (p) => {
+    const units = p.units && p.units !== "auto" ? String(p.units) : "";
+    const materialId = String(p.materialId ?? state.project.materials[0]?.id ?? "");
+    const res = await invoke<{ pieces: Piece[]; warnings: string[]; unitsDetected: string; summary: string }>("import_pattern", {
+      path: String(p.path),
+      options: { units, materialId },
+    });
+    const pieceIds = addImportedPieces(res.pieces, materialId);
+    return { pieceIds, count: pieceIds.length, unitsDetected: res.unitsDetected, summary: res.summary, warnings: res.warnings };
+  },
+  trace_pattern: async (p) => {
+    const materialId = String(p.materialId ?? state.project.materials[0]?.id ?? "");
+    const options: Record<string, unknown> = { materialId, preview: false };
+    if (p.threshold !== undefined) options.threshold = Number(p.threshold);
+    if (Array.isArray(p.corners) && p.corners.length === 4) {
+      options.corners = p.corners;
+      options.sheet = p.paper === "a4" ? "a4" : "letter";
+    } else if (p.p1 && p.p2 && Number(p.distanceMm) > 0) {
+      options.scalePoints = [p.p1, p.p2];
+      options.scaleLengthMm = Number(p.distanceMm);
+    }
+    const res = await invoke<{ pieces: Piece[]; warnings: string[]; unitsDetected: string; summary: string }>("trace_pattern", {
+      path: String(p.path),
+      options,
+    });
+    const pieceIds = addImportedPieces(res.pieces, materialId);
+    return { pieceIds, count: pieceIds.length, summary: res.summary, warnings: res.warnings };
+  },
+  hide_presets: () => invoke("hide_presets"),
+  nest_on_hide: async (p) => {
+    let hide = p.hide;
+    if (!hide) {
+      const presets = await invoke<{ id: string; hide: unknown }[]>("hide_presets");
+      const pid = String(p.presetId ?? "side");
+      const match = need(presets.find((x) => x.id === pid), `Hide preset ${pid}`);
+      hide = match.hide;
+    }
+    const options: Record<string, unknown> = {
+      includeSvg: !!p.includeSvg,
+      ...(p.spacingMm !== undefined ? { spacingMm: Number(p.spacingMm) } : {}),
+      ...(p.edgeMarginMm !== undefined ? { edgeMarginMm: Number(p.edgeMarginMm) } : {}),
+      ...(p.grain !== undefined ? { grain: String(p.grain) } : {}),
+      ...(p.sets !== undefined ? { sets: Math.max(0, Math.round(Number(p.sets))) } : {}),
+      ...(p.timeMs !== undefined ? { timeMs: Math.max(100, Math.round(Number(p.timeMs))) } : {}),
+    };
+    return invoke("nest_on_hide", { project: state.project, hide, options });
+  },
+  cost_project: (p) => invoke("cost_project", { project: state.project, prices: p.prices ?? null }),
   run_drape: async (p) => {
     await loadPresets();
     const x = pc(p);
@@ -392,17 +562,15 @@ const handlers: Record<string, Handler> = {
         const mat = v.materialId ? state.project.materials.find((m) => m.id === v.materialId) : undefined;
         const presetT = v.preset ? drape.presets.find((q) => q.id === v.preset)?.thicknessMm : undefined;
         const mm = v.thicknessMm ?? (v.oz !== undefined ? Number(v.oz) * OZ_MM : mat?.thicknessMm ?? presetT ?? 3 * OZ_MM);
-        return { source, oz: Math.round((Number(mm) / OZ_MM) * 100) / 100 };
+        return { source, oz: Math.round((Number(mm) / OZ_MM) * 100) / 100, ...(v.label ? { label: String(v.label) } : {}) };
       });
     }
     openFabricTest();
     setDrapeVisible(true);
     lastView = "fabric";
     notify();
-    const { runDrape } = await import("./drape");
+    const { runDrape, applyFrame, maxFrame } = await import("./drape");
     const r = await runDrape();
-    // Let the animation settle on its final frame before the screenshot.
-    const { applyFrame, maxFrame } = await import("./drape");
     drape.playing = false;
     applyFrame(maxFrame());
     return { scene: drape.scene, results: r.variants.map((v) => ({ label: v.label, ...v.metrics })) };
@@ -413,7 +581,7 @@ const handlers: Record<string, Handler> = {
     const clean = Object.fromEntries(Object.entries(opts).filter(([, v]) => v !== undefined));
     switch (p.format) {
       case "pdf":
-        return { path, pages: await api.exportPdf(state.project, path, p.page ?? state.page) };
+        return { path, pages: await api.exportPdf(state.project, path, p.page ?? state.page, p.layout) };
       case "svg":
         await api.exportSvg(state.project, path);
         return { path };
@@ -434,17 +602,20 @@ const handlers: Record<string, Handler> = {
     const s: Sel =
       kind === "none"
         ? { kind: "none" }
-        : kind === "join"
-          ? { kind: "join", id: String(p.id) }
+        : kind === "join" || kind === "material"
+          ? { kind, id: String(p.id) }
           : kind === "piece"
-            ? { kind: "piece", piece: String(p.pieceId) }
+            ? { kind: "piece", piece: pc(p).id }
             : kind === "edge" || kind === "vertex"
-              ? { kind, piece: String(p.pieceId), index: Number(p.index) }
-              : { kind: kind as "hole" | "fold", piece: String(p.pieceId), id: String(p.id) };
+              ? { kind, piece: pc(p).id, index: Number(p.index) }
+              : ["hole", "fold", "hardware", "mark", "tooling"].includes(kind)
+                ? { kind: kind as "hole" | "fold" | "hardware" | "mark" | "tooling", piece: pc(p).id, id: String(p.id) }
+                : (() => { throw new Error(`Unknown selection kind ${kind}`); })();
     state.sel = s;
+    fixSelection();
     panel.special = null;
     notify();
-    return { selection: s };
+    return { selection: state.sel };
   },
   view: (p) => {
     if (p.op === "fit") {
@@ -483,25 +654,25 @@ const handlers: Record<string, Handler> = {
     await ensureSim();
     const id = String(p.id ?? uid("pin"));
     const target = p.world ? { world: p.world } : { pieceId: p.pieceId, at: { x: Number(p.x), y: Number(p.y) } };
-    await invoke("sim_pin", { id, target });
+    const vertex = await invoke<number>("sim_pin", { id, target });
     await refreshStatus();
     lastView = "3d";
-    return { pinId: id };
+    return { pinId: id, vertex };
   },
   sim_weight: async (p) => {
     await ensureSim();
     const id = String(p.id ?? uid("w"));
     const target = p.world ? { world: p.world } : { pieceId: p.pieceId, at: { x: Number(p.x), y: Number(p.y) } };
-    await invoke("sim_add_weight", { id, target, grams: Number(p.grams ?? 200) });
+    const vertex = await invoke<number>("sim_add_weight", { id, target, grams: Number(p.grams ?? 200) });
     await refreshStatus();
     lastView = "3d";
-    return { weightId: id };
+    return { weightId: id, vertex };
   },
   sim_object: async (p) => {
     await ensureSim();
     let id: string;
     if (p.preset) {
-      const at = p.world ? new (await import("three")).Vector3(p.world[0], p.world[1], p.world[2]) : null;
+      const at = p.world ? new THREE.Vector3(p.world[0], p.world[1], p.world[2]) : null;
       id = await dropObject(String(p.preset), at);
     } else {
       id = String(p.id ?? uid("o"));
@@ -512,7 +683,7 @@ const handlers: Record<string, Handler> = {
     }
     sim3d.running = false;
     lastView = "3d";
-    return { objectId: id, presets: Object.keys(OBJECT_PRESETS) };
+    return { objectId: id };
   },
   sim_remove: async (p) => {
     await removeSceneItem(String(p.id));
@@ -555,9 +726,17 @@ const handlers: Record<string, Handler> = {
     return sim3d.status;
   },
   history: (p) => {
-    const n = Math.max(1, Number(p.steps ?? 1));
-    for (let i = 0; i < n; i++) (p.op === "redo" ? redo : undo)();
-    return { done: n };
+    const n = Math.max(1, Math.round(Number(p.steps ?? 1)));
+    const isRedo = p.op === "redo";
+    let applied = 0;
+    for (let i = 0; i < n; i++) {
+      const before = historyCounts();
+      if (isRedo ? before.redo === 0 : before.undo === 0) break;
+      (isRedo ? redo : undo)();
+      applied++;
+    }
+    const counts = historyCounts();
+    return { op: isRedo ? "redo" : "undo", requested: n, applied, undoAvailable: counts.undo, redoAvailable: counts.redo };
   },
   list_catalogue: async () => api.catalogue(),
   update_join: (p) => {
@@ -577,23 +756,28 @@ const handlers: Record<string, Handler> = {
     if (!cat.hardware.some((h) => h.id === p.kind)) throw new Error(`Unknown hardware ${p.kind}. Use list_catalogue.`);
     const id = uid("hw");
     const at = { x: Number(p.x), y: Number(p.y) };
-    edit(() => (x.hardware = [...(x.hardware ?? []), { id, kind: String(p.kind), at, angleDeg: Number(p.angleDeg ?? 0), sizeMm: Number(p.sizeMm ?? 0), label: String(p.label ?? "") }]));
     let through: string | null = null;
-    if (p.throughPieceId) {
-      // The matching half on the piece it fastens to, at the same place in 3D.
-      await whenComputed();
-      const world = await api.arrangePoint(state.project, x.id, at);
-      const other = need(piece(String(p.throughPieceId)), `Piece ${p.throughPieceId}`);
-      const oat = await api.arrangeInverse(state.project, other.id, world);
-      edit(() => (other.hardware = [...(other.hardware ?? []), { id: `${id}b`, kind: String(p.kind), at: oat, angleDeg: Number(p.angleDeg ?? 0), sizeMm: Number(p.sizeMm ?? 0) }]));
-      through = `${id}b`;
-    }
+    await withBatch(async () => {
+      edit(() => (x.hardware = [...(x.hardware ?? []), { id, kind: String(p.kind), at, angleDeg: Number(p.angleDeg ?? 0), sizeMm: Number(p.sizeMm ?? 0), label: String(p.label ?? "") }]));
+      if (p.throughPieceId) {
+        await whenComputed();
+        const world = await api.arrangePoint(state.project, x.id, at);
+        const other = need(piece(String(p.throughPieceId)), `Piece ${p.throughPieceId}`);
+        const oat = await api.arrangeInverse(state.project, other.id, world);
+        edit(() => (other.hardware = [...(other.hardware ?? []), { id: `${id}b`, kind: String(p.kind), at: oat, angleDeg: Number(p.angleDeg ?? 0), sizeMm: Number(p.sizeMm ?? 0) }]));
+        through = `${id}b`;
+      }
+    });
     state.sel = { kind: "hardware", piece: x.id, id };
     return { hardwareId: id, matchingId: through };
   },
-  update_hardware: (p) => {
+  update_hardware: async (p) => {
     const x = pc(p);
     const hw = need((x.hardware ?? []).find((y) => y.id === p.hardwareId), `Hardware ${p.hardwareId}`);
+    if (p.kind !== undefined) {
+      const cat = await api.catalogue();
+      if (!cat.hardware.some((h) => h.id === p.kind)) throw new Error(`Unknown hardware ${p.kind}. Use list_catalogue.`);
+    }
     edit(() => {
       if (p.kind !== undefined) hw.kind = String(p.kind);
       if (p.x !== undefined) hw.at.x = Number(p.x);
@@ -674,7 +858,10 @@ const handlers: Record<string, Handler> = {
       if (p.thread !== undefined) proj.thread = String(p.thread);
       if (p.color !== undefined) proj.threadColor = String(p.color);
     });
-    if (p.hardwareFinish) setMetal(p.hardwareFinish);
+    if (p.hardwareFinish) {
+      setMetal(p.hardwareFinish);
+      lastView = "3d";
+    }
     return { thread: state.project.thread, color: state.project.threadColor };
   },
   add_laminate: (p) => {
@@ -708,13 +895,11 @@ const handlers: Record<string, Handler> = {
     });
     return { pieceId: x.id, dartEdges: pair, joinId: jid };
   },
-  /** Run a typed command exactly as in the command line, e.g. "Rectangle 80 50" or "View 3d". */
   run_command: async (p) => {
     const words = String(p.text ?? "").trim().replace(/(\d)\s+(\d+\/\d+)/g, "$1-$2").split(/\s+/).filter(Boolean);
     if (!words.length) return { commands: COMMANDS.map((c) => c.id) };
     const cmd = exactCommand(words[0]);
     if (!cmd) throw new Error(`No command called ${words[0]}. Call run_command with no text to list them.`);
-    // The tools work in millimetres: plain numbers are millimetres even when the project shows inches.
     typing.force = "mm";
     try {
       runCommand(cmd, words.slice(1));
@@ -728,21 +913,38 @@ const handlers: Record<string, Handler> = {
     const issues = await api.check(state.project);
     return { count: issues.length, issues };
   },
-  /** Run the pattern in 3D for a few seconds, off to the side, and report what goes wrong. */
+  apply_fix: async (p) => {
+    const action = p.fixAction as FixAction | undefined;
+    if (!action || typeof action.kind !== "string") throw new Error("Give a fixAction object from check_pattern.");
+    edit((proj) => applyFix(proj, action));
+    await whenComputed();
+    const remaining = await api.check(state.project);
+    return { applied: action.kind, remainingIssues: remaining.length };
+  },
   test_in_3d: async (p) => {
     const issues = await invoke<unknown[]>("sim_diagnose", { project: state.project, seconds: Number(p.seconds ?? 4) });
     return { count: issues.length, issues };
   },
-  /** Grab the leather at a vertex and pull it toward a point (mm), or move the whole piece. */
   sim_pull: async (p) => {
-    if (needsRebuild() || !sim3d.info) await rebuild();
-    const vertex = Number(p.vertex);
+    await ensureSim();
+    let vertex: number;
+    if (typeof p.vertex === "number") {
+      vertex = Math.round(p.vertex);
+    } else if (Array.isArray(p.world) && p.world.length === 3) {
+      vertex = await invoke<number>("sim_nearest", { world: p.world.map(Number) });
+    } else if (p.pieceId !== undefined && p.x !== undefined && p.y !== undefined) {
+      const world = await api.arrangePoint(state.project, String(p.pieceId), { x: Number(p.x), y: Number(p.y) });
+      vertex = await invoke<number>("sim_nearest", { world });
+    } else {
+      throw new Error("Give vertex, world [x,y,z], or pieceId + x + y.");
+    }
     const radiusMm = p.wholePiece ? 1e9 : Number(p.radiusMm ?? 12);
     await invoke("sim_drag", { vertex, target: p.target, radiusMm });
     await runFrames(Number(p.frames ?? 60));
     if (p.release !== false) await invoke("sim_drag", { vertex: null, target: [0, 0, 0], radiusMm: 0 });
     await refreshStatus();
-    return { ok: true, metrics: sim3d.status?.metrics };
+    lastView = "3d";
+    return { ok: true, vertex, metrics: sim3d.status?.metrics };
   },
   select_pieces: (p) => {
     selectPieces((p.pieceIds as string[]) ?? []);
@@ -752,46 +954,56 @@ const handlers: Record<string, Handler> = {
   clipboard: async (p) => {
     const op = String(p.op);
     if (p.pieceIds) { selectPieces(p.pieceIds as string[]); notify(); }
+    if ((op === "copy" || op === "cut") && !selectedPieces().length) {
+      throw new Error(`Select at least one piece before ${op}.`);
+    }
     if (op === "copy") copySelection();
     else if (op === "cut") cutSelection();
     else if (op === "paste") pasteClipboard();
     else throw new Error("op must be copy, cut or paste");
-    await new Promise((r) => setTimeout(r, 600));
+    await new Promise((r) => setTimeout(r, 250));
     return { selected: selectedPieces(), status: state.status };
   },
   merge_pieces: (p) => {
     if (p.pieceIds) selectPieces(p.pieceIds as string[]);
+    const before = state.project.pieces.length;
+    if (selectedPieces().length < 2) throw new Error("Select at least two pieces to merge.");
     mergeSelected();
+    if (state.project.pieces.length === before) throw new Error(state.status || "Pieces could not be merged.");
     return { selected: selectedPieces(), status: state.status };
   },
   arrange_selection: (p) => {
     if (p.pieceIds) selectPieces(p.pieceIds as string[]);
+    const count = selectedPieces().length;
+    if (p.align && count < 2) throw new Error("Select at least two pieces to align.");
+    if (p.distribute && count < 3) throw new Error("Select at least three pieces to distribute.");
     if (p.align) alignSelected(String(p.align) as AlignTo);
     if (p.distribute) distributeSelected(String(p.distribute) as "x" | "y");
     return { status: state.status };
   },
   set_layout: (p) => {
-    setLayout(String(p.layout ?? "both") as Layout);
-    return { layout: p.layout };
+    const layout = String(p.layout ?? "both") as Layout;
+    setLayout(layout);
+    if (layout === "3d") lastView = "3d";
+    else if (layout === "pattern") lastView = "pattern";
+    return { layout };
   },
   set_snap: (p) => {
     if (p.gridMm !== undefined) setSnapGrid(Number(p.gridMm));
     toggleSnap(Boolean(p.on ?? true));
     return { status: state.status };
   },
-  /** A ready-made tooling design (border, basketweave, floral, corner, checker, diamond, monogram) on a piece. */
   add_tooling_design: async (p) => {
-    const pc = piece(String(p.pieceId));
-    if (!pc) throw new Error(`No piece ${p.pieceId}`);
+    const x = pc(p);
     const request = { design: String(p.design ?? "border"), tool: p.tool ?? null, at: p.at ?? { x: 0, y: 0 }, sizeMm: Number(p.sizeMm ?? 0), text: String(p.text ?? ""), insetMm: Number(p.insetMm ?? 0) };
-    const strokes = await invoke<NonNullable<Piece["tooling"]>>("tooling_design", { piece: pc, request, id: uid("tl") });
-    edit(() => (pc.tooling = [...(pc.tooling ?? []), ...strokes]));
+    const strokes = await invoke<NonNullable<Piece["tooling"]>>("tooling_design", { piece: x, request, id: uid("tl") });
+    edit(() => (x.tooling = [...(x.tooling ?? []), ...strokes]));
     return { added: strokes.length, ids: strokes.map((s) => s.id) };
   },
   page_count: async (p) => {
-    const page = (String(p.page ?? state.page) as "letter" | "a4");
-    const fewest = await invoke<number>("page_count", { project: state.project, page, layout: "fewestPages" });
-    const drawn = await invoke<number>("page_count", { project: state.project, page, layout: "asDrawn" });
+    const page = String(p.page ?? state.page) as "letter" | "a4";
+    const fewest = await api.pageCount(state.project, page, "fewestPages");
+    const drawn = await api.pageCount(state.project, page, "asDrawn");
     return { fewestPages: fewest, asDrawn: drawn };
   },
   look_from: (p) => {
@@ -801,43 +1013,62 @@ const handlers: Record<string, Handler> = {
   },
 };
 
-
 /** Wait for a 3D build already under way (for example the one started on launch). */
 async function settledBuild(): Promise<void> {
   for (let k = 0; k < 600 && sim3d.building; k++) await new Promise((r) => setTimeout(r, 50));
 }
 
-/** Methods that change the pattern return a screenshot by default. */
-const READ_ONLY = new Set(["check_pattern", "test_in_3d", "page_count", "get_state", "list_templates", "list_material_presets", "list_catalogue", "bill_of_materials", "save_project", "export", "sim_status"]);
-/** Methods whose screenshot should show the 3D window or the fabric test, not the pattern. */
-const NON_PATTERN = new Set(["sim_pull", "screenshot", "view", "simulate", "sim_pin", "sim_weight", "sim_object", "sim_remove", "sim_props", "sim_status", "run_drape", "look_from", "make_bag", "arrange_piece", "set_form"]);
+/** Methods that do not return a screenshot by default. */
+const READ_ONLY = new Set([
+  "check_pattern", "test_in_3d", "page_count", "get_state", "get_piece",
+  "list_templates", "list_material_presets", "list_catalogue", "bill_of_materials",
+  "hide_presets", "nest_on_hide", "cost_project", "save_project", "export", "sim_status",
+]);
+/** Methods whose screenshot should keep the active/3D/fabric view instead of forcing 2D pattern. */
+const NON_PATTERN = new Set([
+  "sim_pull", "screenshot", "view", "set_layout", "set_thread", "simulate", "sim_pin",
+  "sim_weight", "sim_object", "sim_remove", "sim_props", "sim_status", "run_drape",
+  "look_from", "make_bag", "arrange_piece", "set_form",
+]);
+
+/** Serialize incoming control calls so concurrent MCP requests never race on shared UI state. */
+let queue: Promise<void> = Promise.resolve();
 
 export async function initControl(): Promise<void> {
-  await listen<{ id: number; method: string; params: Params | null }>("hw-control", async (ev) => {
-    const { id, method } = ev.payload;
-    const params = ev.payload.params ?? {};
-    const h = handlers[method];
-    if (!h) {
-      await api.controlReply(id, { ok: false, error: `Unknown method ${method}` });
-      return;
-    }
-    try {
-      const result = await h(params);
-      await whenComputed();
-      const wantShot = method === "screenshot" || (params.screenshot ?? !READ_ONLY.has(method));
-      let image: string | undefined;
-      if (wantShot) {
-        if (!NON_PATTERN.has(method)) { lastView = "pattern"; fitView(); }
-        image = await shot(method === "screenshot" ? params.view : undefined);
+  await listen<{ id: number; method: string; params: Params | null }>("hw-control", (ev) => {
+    queue = queue.then(async () => {
+      const { id, method } = ev.payload;
+      const params = ev.payload.params ?? {};
+      const h = handlers[method];
+      if (!h) {
+        await api.controlReply(id, { ok: false, error: `Unknown method ${method}` });
+        return;
       }
-      const joins = state.computed?.joins ?? [];
-      const bad = joins.filter((j) => !j.ok).map((j) => ({ id: j.id, message: j.message }));
-      const extra = NON_PATTERN.has(method) || READ_ONLY.has(method) ? {} : { seamsMatching: `${joins.length - bad.length}/${joins.length}`, ...(bad.length ? { seamProblems: bad } : {}) };
-      await api.controlReply(id, { ok: true, result: result && typeof result === "object" ? { ...(result as object), ...extra } : result, image });
-    } catch (e) {
-      await api.controlReply(id, { ok: false, error: e instanceof Error ? e.message : String(e) });
-    }
+      try {
+        const result = await h(params);
+        await whenComputed();
+        const wantShot = method === "screenshot" || (params.screenshot ?? !READ_ONLY.has(method));
+        let image: string | undefined;
+        let imageMime: string | undefined;
+        if (wantShot) {
+          if (!NON_PATTERN.has(method)) lastView = "pattern";
+          const captured = await shot(method === "screenshot" ? params.view : undefined, params.maxSize, params.format);
+          image = captured.image;
+          imageMime = captured.mime;
+        }
+        const joins = state.computed?.joins ?? [];
+        const bad = joins.filter((j) => !j.ok).map((j) => ({ id: j.id, message: j.message }));
+        const extra = NON_PATTERN.has(method) || READ_ONLY.has(method) ? {} : { seamsMatching: `${joins.length - bad.length}/${joins.length}`, ...(bad.length ? { seamProblems: bad } : {}) };
+        await api.controlReply(id, {
+          ok: true,
+          result: result && typeof result === "object" ? { ...(result as object), ...extra } : result,
+          image,
+          imageMime,
+        });
+      } catch (e) {
+        await api.controlReply(id, { ok: false, error: e instanceof Error ? e.message : String(e) });
+      }
+    });
   });
   await invoke("control_ready");
 }
-

@@ -10,7 +10,7 @@ Open-source desktop software for designing leather goods (wallets, bags, journal
 - [Pattern Drafting, Craft Catalogue, and Templates](docs/pattern-and-craft.md): Drawing and sketch booleans, fold compensation, generators, bag builder, stitches, threads, hardware, tooling, pattern checker, and all 52 templates.
 - [3D Simulation and Material Physics](docs/simulation-and-physics.md): Live XPBD simulation, 3D bag arrangement, stress map and carrying capacity, adaptive quality, fabric drape test bench, material presets, and cantilever calibration.
 - [Import, Hide Layout, Costing, and Output](docs/import-hide-and-output.md): SVG/DXF/PDF import, photo tracing with perspective correction, hide flaw mapping and nesting, BOM/costing, and PDF/SVG/Laser/DXF/STL output.
-- [AI Control (MCP Server Reference)](docs/mcp.md): Setup and full reference for `hidework-mcp` (66 tools over stdio).
+- [AI Control (MCP Server Reference)](docs/mcp.md): Setup and full reference for `hidework-mcp` (74 tools and 4 resources over stdio).
 - [Architecture, File Format, and Developer Guide](docs/architecture.md): Crate layout, runtime data flow, `.hidework` JSON schema, dev workflow, and testing.
 
 Historical planning and research notes:
@@ -43,13 +43,13 @@ Historical planning and research notes:
 - **True-scale output**: tiled/packed Letter and A4 PDFs with 1 in and 25 mm test squares, SVG sheets, kerf-compensated colour-coded laser SVG, layered R12 DXF (`CUT`, `HOLES`, `SCORE`, `TEXT`), and watertight 3D-printable STL stencils.
 
 ### AI control (MCP)
-`hidework-mcp` is a stdio Model Context Protocol server exposing 66 tools that drive the running Hidework app over a loopback control channel (`~/.hidework/control.json`). Register it with Claude Code:
+`hidework-mcp` is a stdio Model Context Protocol server exposing 74 tools and 4 read-only resources that drive the running Hidework app over a loopback control channel (`~/.hidework/control.json`). Register it with Claude Code:
 
 ```bash
 claude mcp add hidework -- C:\Programs\Hidework\target\release\hidework-mcp.exe
 ```
 
-See [docs/mcp.md](docs/mcp.md) for full setup instructions and all 66 tools.
+See [docs/mcp.md](docs/mcp.md) for full setup instructions and all 74 tools.
 
 ## Install
 

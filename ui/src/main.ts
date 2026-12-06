@@ -94,6 +94,7 @@ function wire(): void {
   $("fabric-close").addEventListener("click", () => { closeFabricTest(); setDrapeVisible(false); });
   // Clicking the dimmed backdrop closes a dialog.
   $("modal").addEventListener("mousedown", (e) => { if (e.target === $("modal")) $("modal").classList.add("hidden"); });
+  $("fabric-test").addEventListener("mousedown", (e) => { if (e.target === $("fabric-test")) { closeFabricTest(); setDrapeVisible(false); } });
 }
 
 async function main(): Promise<void> {
@@ -118,7 +119,6 @@ async function main(): Promise<void> {
     else if (c.id === "see3d" || c.id === "simulate") markStep("see3d");
     else if (c.id === "print" || c.id === "pdf") markStep("print");
   });
-  await initControl();
   await initAutosave();
   void loadTemplates().then(notify).catch(() => {});
   // Opened by double-clicking a .hidework file: show it; otherwise start with the wallet.
@@ -133,6 +133,8 @@ async function main(): Promise<void> {
   } else {
     setProject(await api.fromTemplate("card-wallet"), null);
   }
+  // Signal control readiness only after the initial project is loaded so early MCP calls never race on null state.
+  await initControl();
   void loadPresets().then(notify);
   setStatus(prefs.mode === "simple" ? "Welcome. Click New project to choose what to make. Help is at the top right." : "Welcome. Space simulates in 3D. Type a command (F1 for help), or pick a tool in the ribbon.");
   if (!file && prefs.welcome) void showWelcome();
