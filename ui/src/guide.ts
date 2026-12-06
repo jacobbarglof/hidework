@@ -92,6 +92,7 @@ export function renderSteps(el: HTMLElement): void {
   el.classList.toggle("hidden", !st.open);
   if (!st.open) {
     if (el.childElementCount) el.replaceChildren();
+    el.dataset.sig = "";
     return;
   }
   const next = STEPS.find((s) => !st.done.has(s.id));

@@ -6,6 +6,7 @@
 import "./checker.css";
 import { invoke } from "@tauri-apps/api/core";
 import { api } from "./api";
+import { panToWorld } from "./canvas";
 import { h, keepScroll } from "./dom";
 import { ensureVisible } from "./layout";
 import { edit, notify, state, subscribe, undo, version, whenComputed } from "./store";
@@ -44,17 +45,24 @@ export function openChecker(): void {
       }
     });
     document.body.append(panel.el);
-    // Esc closes it from anywhere, unless the user is typing in a field.
+    // Esc closes it from anywhere, unless the user is typing in a field or another modal is on top.
     window.addEventListener("keydown", (e) => {
       const t = e.target as HTMLElement | null;
       if (e.key !== "Escape" || !panel.open || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const modal = document.getElementById("modal");
+      const fab = document.getElementById("fabric-test");
+      if ((modal && !modal.classList.contains("hidden")) || (fab && !fab.classList.contains("hidden")) || document.querySelector(".hw-overlay")) return;
+      e.stopPropagation();
       closeChecker();
     }, true);
   }
   if (!panel.subscribed) {
     panel.subscribed = true;
-    // Re-check a moment after each edit while the panel is open.
+    // Re-check a moment after each edit while the panel is open, and clear stale 3D test results.
     subscribe(() => {
+      if (panel.sim.state !== "idle" && version !== panel.checkedVersion) {
+        panel.sim = { state: "idle", findings: [], error: "" };
+      }
       if (!panel.open || panel.busy || version === panel.checkedVersion) return;
       window.clearTimeout(panel.timer);
       panel.timer = window.setTimeout(() => void runCheck(), 400);
@@ -199,6 +207,14 @@ function showMe(i: Issue): void {
   }
   ensureVisible("2d");
   state.sel = sel;
+  const pid = sel.kind === "join" ? state.project.joins.find((j) => j.id === sel.id)?.a.pieceId : sel.kind === "material" ? undefined : sel.piece;
+  const pc = pid ? state.project.pieces.find((x) => x.id === pid) : undefined;
+  const cp = pid ? state.computed?.pieces.find((x) => x.id === pid) : undefined;
+  if (i.at && pc) {
+    panToWorld({ x: pc.position.x + i.at.x, y: pc.position.y + i.at.y });
+  } else if (cp) {
+    panToWorld({ x: (cp.bounds.min.x + cp.bounds.max.x) / 2, y: (cp.bounds.min.y + cp.bounds.max.y) / 2 });
+  }
   state.status = `Showing: ${i.title}. It is highlighted in the pattern.`;
   notify();
 }
@@ -208,16 +224,19 @@ function showMe(i: Issue): void {
 function fixIt(i: Issue): void {
   const a = i.fixAction;
   if (!a) return;
-  let error = "";
-  edit((p) => {
-    try {
-      applyFix(p, a);
-    } catch (e) {
-      error = String(e instanceof Error ? e.message : e);
-    }
-  });
-  panel.notice = error ? `Could not fix that: ${error}` : `Fixed: ${i.title}. If you did not want that, press Undo.`;
-  state.status = error ? panel.notice : "Fixed. Press Undo (Ctrl+Z) to put it back.";
+  // Validate on a clone before pushing an undo snapshot so failed fixes do not pollute undo history.
+  const trial: Project = JSON.parse(JSON.stringify(state.project));
+  try {
+    applyFix(trial, a);
+  } catch (e) {
+    panel.notice = `Could not fix that: ${e instanceof Error ? e.message : e}`;
+    state.status = panel.notice;
+    render();
+    return;
+  }
+  edit((p) => applyFix(p, a));
+  panel.notice = `Fixed: ${i.title}. If you did not want that, press Undo.`;
+  state.status = "Fixed. Press Undo (Ctrl+Z) to put it back.";
   render();
   void runCheck();
 }
@@ -247,6 +266,7 @@ export function applyFix(p: Project, a: FixAction): void {
       for (const x of pc.holes) mv(x.center);
       for (const x of pc.hardware ?? []) mv(x.at);
       for (const x of pc.marks ?? []) mv(x.center);
+      for (const t of pc.tooling ?? []) t.points.forEach(mv);
       for (const f of pc.folds) {
         const along = (a.axis === "x" && f.orientation === "vertical") || (a.axis === "y" && f.orientation === "horizontal");
         if (along && f.position > a.atMm) f.position += a.byMm;

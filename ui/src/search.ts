@@ -105,7 +105,7 @@ function help(): void {
 }
 
 function choose(c: Command): void {
-  const args = input.value.trim().split(/\s+/).slice(1).filter(Boolean);
+  const args = input.value.trim().replace(/(\d)\s+(\d+\/\d+)/g, "$1-$2").split(/\s+/).slice(1).filter(Boolean);
   closeSearch();
   // A command that needs numbers and got none goes to the command line, ready for them.
   if (!args.length && c.args && !c.args.startsWith("[")) {

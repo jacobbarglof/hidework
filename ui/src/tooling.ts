@@ -972,6 +972,9 @@ function typing(): boolean {
 
 function onKey(e: KeyboardEvent): void {
   if (e.isComposing || typing()) return;
+  const modal = document.getElementById("modal");
+  const fab = document.getElementById("fabric-test");
+  if ((modal && !modal.classList.contains("hidden")) || (fab && !fab.classList.contains("hidden")) || document.querySelector(".hw-overlay")) return;
   const stop = () => {
     e.preventDefault();
     e.stopImmediatePropagation();

@@ -320,10 +320,16 @@ function strokeHit(st: ToolingStroke, cp: ComputedPiece | undefined, p: V, tol: 
 }
 
 
-/** PNG of the pattern canvas (base64, no data: prefix). */
-export function captureCanvas(): string {
+/** Image of the pattern canvas (base64, no data: prefix). */
+export function captureCanvas(maxSize = 1200, mime: "image/png" | "image/jpeg" = "image/png", jpegQuality = 0.86): string {
   draw();
-  return canvasPng(cv);
+  if (maxSize === 1200 && mime === "image/png") return canvasPng(cv);
+  const k = Math.min(1, Math.max(64, maxSize) / Math.max(cv.width, cv.height, 1));
+  const out = document.createElement("canvas");
+  out.width = Math.max(1, Math.round(cv.width * k));
+  out.height = Math.max(1, Math.round(cv.height * k));
+  out.getContext("2d")!.drawImage(cv, 0, 0, out.width, out.height);
+  return (mime === "image/jpeg" ? out.toDataURL("image/jpeg", jpegQuality) : out.toDataURL("image/png")).split(",")[1] ?? "";
 }
 
 export function zoomBy(factor: number): void {
@@ -421,6 +427,9 @@ export function initCanvas(el: HTMLCanvasElement): void {
   window.addEventListener("keyup", (e) => {
     if (e.code === "Space") spaceDown = false;
   });
+  window.addEventListener("blur", () => {
+    spaceDown = false;
+  });
 }
 
 export function isTyping(): boolean {
@@ -442,12 +451,22 @@ export function fitView(): void {
   const b = state.computed?.bounds;
   if (!b) return;
   const r = cv.getBoundingClientRect();
+  if (r.width < 1 || r.height < 1) return;
   const pad = 70;
   const w = Math.max(10, b.max.x - b.min.x);
   const h = Math.max(10, b.max.y - b.min.y);
-  view.scale = Math.min((r.width - 2 * pad) / w, (r.height - 2 * pad) / h, 12);
+  view.scale = Math.max(0.05, Math.min((r.width - 2 * pad) / w, (r.height - 2 * pad) / h, 12));
   view.ox = r.width / 2 - ((b.min.x + b.max.x) / 2) * view.scale;
   view.oy = r.height / 2 - ((b.min.y + b.max.y) / 2) * view.scale;
+  requestDraw();
+}
+
+export function panToWorld(p: V): void {
+  if (!cv) return;
+  const r = cv.getBoundingClientRect();
+  if (r.width < 1 || r.height < 1) return;
+  view.ox = r.width / 2 - p.x * view.scale;
+  view.oy = r.height / 2 - p.y * view.scale;
   requestDraw();
 }
 

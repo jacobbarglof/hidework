@@ -18,6 +18,8 @@ import { h } from "./dom";
 import { icon } from "./icons";
 import { prefs, unzoom } from "./prefs";
 import { closeMenu } from "./menus";
+import { closeFabricTest } from "./panels";
+import { setDrapeVisible } from "./drape";
 import { hideTip } from "./ribbon";
 import { notify, state, undo, version } from "./store";
 import type { Tool } from "./store";
@@ -35,7 +37,7 @@ let pending: { key: string; at: number; tool: Tool; tool3d: Tool3d; version: num
 const PENDING_MS = 550;
 
 function modalOpen(): boolean {
-  return !$("modal").classList.contains("hidden") || !$("fabric-test").classList.contains("hidden");
+  return !$("modal").classList.contains("hidden") || !$("fabric-test").classList.contains("hidden") || !!document.querySelector(".hw-overlay");
 }
 
 // ---------- the line ----------
@@ -181,8 +183,8 @@ function onInputKey(e: KeyboardEvent): void {
       renderList();
       renderStatus();
     } else if (history.length) {
-      // History: up goes back, down comes forward.
-      hIndex = hIndex < 0 ? (d < 0 ? history.length - 1 : -1) : hIndex - d;
+      // History: up (d = -1) goes back, down (d = +1) comes forward.
+      hIndex = hIndex < 0 ? (d < 0 ? history.length - 1 : -1) : hIndex + d;
       if (hIndex >= history.length || hIndex < 0) {
         hIndex = -1;
         input.value = "";
@@ -271,8 +273,18 @@ function onKey(e: KeyboardEvent): void {
     e.preventDefault();
     pending = null;
     if (closeMenu()) return;
-    if (modalOpen() && !$("modal").classList.contains("hidden")) {
+    if (!$("modal").classList.contains("hidden")) {
       $("modal").classList.add("hidden");
+      return;
+    }
+    if (!$("fabric-test").classList.contains("hidden")) {
+      closeFabricTest();
+      setDrapeVisible(false);
+      return;
+    }
+    const hideOverlay = document.querySelector(".hw-overlay");
+    if (hideOverlay) {
+      (hideOverlay.querySelector(".hw-close") as HTMLElement | null)?.click();
       return;
     }
     cancelAll();
@@ -322,6 +334,11 @@ function onKey(e: KeyboardEvent): void {
   }
   const c = commandForKey(combo);
   if (c) {
+    // Holding Space to pan in 2D shouldn't fire or repeat 3D Simulate while Space is held.
+    if (combo === "space" && e.repeat) {
+      e.preventDefault();
+      return;
+    }
     e.preventDefault();
     pending = letter ? { key: e.key, at: performance.now(), tool: state.tool, tool3d: sim3d.tool, version, last: lastCommand() } : null;
     runCommand(c);

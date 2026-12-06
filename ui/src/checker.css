@@ -181,7 +181,8 @@
 .checker-btn:hover,
 .checker-btn:focus-visible {
   border-color: var(--gold, #c9a24a);
-  outline: none;
+  outline: 2px solid var(--gold, #c9a24a);
+  outline-offset: 2px;
 }
 
 .checker-btn.primary {

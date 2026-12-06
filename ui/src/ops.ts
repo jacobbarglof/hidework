@@ -164,9 +164,23 @@ export function duplicatePiece(pc: Piece): Piece {
   copy.position = { x: pc.position.x + 15, y: pc.position.y + 15 };
   copy.folds.forEach((f) => (f.id = uid("f")));
   copy.holes.forEach((h) => (h.id = uid("h")));
-  // Fresh ids, so selecting or deleting hardware or a mark on the copy leaves the original alone.
+  // Fresh ids, so selecting or deleting hardware, marks, or tooling on the copy leaves the original alone.
   copy.hardware?.forEach((x) => (x.id = uid("hw")));
   copy.marks?.forEach((x) => (x.id = uid("mk")));
+  if (copy.tooling?.length) {
+    const groups = new Map<string, string>();
+    for (const t of copy.tooling) {
+      t.id = uid("tl");
+      if (t.group) {
+        let g = groups.get(t.group);
+        if (!g) {
+          g = uid("tg");
+          groups.set(t.group, g);
+        }
+        t.group = g;
+      }
+    }
+  }
   return copy;
 }
 

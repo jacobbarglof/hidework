@@ -12,6 +12,7 @@ export interface VariantChoice {
   /** "m:<materialId>" or "p:<presetId>". */
   source: string;
   oz: number;
+  label?: string;
 }
 
 export const drape = {
@@ -146,7 +147,7 @@ export async function runDrape(): Promise<DrapeResult> {
   const variants = drape.variants.map((v) => {
     const src = physicsFor(v.source);
     if (!src) throw new Error("A material in the comparison no longer exists.");
-    return { label: `${src.name}, ${v.oz} oz`, thicknessMm: v.oz * OZ_MM, physics: src.physics };
+    return { label: v.label?.trim() || `${src.name}, ${v.oz} oz`, thicknessMm: v.oz * OZ_MM, physics: src.physics };
   });
   if (!variants.length) throw new Error("Add at least one material to compare.");
   drape.running = true;
@@ -226,7 +227,13 @@ function supportMeshes(result: DrapeResult, spanX: number, count: number): THREE
 }
 
 export function showResult(result: DrapeResult, sources: string[]): void {
-  for (const m of meshes) m.geo.dispose();
+  world.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.geometry.dispose();
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of mats) mat.dispose();
+    }
+  });
   meshes = [];
   labelLayer.replaceChildren();
   world.clear();
@@ -260,7 +267,11 @@ export function showResult(result: DrapeResult, sources: string[]): void {
     label.className = "drape-label";
     const m = v.metrics;
     const stat = m.droopDeg !== null ? `droops ${m.droopDeg.toFixed(0)}°` : m.drapeCoefficient !== null ? `drape ${m.drapeCoefficient.toFixed(2)}` : `drops ${m.tipDropMm.toFixed(0)} mm`;
-    label.innerHTML = `<strong>${v.label}</strong><span>${stat}</span>`;
+    const strong = document.createElement("strong");
+    strong.textContent = v.label;
+    const span = document.createElement("span");
+    span.textContent = stat;
+    label.append(strong, span);
     labelLayer.appendChild(label);
     meshes.push({ geo, offset, label });
   });
@@ -364,17 +375,17 @@ function placeLabels(): void {
   }
 }
 
-/** PNG of the 3D view (base64, no data: prefix). */
-export function captureDrape(): string {
+/** Image of the 3D drape view (base64, no data: prefix). */
+export function captureDrape(maxSize = 1200, mime: "image/png" | "image/jpeg" = "image/png", jpegQuality = 0.86): string {
   if (!renderer) return "";
   controls.update();
   renderer.render(scene3, camera);
   placeLabels();
   const src = renderer.domElement;
-  const k = Math.min(1, 1200 / Math.max(src.width, src.height, 1));
+  const k = Math.min(1, Math.max(64, maxSize) / Math.max(src.width, src.height, 1));
   const out = document.createElement("canvas");
-  out.width = Math.round(src.width * k);
-  out.height = Math.round(src.height * k);
+  out.width = Math.max(1, Math.round(src.width * k));
+  out.height = Math.max(1, Math.round(src.height * k));
   const c = out.getContext("2d")!;
   c.drawImage(src, 0, 0, out.width, out.height);
   const s = out.width / Math.max(1, host.getBoundingClientRect().width);
@@ -402,7 +413,7 @@ export function captureDrape(): string {
     c.font = `italic ${Math.round(14 * s)}px 'EB Garamond', serif`;
     c.fillText(sub, x, y - 8 * s);
   }
-  return out.toDataURL("image/png").split(",")[1] ?? "";
+  return (mime === "image/jpeg" ? out.toDataURL("image/jpeg", jpegQuality) : out.toDataURL("image/png")).split(",")[1] ?? "";
 }
 
 export function hasDrapeView(): boolean {

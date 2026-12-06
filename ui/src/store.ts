@@ -67,8 +67,11 @@ export function setStatus(text: string): void {
   notify();
 }
 
+let batchDepth = 0;
+
 /** Record the current project for undo. Call once before a change (or a drag). */
 export function snapshot(): void {
+  if (batchDepth > 0) return;
   undoStack.push(JSON.stringify(state.project));
   history.undo.push(history.label());
   if (undoStack.length > 300) {
@@ -80,11 +83,53 @@ export function snapshot(): void {
   state.dirty = true;
 }
 
-/** Make an undoable change and recompute. */
+/** Run multiple edits as a single undoable transaction, rolling back cleanly on error. */
+export async function withBatch<T>(fn: () => Promise<T> | T): Promise<T> {
+  const outer = batchDepth === 0;
+  const before = outer ? JSON.stringify(state.project) : "";
+  if (outer) snapshot();
+  batchDepth++;
+  try {
+    const out = await fn();
+    batchDepth--;
+    if (outer) {
+      fixSelection();
+      changed();
+    }
+    return out;
+  } catch (e) {
+    batchDepth--;
+    if (outer) {
+      undoStack.pop();
+      history.undo.pop();
+      state.project = JSON.parse(before);
+      fixSelection();
+      changed();
+    }
+    throw e;
+  }
+}
+
+/** Make an undoable change and recompute. Rolls back the snapshot if `fn` throws. */
 export function edit(fn: (p: Project) => void): void {
+  const outer = batchDepth === 0;
+  const before = outer ? JSON.stringify(state.project) : "";
   snapshot();
-  fn(state.project);
+  try {
+    fn(state.project);
+  } catch (e) {
+    if (outer) {
+      undoStack.pop();
+      history.undo.pop();
+      state.project = JSON.parse(before);
+    }
+    throw e;
+  }
   changed();
+}
+
+export function historyCounts(): { undo: number; redo: number } {
+  return { undo: undoStack.length, redo: redoStack.length };
 }
 
 /** Bumped on every change, so panels can tell when cached reports are stale. */

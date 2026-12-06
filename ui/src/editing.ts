@@ -162,6 +162,9 @@ export function deleteSelected(): void {
   } else if (s.kind === "mark") {
     edit((p) => p.pieces.forEach((pc) => (pc.marks = (pc.marks ?? []).filter((x) => x.id !== s.id))));
     state.sel = { kind: "piece", piece: s.piece };
+  } else if (s.kind === "tooling") {
+    edit((p) => p.pieces.forEach((pc) => (pc.tooling = (pc.tooling ?? []).filter((x) => x.id !== s.id))));
+    state.sel = { kind: "piece", piece: s.piece };
   }
   notify();
 }
@@ -460,7 +463,7 @@ export function mergeSelected(): void {
     }
   }
   if (!seams && !unions) {
-    return setStatus(problems[0] ?? "These pieces are not sewn together and do not touch. Sew the two edges first (S), then merge, or move the pieces so they overlap.");
+    return setStatus(problems[0] ?? "These pieces are not sewn together and do not touch. Sew the two edges first (J), then merge, or move the pieces so they overlap.");
   }
   edit((p) => {
     p.pieces = draft.pieces;
@@ -470,7 +473,7 @@ export function mergeSelected(): void {
   selectPieces([...left]);
   notify();
   const how = seams ? `along ${plural(seams, "seam")}${unions ? ` and ${unions} more where they overlap` : ""}` : "where they overlap";
-  const rest = left.size > 1 ? ` ${plural(left.size - 1, "piece")} could not be merged: ${problems[0] ?? "sew them first (S) or move them so they touch."}` : "";
+  const rest = left.size > 1 ? ` ${plural(left.size - 1, "piece")} could not be merged: ${problems[0] ?? "sew them first (J) or move them so they touch."}` : "";
   setStatus(`Merged ${plural(seams + unions + 1, "piece")} ${how}.${notes.length ? ` ${[...new Set(notes)].join(" ")}` : ""}${rest}`);
 }
 

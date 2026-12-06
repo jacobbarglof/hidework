@@ -61,7 +61,8 @@
 .imp-choice:hover,
 .imp-choice:focus-visible {
   border-color: var(--gold);
-  outline: none;
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 
 .imp-choice-title {
@@ -154,7 +155,8 @@
 }
 
 .imp-tab.on {
-  color: var(--on-accent);
+  color: var(--text);
+  font-weight: 600;
   border-color: var(--gold);
   background: var(--active-bg);
 }

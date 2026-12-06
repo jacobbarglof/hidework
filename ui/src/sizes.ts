@@ -15,6 +15,7 @@
 import { cachedTemplates } from "./actions";
 import { h } from "./dom";
 import { ensureVisible } from "./layout";
+import { revealPanel } from "./docks";
 import { panel } from "./panels";
 import { edit, notify, piece, selectedPieceId, setStatus, state, whenComputed } from "./store";
 import type { EdgeRef, Piece, Project, V } from "./types";
@@ -307,6 +308,7 @@ export function nounFor(p: Project): string {
 
 export function openSizes(): void {
   panel.special = "size";
+  revealPanel("browser");
   ensureVisible("2d");
   setStatus("Change the size: type the size you want and press Enter, or use the − and + buttons.");
   notify();

@@ -16,6 +16,7 @@ import { createViewCube, groundGrid, studioBackground, type ViewCube } from "./s
 import { markTextures, stitchMeshes, updateDecor, updateStitches, type Metal, type StitchMeshes } from "./fittings";
 import { HardwareLayer } from "./hardware/instances";
 import { edgeMaterial as rimMaterial, makeRim, writeRim } from "./hardware/edges";
+import { visible } from "./layout";
 import { framesFor, noteFrame, noteSim, onQualityChange, quality, type Quality } from "./quality";
 
 /** "orbit" is the default: left-drag on the leather pulls it, on empty space orbits. "pan" makes
@@ -154,6 +155,7 @@ export function initView3d(el: HTMLElement): void {
   let last = performance.now();
   const loop = () => {
     requestAnimationFrame(loop);
+    if (!visible("3d")) return;
     const now = performance.now();
     const elapsed = now - last;
     last = now;
@@ -199,7 +201,11 @@ export async function rebuild(keepRunning = false, carry = false): Promise<void>
   const keep = builtGeneration === generation ? sim3d.status : null;
   if (!keep) {
     sim3d.status = null;
-    for (const m of objectMeshes.values()) extras.remove(m);
+    for (const m of objectMeshes.values()) {
+      extras.remove(m);
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
     objectMeshes.clear();
     if (builtGeneration !== generation) {
       sim3d.props = [];
@@ -240,8 +246,17 @@ export async function rebuild(keepRunning = false, carry = false): Promise<void>
 function build(info: SimInfo): void {
   for (const p of pieces) {
     p.geo.dispose();
+    (p.grain.material as THREE.Material).dispose();
+    (p.flesh.material as THREE.Material).dispose();
+    (p.heat.material as THREE.Material).dispose();
     for (const r of p.rims) r.mesh.geometry.dispose();
-    p.overlay?.geometry.dispose();
+    if (p.overlay) {
+      p.overlay.geometry.dispose();
+      const om = p.overlay.material as THREE.MeshStandardMaterial;
+      om.map?.dispose();
+      om.bumpMap?.dispose();
+      om.dispose();
+    }
   }
   cloth.clear();
   pieces = [];
@@ -271,7 +286,8 @@ function build(info: SimInfo): void {
     const grain = new THREE.Mesh(geo, offsetMaterial(surf.grain, -halfT));
     const flesh = new THREE.Mesh(geo, offsetMaterial(surf.flesh, halfT));
     const heat = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }));
-    heat.visible = false;
+    heat.visible = sim3d.heat;
+    grain.visible = flesh.visible = !sim3d.heat;
     for (const m of [grain, flesh, heat]) {
       m.castShadow = true;
       m.receiveShadow = true;
@@ -367,6 +383,9 @@ const WOOD = new THREE.MeshStandardMaterial({ color: "#6b4528", roughness: 0.7 }
 const STEEL = new THREE.MeshStandardMaterial({ color: "#a7a9ad", metalness: 1, roughness: 0.3 });
 
 function buildProps(): void {
+  for (const ch of propGroup.children) {
+    if (ch instanceof THREE.Mesh) ch.geometry.dispose();
+  }
   propGroup.clear();
   for (const p of sim3d.props) {
     let m: THREE.Mesh;
@@ -498,26 +517,31 @@ function updateHardware(): void {
 }
 
 const PIN_MAT = new THREE.MeshStandardMaterial({ color: "#b3261e", roughness: 0.3 });
+const PIN_HEAD_GEO = new THREE.SphereGeometry(3, 16, 12);
+const PIN_SHAFT_GEO = new THREE.CylinderGeometry(0.5, 0.5, 8, 6);
+const WEIGHT_BODY_GEO = new THREE.CylinderGeometry(1, 1, 1.2, 32);
+const WEIGHT_CORD_GEO = new THREE.CylinderGeometry(0.4, 0.4, 30, 4);
 
 function updateMarkers(): void {
   markerGroup.clear();
   const st = sim3d.status;
   if (!st) return;
   for (const [, at] of st.pins) {
-    const head = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 12), PIN_MAT);
+    const head = new THREE.Mesh(PIN_HEAD_GEO, PIN_MAT);
     head.position.set(at[0], at[1], at[2] + 4);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 8, 6), STEEL);
+    const shaft = new THREE.Mesh(PIN_SHAFT_GEO, STEEL);
     shaft.rotation.x = Math.PI / 2;
     shaft.position.set(at[0], at[1], at[2]);
     markerGroup.add(head, shaft);
   }
   for (const [, grams, at] of st.weights) {
     const r = Math.cbrt(grams / 8.5 / Math.PI) * 4;
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 1.2, 32), BRASS);
+    const w = new THREE.Mesh(WEIGHT_BODY_GEO, BRASS);
+    w.scale.set(r, r, r);
     w.rotation.x = Math.PI / 2;
     w.position.set(at[0], at[1], at[2] - 30 - r * 0.6);
     w.castShadow = true;
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 30, 4), STEEL);
+    const cord = new THREE.Mesh(WEIGHT_CORD_GEO, STEEL);
     cord.rotation.x = Math.PI / 2;
     cord.position.set(at[0], at[1], at[2] - 15);
     markerGroup.add(w, cord);
@@ -529,6 +553,8 @@ function syncObjects(): void {
   for (const [id, m] of objectMeshes) {
     if (!objs.some((o) => o.id === id)) {
       extras.remove(m);
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
       objectMeshes.delete(id);
     }
   }
@@ -709,38 +735,47 @@ function bindPointer(): void {
   el.addEventListener("pointerdown", async (ev) => {
     if (ev.button !== 0 || !sim3d.info || sim3d.tool === "pan") return;
     const hit = pick(ev);
-    if (sim3d.tool === "orbit" || sim3d.tool === "move") {
-      if (!hit) return;
-      controls.enabled = false;
-      const vertex = hitVertex(hit);
-      const normal = camera.getWorldDirection(new THREE.Vector3()).negate();
-      // Shift moves the whole piece; otherwise a hand-sized patch is pulled.
-      const radius = ev.shiftKey ? 1e9 : 12;
-      dragging = { vertex, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(normal, hit.point), radius };
-      el.setPointerCapture(ev.pointerId);
-      await invoke("sim_drag", { vertex, target: hit.point.toArray(), radiusMm: radius });
-      if (!sim3d.running) {
+    try {
+      if (sim3d.tool === "orbit" || sim3d.tool === "move") {
+        if (!hit) return;
+        controls.enabled = false;
+        const vertex = hitVertex(hit);
+        const normal = camera.getWorldDirection(new THREE.Vector3()).negate();
+        // Shift moves the whole piece; otherwise a hand-sized patch is pulled.
+        const radius = ev.shiftKey ? 1e9 : 12;
+        dragging = { vertex, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(normal, hit.point), radius };
+        el.setPointerCapture(ev.pointerId);
+        await invoke("sim_drag", { vertex, target: hit.point.toArray(), radiusMm: radius });
+        if (!sim3d.running) {
+          sim3d.running = true;
+          setStatus(ev.shiftKey ? "Moving the piece. Let go to drop it." : "Pulling the leather. Shift+drag moves a whole piece.");
+        }
+        notify();
+      } else if (sim3d.tool === "pin" && hit) {
+        controls.enabled = false;
+        const id = uid("pin");
+        await invoke("sim_pin", { id, target: { vertex: hitVertex(hit) } });
+        await refreshStatus();
+        setStatus("Pinned. Simulate (Space) to let the rest hang.");
+        controls.enabled = true;
+        notify();
+      } else if (sim3d.tool === "weight" && hit) {
+        controls.enabled = false;
+        const id = uid("w");
+        await invoke("sim_add_weight", { id, target: { vertex: hitVertex(hit) }, grams: sim3d.weightGrams });
+        await refreshStatus();
         sim3d.running = true;
-        setStatus(ev.shiftKey ? "Moving the piece. Let go to drop it." : "Pulling the leather. Shift+drag moves a whole piece.");
+        controls.enabled = true;
+        notify();
+      } else if (sim3d.tool === "object") {
+        controls.enabled = false;
+        await dropObject(sim3d.objectPreset, hit ? hit.point : null);
+        controls.enabled = true;
       }
-      notify();
-    } else if (sim3d.tool === "pin" && hit) {
-      controls.enabled = false;
-      const id = uid("pin");
-      await invoke("sim_pin", { id, target: { vertex: hitVertex(hit) } });
-      await refreshStatus();
-      setStatus("Pinned. Simulate (Space) to let the rest hang.");
-      notify();
-    } else if (sim3d.tool === "weight" && hit) {
-      controls.enabled = false;
-      const id = uid("w");
-      await invoke("sim_add_weight", { id, target: { vertex: hitVertex(hit) }, grams: sim3d.weightGrams });
-      await refreshStatus();
-      sim3d.running = true;
-      notify();
-    } else if (sim3d.tool === "object") {
-      controls.enabled = false;
-      await dropObject(sim3d.objectPreset, hit ? hit.point : null);
+    } catch (e) {
+      dragging = null;
+      controls.enabled = true;
+      setStatus(String(e));
     }
   }, { capture: true });
   el.addEventListener("pointermove", async (ev) => {
@@ -749,14 +784,18 @@ function bindPointer(): void {
     const ndc = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     const p = new THREE.Vector3();
-    if (raycaster.ray.intersectPlane(dragging.plane, p)) await invoke("sim_drag", { vertex: dragging.vertex, target: p.toArray(), radiusMm: dragging.radius });
+    if (raycaster.ray.intersectPlane(dragging.plane, p)) {
+      await invoke("sim_drag", { vertex: dragging.vertex, target: p.toArray(), radiusMm: dragging.radius }).catch(() => {});
+    }
   });
-  el.addEventListener("pointerup", async () => {
+  const endDrag = async () => {
     controls.enabled = true;
     if (!dragging) return;
     dragging = null;
-    await invoke("sim_drag", { vertex: null, target: [0, 0, 0] });
-  });
+    await invoke("sim_drag", { vertex: null, target: [0, 0, 0] }).catch(() => {});
+  };
+  el.addEventListener("pointerup", endDrag);
+  el.addEventListener("pointercancel", endDrag);
 }
 
 /** Drop a library object above a point (or above the middle of the piece). */
@@ -793,7 +832,11 @@ export async function setProps(props: Prop[], lift: number): Promise<void> {
   sim3d.liftMm = lift;
   // New scenery: start the scene fresh (pins and loads were placed for the old one).
   sim3d.status = null;
-  for (const m of objectMeshes.values()) extras.remove(m);
+  for (const m of objectMeshes.values()) {
+    extras.remove(m);
+    m.geometry.dispose();
+    (m.material as THREE.Material).dispose();
+  }
   objectMeshes.clear();
   await rebuild();
 }
@@ -820,22 +863,32 @@ export async function resetSim(): Promise<void> {
 
 /** Run the simulation for a number of frames without drawing each one (for agents). */
 export async function runFrames(frames: number): Promise<void> {
-  const buf = await invoke<ArrayBuffer>("sim_step", { frames });
-  applyPositions(new Float32Array(buf));
+  let rem = Math.max(0, Math.round(frames));
+  let buf: ArrayBuffer | null = null;
+  if (rem === 0) {
+    buf = await invoke<ArrayBuffer>("sim_step", { frames: 0 });
+  } else {
+    while (rem > 0) {
+      const chunk = Math.min(600, rem);
+      buf = await invoke<ArrayBuffer>("sim_step", { frames: chunk });
+      rem -= chunk;
+    }
+  }
+  if (buf) applyPositions(new Float32Array(buf));
   await refreshStatus();
 }
 
-/** PNG (base64) of the 3D window at most 1200 px. */
-export function capture3d(): string {
+/** Image (base64) of the 3D window, scaled to at most `maxSize` px on its longest side. */
+export function capture3d(maxSize = 1200, mime: "image/png" | "image/jpeg" = "image/png", jpegQuality = 0.86): string {
   controls.update();
   composer.render();
   const src = renderer.domElement;
-  const k = Math.min(1, 1200 / Math.max(src.width, src.height, 1));
+  const k = Math.min(1, Math.max(64, maxSize) / Math.max(src.width, src.height, 1));
   const out = document.createElement("canvas");
-  out.width = Math.round(src.width * k);
-  out.height = Math.round(src.height * k);
+  out.width = Math.max(1, Math.round(src.width * k));
+  out.height = Math.max(1, Math.round(src.height * k));
   out.getContext("2d")!.drawImage(src, 0, 0, out.width, out.height);
-  return out.toDataURL("image/png").split(",")[1] ?? "";
+  return (mime === "image/jpeg" ? out.toDataURL("image/jpeg", jpegQuality) : out.toDataURL("image/png")).split(",")[1] ?? "";
 }
 
 export function needsRebuild(): boolean {

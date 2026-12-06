@@ -56,9 +56,13 @@ export function refreshReports(): void {
   if (reports.loading || (reports.version === version && reports.waste === state.wastePct)) return;
   reports.loading = true;
   const v = version;
-  Promise.all([api.materialStats(state.project), api.bom(state.project, state.wastePct)])
-    .then(([stats, bom]) => Object.assign(reports, { stats, bom, version: v, waste: state.wastePct }))
-    .catch(() => {})
+  const waste = state.wastePct;
+  Promise.all([api.materialStats(state.project), api.bom(state.project, waste)])
+    .then(([stats, bom]) => Object.assign(reports, { stats, bom, version: v, waste }))
+    .catch(() => {
+      // Mark this version attempted so a failing invoke does not trigger an infinite retry loop.
+      Object.assign(reports, { version: v, waste });
+    })
     .finally(() => {
       reports.loading = false;
       notify();
@@ -503,7 +507,7 @@ function multiInspector(): Node[] {
       button("Copy", copySelection, "quiet"),
       button("Cut", cutSelection, "quiet"),
     ),
-    h("p", { class: "hint" }, seams ? "Merge joins pieces along the seams between them into one piece." : "Merge needs a seam between the pieces (Sew, S) or outlines that overlap or touch."),
+    h("p", { class: "hint" }, seams ? "Merge joins pieces along the seams between them into one piece." : "Merge needs a seam between the pieces (Sew, J) or outlines that overlap or touch."),
     heading("Arrange"),
     h(
       "div",

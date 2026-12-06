@@ -17,8 +17,9 @@
 .hw-card {
   display: flex;
   flex-direction: column;
-  width: min(1280px, calc(100vw - 24px));
-  height: min(900px, calc(100vh - 24px));
+  zoom: var(--ui-scale, 1);
+  width: min(1280px, calc((100vw - 24px) / var(--ui-scale, 1)));
+  height: min(900px, calc((100vh - 24px) / var(--ui-scale, 1)));
   background: var(--dock, #2a1e16);
   color: var(--text, #eadcc0);
   border: 1px solid var(--gold, #c9a24a);
@@ -266,6 +267,7 @@
 }
 
 .hw-chip.on {
+  color: var(--on-accent, #fff6e4);
   border-color: var(--bad, #e06a55);
   background: #4a1f18;
 }

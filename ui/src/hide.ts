@@ -401,6 +401,7 @@ export function openHideLayout(): void {
     // Fill missing settings with the core's defaults by costing once with what we remember.
     ui.prices = load<Prices>("prices", defaultPrices());
   }
+  if (ui.tab === "cost") void recost();
 }
 
 function close(): void {
@@ -635,7 +636,10 @@ function renderFit(): Node[] {
             const f = visibleFlags();
             f[pc.id] = (e.target as HTMLInputElement).checked;
             save(`visible.${projectKey()}`, f);
-            if (ui.result) ui.stale = true;
+            if (ui.result) {
+              ui.stale = true;
+              render();
+            }
           },
         }),
         el("span", {}, `${pc.name}${pc.cutCount > 1 ? ` (cut ${pc.cutCount})` : ""}`),
@@ -645,10 +649,12 @@ function renderFit(): Node[] {
     el("label", { class: "hw-field" }, el("span", {}, "Gap between pieces (mm)"), numberInput(ui.options.spacingMm, (v) => {
       ui.options.spacingMm = Math.max(0, v);
       save("options", ui.options);
+      if (ui.result && !ui.stale) { ui.stale = true; render(); }
     }, { min: 0, step: 0.5 })),
     el("label", { class: "hw-field" }, el("span", {}, "Keep in from the edge (mm)"), numberInput(ui.options.edgeMarginMm, (v) => {
       ui.options.edgeMarginMm = Math.max(0, v);
       save("options", ui.options);
+      if (ui.result && !ui.stale) { ui.stale = true; render(); }
     }, { min: 0, step: 1 })),
     el(
       "label",
@@ -659,6 +665,7 @@ function renderFit(): Node[] {
         onchange: (e: Event) => {
           ui.options.grain = (e.target as HTMLInputElement).checked ? "long" : "none";
           save("options", ui.options);
+          if (ui.result && !ui.stale) { ui.stale = true; render(); }
         },
       }),
       el("span", {}, "Straps and long pieces follow the backbone"),
@@ -672,6 +679,7 @@ function renderFit(): Node[] {
         onchange: (e: Event) => {
           ui.options.sets = (e.target as HTMLInputElement).checked ? 1 : 0;
           save("options", ui.options);
+          if (ui.result && !ui.stale) { ui.stale = true; render(); }
         },
       }),
       el("span", {}, "Lay out just one set (instead of as many as fit)"),
@@ -872,7 +880,8 @@ function drawCanvas(): void {
   const bar = inch ? 101.6 : 100;
   const sx = cssW - pad - bar * k;
   const sy = cssH - 14;
-  g.fillStyle = "#eadcc0";
+  const textCol = getComputedStyle(document.documentElement).getPropertyValue("--text").trim() || "#eadcc0";
+  g.fillStyle = textCol;
   g.fillRect(sx, sy, bar * k, 4);
   g.font = "13px Georgia, serif";
   g.textAlign = "right";
@@ -948,6 +957,7 @@ function setPrice(fn: (p: Prices) => void): void {
 
 async function recost(): Promise<void> {
   if (!state.project) return;
+  const hadReport = !!ui.report;
   const prices: Prices = { ...(ui.prices ?? defaultPrices()) };
   const r = ui.result;
   prices.nest =
@@ -960,7 +970,49 @@ async function recost(): Promise<void> {
   } catch (e) {
     ui.error = `Could not work out the cost: ${e}`;
   }
-  if (ui.tab === "cost") render();
+  if (ui.tab !== "cost") return;
+  // Patch summary and breakdown tables in place when the form is already mounted so edits never
+  // wipe input focus, scroll position, or the expanded labour section.
+  const top = ui.root?.querySelector(".hw-cost-top");
+  const tables = ui.root?.querySelector(".hw-cost-tables");
+  if (hadReport && top && tables && ui.report && !ui.error) {
+    const cur = (ui.prices ?? defaultPrices()).currency;
+    top.replaceChildren(...costTopNodes(ui.report, cur));
+    tables.replaceChildren(...costTableNodes(ui.report, cur));
+  } else {
+    render();
+  }
+}
+
+function costTopNodes(rep: CostReport, cur: string): Node[] {
+  return [
+    el(
+      "div",
+      { class: "hw-prices" },
+      el("div", { class: "hw-price" }, el("span", {}, "Costs you to make"), el("strong", {}, money(rep.totalCost, cur))),
+      el("div", { class: "hw-price" }, el("span", {}, "Sell wholesale at"), el("strong", {}, money(rep.wholesale, cur)), el("em", {}, `${rep.wholesaleMarginPct.toFixed(0)}% margin`)),
+      el("div", { class: "hw-price" }, el("span", {}, "Sell retail at"), el("strong", {}, money(rep.retail, cur)), el("em", {}, `${rep.retailMarginPct.toFixed(0)}% margin`)),
+    ),
+    ...rep.summary.map((s) => el("p", { class: "hw-summary" }, s)),
+  ];
+}
+
+function costTableNodes(rep: CostReport, cur: string): Node[] {
+  return [
+    el("h3", {}, "Where the money goes"),
+    el(
+      "table",
+      { class: "hw-table" },
+      el("tbody", {}, ...rep.lines.map((l) => el("tr", {}, el("td", {}, l.group), el("td", {}, l.text), el("td", { class: "num" }, money(l.cost, cur))))),
+      el("tfoot", {}, el("tr", {}, el("td", {}, "Total"), el("td", {}, "Cost to make one"), el("td", { class: "num" }, money(rep.totalCost, cur)))),
+    ),
+    el("h3", {}, "Where the time goes"),
+    el(
+      "table",
+      { class: "hw-table" },
+      el("tbody", {}, ...rep.labourSteps.map((s) => el("tr", {}, el("td", {}, s.step), el("td", {}, s.how), el("td", { class: "num" }, `${s.minutes.toFixed(0)} min`)))),
+    ),
+  ];
 }
 
 function priceField(label: string, value: number, commit: (v: number) => void, step = 0.01): HTMLElement {
@@ -972,20 +1024,7 @@ function renderCost(): Node[] {
   const rep = ui.report;
   const cur = p.currency;
   const out: Node[] = [];
-  if (rep) {
-    out.push(
-      el(
-        "div",
-        { class: "hw-prices" },
-        el("div", { class: "hw-price" }, el("span", {}, "Costs you to make"), el("strong", {}, money(rep.totalCost, cur))),
-        el("div", { class: "hw-price" }, el("span", {}, "Sell wholesale at"), el("strong", {}, money(rep.wholesale, cur)), el("em", {}, `${rep.wholesaleMarginPct.toFixed(0)}% margin`)),
-        el("div", { class: "hw-price" }, el("span", {}, "Sell retail at"), el("strong", {}, money(rep.retail, cur)), el("em", {}, `${rep.retailMarginPct.toFixed(0)}% margin`)),
-      ),
-      ...rep.summary.map((s) => el("p", { class: "hw-summary" }, s)),
-    );
-  } else {
-    out.push(el("p", { class: "hw-lead" }, "Working out the cost…"));
-  }
+  out.push(el("div", { class: "hw-cost-top" }, ...(rep ? costTopNodes(rep, cur) : [el("p", { class: "hw-lead" }, "Working out the cost…")])));
   const r = ui.result;
   const form = el("div", { class: "hw-form" });
   if (r && r.completeItems > 0 && !ui.stale) {
@@ -1073,23 +1112,7 @@ function renderCost(): Node[] {
   }
   labour.append(lab);
   out.push(labour);
-  if (rep) {
-    out.push(
-      el("h3", {}, "Where the money goes"),
-      el(
-        "table",
-        { class: "hw-table" },
-        el("tbody", {}, ...rep.lines.map((l) => el("tr", {}, el("td", {}, l.group), el("td", {}, l.text), el("td", { class: "num" }, money(l.cost, cur))))),
-        el("tfoot", {}, el("tr", {}, el("td", {}, "Total"), el("td", {}, "Cost to make one"), el("td", { class: "num" }, money(rep.totalCost, cur)))),
-      ),
-      el("h3", {}, "Where the time goes"),
-      el(
-        "table",
-        { class: "hw-table" },
-        el("tbody", {}, ...rep.labourSteps.map((s) => el("tr", {}, el("td", {}, s.step), el("td", {}, s.how), el("td", { class: "num" }, `${s.minutes.toFixed(0)} min`)))),
-      ),
-    );
-  }
+  out.push(el("div", { class: "hw-cost-tables" }, ...(rep ? costTableNodes(rep, cur) : [])));
   return out;
 }
 

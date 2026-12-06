@@ -5,8 +5,9 @@
   top: 96px;
   right: 24px;
   z-index: 60;
-  width: min(520px, calc(100vw - 32px));
-  max-height: calc(100vh - 130px);
+  zoom: var(--ui-scale, 1);
+  width: min(520px, calc((100vw - 32px) / var(--ui-scale, 1)));
+  max-height: calc((100vh - 130px) / var(--ui-scale, 1));
   display: flex;
   flex-direction: column;
   background: var(--dock, #2a1e16);
@@ -95,7 +96,8 @@
 .tl-card:hover,
 .tl-card:focus-visible {
   border-color: var(--gold, #c9a24a);
-  outline: none;
+  outline: 2px solid var(--gold, #c9a24a);
+  outline-offset: 2px;
 }
 
 .tl-card.tl-on {

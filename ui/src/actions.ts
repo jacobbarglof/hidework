@@ -4,6 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import { api } from "./api";
+import { markSaved } from "./autosave";
 import { cancelDrawing, captureCanvas, clearMeasure, viewCenter } from "./canvas";
 import { beginShape, draw, toolFor, type Shape } from "./drawtools";
 import { button, check, field, h, num } from "./dom";
@@ -108,6 +109,7 @@ export async function saveFile(saveAs = false): Promise<void> {
     await api.save(state.project, path);
     state.filePath = path;
     state.dirty = false;
+    markSaved();
     setStatus(`Saved ${path}`);
   } catch (e) {
     setStatus(String(e));
@@ -274,14 +276,21 @@ export async function showTemplates(query = ""): Promise<void> {
 }
 
 export async function showMcp(): Promise<void> {
-  const path = (await invoke<string | null>("mcp_path").catch(() => null)) ?? "C:\\Program Files\\Hidework\\hidework-mcp.exe";
+  const path = (await invoke<string | null>("mcp_path").catch(() => null)) ?? "%LOCALAPPDATA%\\Hidework\\hidework-mcp.exe";
+  const claudeCmd = `claude mcp add hidework -- "${path}"`;
+  const jsonCfg = JSON.stringify({ mcpServers: { hidework: { command: path } } }, null, 2);
+  const copyBtn = button("Copy command", () => {
+    void navigator.clipboard?.writeText(claudeCmd).then(() => setStatus("Copied MCP command.")).catch(() => {});
+  }, "primary");
   showModal(
     h("h2", {}, "Connect an AI agent"),
-    h("p", { class: "hint" }, "Hidework includes an MCP server, hidework-mcp, next to the app. Agents can draft, sew, simulate, load, export and take screenshots."),
+    h("p", { class: "hint" }, "Hidework includes an MCP server, hidework-mcp, next to the app. Agents can draft, sew, simulate, check, import, nest, export and take screenshots."),
     h("p", {}, "Claude Code:"),
-    h("textarea", { rows: 2, readOnly: true }, `claude mcp add hidework -- "${path}"`),
+    h("textarea", { rows: 2, readOnly: true }, claudeCmd),
+    h("p", {}, "MCP JSON config (Claude Desktop, Cursor, etc.):"),
+    h("textarea", { rows: 6, readOnly: true }, jsonCfg),
     h("p", { class: "hint" }, "Any MCP client works the same way: run that program over stdio."),
-    h("div", { class: "btn-row spaced" }, button("Close", closeModal, "quiet")),
+    h("div", { class: "btn-row spaced" }, copyBtn, button("Close", closeModal, "quiet")),
   );
 }
 

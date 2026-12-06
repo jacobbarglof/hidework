@@ -151,7 +151,7 @@ function browserBody(): Node[] {
     const sel = state.sel.kind === "join" && state.sel.id === j.id;
     out.push(h("div", { class: `seam ${rep?.ok ? "ok" : "bad"}${sel ? " selected" : ""}`, onclick: select({ kind: "join", id: j.id }), "data-join": j.id }, h("strong", {}, `${seamName(j.a)} ↔ ${other}`), h("span", {}, `${con}${glue} · ${rep?.message ?? "…"}`)));
   }
-  if (!p.joins.length) out.push(h("p", { class: "hint" }, simple() ? "No seams yet. To sew two edges together, click Show all tools, then Sew." : "Sew (S): click an edge, then the edge it sews to."));
+  if (!p.joins.length) out.push(h("p", { class: "hint" }, simple() ? "No seams yet. To sew two edges together, click Show all tools, then Sew." : "Sew (J): click an edge, then the edge it sews to."));
   return out;
 }
 

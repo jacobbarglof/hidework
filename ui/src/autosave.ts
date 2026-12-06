@@ -83,6 +83,12 @@ async function tick(): Promise<void> {
   }
 }
 
+export function markSaved(): void {
+  if (!state.project || !state.filePath) return;
+  lastVersion = version;
+  writeMeta({ name: state.project.name, at: Date.now(), where: "saved", filePath: state.filePath, pieces: state.project.pieces.length });
+}
+
 export async function initAutosave(): Promise<void> {
   found = readMeta();
   path = await invoke<string | null>("autosave_path").catch(() => null);
@@ -90,6 +96,16 @@ export async function initAutosave(): Promise<void> {
   window.setInterval(() => void tick(), EVERY_MS);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") void tick();
+  });
+  window.addEventListener("beforeunload", () => {
+    if (!state.project || !state.dirty) return;
+    // Flush synchronously into localStorage on close so work within the last 60 s is not lost.
+    try {
+      localStorage.setItem(LOCAL, JSON.stringify(state.project));
+      writeMeta({ name: state.project.name, at: Date.now(), where: "local", filePath: state.filePath, pieces: state.project.pieces.length });
+    } catch {
+      /* storage unavailable */
+    }
   });
 }
 

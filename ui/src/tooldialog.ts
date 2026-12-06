@@ -14,6 +14,7 @@ import { COMMANDS, runCommand, type Command } from "./commands";
 import { selectedPieces } from "./editing";
 import { button, h } from "./dom";
 import { icon } from "./icons";
+import { ensureVisible } from "./layout";
 import { prefs } from "./prefs";
 import { notify, piece, placing, state, subscribe } from "./store";
 import { round, toDisp } from "./units";
@@ -223,6 +224,7 @@ function open(c: Command, spec: Spec): void {
     }
   };
   refresh();
+  ensureVisible(spec.win === "3d" ? "3d" : "2d");
   const host = document.querySelector(spec.win === "3d" ? ".w3d" : ".w2d");
   (host ?? document.body).append(el);
   shown = { cmd: c, spec, el, refresh };

@@ -11,7 +11,7 @@ import { showGuide, showSettings, showShortcuts } from "./help";
 import { openChecker } from "./checker";
 import { SCALE_MAX, SCALE_MIN, prefs, setMode, setScale, setTheme, type Theme } from "./prefs";
 import { ensureVisible, hovered, layout, setLayout, visible, type Layout } from "./layout";
-import { allCollapsed, panelCommand, panelOpen, panelsMerged, panelsOnTop, resetPanels, toggleCollapseAll, toggleMerged, togglePanelsTop } from "./docks";
+import { allCollapsed, panelCommand, panelOpen, panelsMerged, panelsOnTop, resetPanels, revealPanel, toggleCollapseAll, toggleMerged, togglePanelsTop } from "./docks";
 import { insertVertex, roundedRectPiece, toggleCurve } from "./ops";
 import { addStrap, openFabricTest, panel } from "./panels";
 import { offerUndo } from "./commandline";
@@ -249,11 +249,12 @@ export const COMMANDS: Command[] = [
         return;
       }
       panel.special = "strap";
+      revealPanel("browser");
       setStatus("Strap builder: set it up in the properties panel on the right, then Make strap.");
     },
     active: () => panel.special === "strap",
   },
-  { id: "bag", name: "Bag builder", short: "Bag", word: "Bag", aliases: ["bagbuilder"], icon: "bag", tab: "pattern", group: "Create", help: "Build a complete bag to your sizes, with seams and hardware placed.", run: () => { panel.special = "bag"; setStatus("Bag builder: choose a style and sizes in the properties panel."); }, active: () => panel.special === "bag" },
+  { id: "bag", name: "Bag builder", short: "Bag", word: "Bag", aliases: ["bagbuilder"], icon: "bag", tab: "pattern", group: "Create", help: "Build a complete bag to your sizes, with seams and hardware placed.", run: () => { panel.special = "bag"; revealPanel("browser"); setStatus("Bag builder: choose a style and sizes in the properties panel."); }, active: () => panel.special === "bag" },
   { id: "template", simpleLabel: "New project", name: "New project", short: "New", word: "New", aliases: ["template", "templates", "open-template", "welcome"], icon: "template", keys: ["Ctrl+N"], tab: "file", group: "New", args: "[pattern name]", help: "What would you like to make? Pick a picture of it. New tote opens the tote straight away.", run: (a) => (a.length ? newFromName(a.join(" ")) : showWelcome()) },
   { id: "import", name: "Bring in a pattern…", short: "Bring in", simpleLabel: "Bring in a pattern", word: "Import", aliases: ["trace", "importpattern", "bringin"], icon: "import", tab: "pattern", group: "Create", help: "Bring in a pattern you already have: a drawing (SVG, DXF or PDF) or a photo of a paper template, at its true size.", run: () => openImport() },
   { id: "gallery", name: "All patterns in one list", short: "All patterns", word: "Patterns", aliases: ["gallery"], icon: "catalog", tab: "file", group: "New", help: "Every starter pattern on one page, by kind, with a search box.", run: () => showTemplates() },
