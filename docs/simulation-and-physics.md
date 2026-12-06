@@ -1,0 +1,104 @@
+# 3D Simulation and Material Physics
+
+Hidework includes two physics environments:
+
+1. **Live 3D simulation** in the main viewport, which folds pieces, sews seams, fastens hardware, and lets you pull, pin, load, and test the finished item in real time.
+2. **Fabric test bench** (**Simulate > Fabric test**), a side-by-side drape lab comparing up to four materials or thicknesses under standardized gravity tests.
+
+## Live 3D simulation
+
+### From 2D pattern to 3D leather shell
+
+When the 3D window is visible, Hidework meshes each pattern piece into a triangular shell with real thickness:
+
+- **Folds**: flat pieces bend smoothly around their fold lines, using the computed fold allowance as the bend arc length.
+- **3D bag arrangement**: pieces assigned a `place` sit around the project's 3D `form` (box or oval plan with optional rounded bottom corners) before simulation starts, similar to CLO3D arrangement points. Available placements:
+  - Planar faces: `flat`, `front`, `back`, `left`, `right`, `bottom`, `top`
+  - Wrapped bodies and gussets: `wrapSides` (left, bottom, right), `wrapAround` (full tube/bucket), `backFlap` (up back, over top, down front)
+  - Arched straps: `handleFront`, `handleBack`, `strapSides`
+  - Each placement also supports `offset` (x/y shift), `layerMm` (positive outside the form, negative inside for linings), `spanMm`, and `tabMm`.
+- **Seams and fasteners**: joined edges pull together along their stitch lines during a 0.6 s sewing ramp; matching rivets, screws, snaps, magnets, and turn locks clamp rings around their caps; laminates bond faces together.
+- **Live editing**: modifying the 2D pattern while the 3D view is open rebuilds the mesh and carries existing 3D positions over via barycentric lookup so the item keeps its current folded shape and camera view.
+
+### Interacting in 3D
+
+- **Pull / Move** (`G` or default drag on leather): drag leather directly with the mouse (12 mm grab radius). Hold `Shift` while dragging to move an entire piece. The hand moves incrementally per substep and prevents pushing leather through the floor or another layer.
+- **Pin** (`I`): click leather to pin a point in space (like holding a handle or hanging from a hook). Click an existing pin to remove it.
+- **Hang a weight** (`W`): attach a load in grams to any point on the leather.
+- **Drop objects** (`O`, or `Shift+O` to drop in the middle): drop rigid collision objects onto or into the item. Built-in presets: `cards`, `phone`, `keys`, `notebook`, `tablet`, `bottle`, `apple`, and `kilo` (1 kg). Custom box, sphere, and cylinder shapes are also available over MCP.
+- **Props**: switch scene geometry between `floor` (default), `table_edge`, `pedestal`, and `hook_bar`.
+- **Camera & ViewCube**: drag empty space or right-drag to orbit, middle-drag to pan, scroll to zoom, or click the ViewCube faces/edges/corners (`1` Front, `3` Side, `7` Top, `9` Back, `Shift+Home` Home).
+
+### Stress map and carrying capacity
+
+The 3D HUD reports total load, peak stitch force against thread breaking strength, peak pin pull against leather tear-out, panel stress, and sag.
+
+- Once at least one point is pinned or hung and a load is present, Hidework estimates a **carrying capacity** using a **safety factor of 2** against stitch and pin tear-out limits.
+- **Stress map** (`Shift+S`) colours the leather by utilisation ratio (how close each region is to its estimated strength limit).
+- Material strength and stiffness values are **starting estimates** until calibrated against your own leather.
+
+### Solver architecture
+
+The live solver (`crates/hidework-core/src/sim.rs`) uses **XPBD** (Extended Position-Based Dynamics) on the CPU:
+
+- **Time step**: 1/90 s frame step divided into **16 substeps** (automatically retrying with up to 64 substeps if a hard drag or stack impact threatens to tear the mesh).
+- **Bending**: one calibrated implicit bending solve per piece using a prefactored RCM envelope Cholesky factorization (`bandsolve.rs`), parallelized across pieces with Rayon. This keeps leather stiffness consistent across mesh resolutions and matches the 41.5-degree cantilever benchmark.
+- **Contact and self-collision**: broad-phase spatial hashing (`BoxHash`) for point-triangle and edge-edge pairs with remembered normal side, preventing thin layers from tunnelling through each other, plus Coulomb friction against leather, the floor, props, and dynamic rigid objects.
+- **Stability guard & sleep**: snapshots the last clean frame, rolls back on excessive stretch or non-finite values, caps velocities, and puts calm meshes to sleep after 45 quiet frames until edited or disturbed.
+
+### Adaptive simulation quality
+
+**View > Simulation quality** defaults to **Auto**:
+
+| Level | Mesh detail | Pixel density (DPR) | Shadows | Ambient occlusion (GTAO) | Anti-aliasing (SMAA) |
+|---|---|---|---|---|---|
+| **Fast** | 300 | 1.0x | Off | Off | Off |
+| **Balanced** | 550 | 1.25x | 1024 px | Off | On |
+| **Detailed** | 900 | 2.0x | 2048 px | On | On |
+
+Auto picks an initial level from CPU thread count, device memory, and WebGL renderer (software graphics starts on Fast), monitors simulation speed and FPS in 2-second windows, and steps down automatically if the computer falls behind while preserving the current 3D shape.
+
+## Fabric test bench (drape lab)
+
+Open **Simulate > Fabric test** to compare up to **4 materials or thicknesses side by side** on any pattern piece using a separate Projective Dynamics solver (`crates/hidework-core/src/drape.rs`) with Bergou isometric bending:
+
+- **Three standardized scenes**:
+  - **Cantilever** (ASTM D1388 style): piece overhangs a table edge; measures droop angle and tip drop. A strip overhanging twice its bending length droops to 41.5 degrees.
+  - **Pedestal** (Cusick drape): piece drapes over a round pedestal; measures the projected drape coefficient.
+  - **Hang**: piece hangs freely from one edge.
+- **Flexural rigidity**: computed as `D = E * t^3 / 12`, where `E` is bending modulus and `t` is thickness. Doubling thickness increases stiffness 8x; 7 oz leather is `(7/3)^3` (about 12.7x) stiffer than 3 oz of the same hide. Grain anisotropy and canvas bias softness are modelled.
+
+### Built-in material presets (11)
+
+One leather ounce (`oz`) equals 1/64 inch (0.396875 mm). All physics values are starting estimates.
+
+| Preset ID | Name | Kind | Default thickness | Density (kg/m^3) | Bending E (MPa) | Tensile E (MPa) |
+|---|---|---|---|---|---|---|
+| `vegtan-firm` | Veg-tan cowhide, firm | Leather | 6.0 oz (2.38 mm) | 950 | 45.0 | 120 |
+| `vegtan-soft` | Veg-tan cowhide, soft temper | Leather | 4.0 oz (1.59 mm) | 900 | 20.0 | 80 |
+| `chrome-cow` | Chrome-tan cowhide | Leather | 3.0 oz (1.19 mm) | 850 | 8.0 | 40 |
+| `pullup` | Oil-tan pull-up cowhide | Leather | 5.0 oz (1.98 mm) | 900 | 15.0 | 60 |
+| `goat-veg` | Veg-tan goatskin | Leather | 2.5 oz (0.99 mm) | 850 | 30.0 | 90 |
+| `goat-chrome` | Chrome-tan goatskin (kid) | Leather | 2.0 oz (0.79 mm) | 800 | 6.0 | 45 |
+| `deer` | Deerskin | Leather | 3.0 oz (1.19 mm) | 650 | 2.5 | 15 |
+| `lamb` | Lambskin | Leather | 1.5 oz (0.60 mm) | 600 | 2.0 | 12 |
+| `cordovan` | Horse shell (cordovan type) | Leather | 4.5 oz (1.79 mm) | 1050 | 60.0 | 150 |
+| `waxed-canvas` | Waxed cotton canvas | WaxedCanvas | 0.80 mm | 750 | 25.0 | 150 |
+| `duck-canvas` | Cotton duck canvas (unwaxed) | WaxedCanvas | 0.70 mm | 650 | 10.0 | 120 |
+
+### Calibrating your own leather (strip test)
+
+To replace the estimated bending stiffness with real behaviour from a hide in your shop:
+
+1. Cut a narrow strip of your leather (for example 25 mm wide by 200 to 250 mm long).
+2. Slide it over a flat table edge until the tip just touches a 41.5-degree reference line below the edge.
+3. Measure the overhanging length in mm.
+4. Enter that overhang in the material's **Calibrate** tool (or call `calibrate_material` over MCP). Hidework computes the bending modulus from thickness, density, and the measured overhang.
+
+## Experimental GPU backend (`crates/hidework-gpu`)
+
+`crates/hidework-gpu` contains an experimental WGSL compute-shader port of the XPBD solver built on `wgpu` (DX12, Vulkan, Metal). It is **not wired into the desktop app yet**:
+
+- Currently omits hand dragging, dynamic rigid objects, edge-edge contact, creased-fold rest curvature, and pin bending force readouts.
+- On integrated graphics, dispatch overhead makes it slower than the multi-threaded CPU solver at default resolutions, though it overtakes CPU on large high-resolution meshes.
+- See [crates/hidework-gpu/README.md](../crates/hidework-gpu/README.md) for benchmark figures and test commands.
