@@ -266,10 +266,7 @@ impl Bridge {
                 self.sim()?.reset();
                 ok(())
             }
-            "sim_nearest" => {
-                let w: [f64; 3] = arg(a, "world")?;
-                ok(self.sim()?.nearest_vertex(w))
-            }
+            "sim_nearest" => ok(resolve(self.sim()?, a)?),
             _ => Err(format!("The dev bridge does not know the command {cmd}.")),
         }
     }

@@ -465,8 +465,9 @@ export const COMMANDS: Command[] = [
       ensureVisible("3d");
       if (sim3d.running) return toggleSim();
       if (!sim3d.info || needsRebuild()) await rebuild();
+      else if (sim3d.info.suspended && sim3d.status?.metrics.settled) await resetSim();
       toggleSim();
-      setStatus("This is your piece in 3D. Drag the leather to pull it. Click See it in 3D again to pause.");
+      setStatus("Drag the material to pull it. Click See it in 3D again to pause.");
     },
     active: () => sim3d.running,
   },
@@ -581,7 +582,7 @@ export const COMMANDS: Command[] = [
   },
   {
     id: "quality", name: "Simulation quality", word: "Quality", aliases: ["simquality", "performance", "detail"], icon: "simulate", tab: "view", group: "Display", ribbon: "field", args: "auto|fast|balanced|detailed",
-    help: "How much detail the 3D model and view use. Auto fits this computer and steps down by itself if the 3D runs slowly. Fast suits older or low-power computers; Detailed needs a strong one.",
+    help: "Auto adapts to this computer. Auto, Fast and Balanced use simplified suspended motion for supported slings. Detailed runs the full cloth solver for stress, strength and props.",
     field: {
       kind: "select",
       get: () => qualityPref(),

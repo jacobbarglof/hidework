@@ -644,12 +644,15 @@ const handlers: Record<string, Handler> = {
       await rebuild();
     }
     await ensureSim();
+    if (p.stressMap && sim3d.info?.suspended) {
+      throw new Error("The suspended preview has no stress data. Choose View > Simulation quality > Detailed in Hidework, then retry.");
+    }
     if (p.reset) await resetSim();
     const seconds = Math.min(30, Math.max(0, Number(p.seconds ?? 3)));
     await runFrames(Math.round(seconds * 90));
     if (p.stressMap !== undefined) setHeat(!!p.stressMap);
     lastView = "3d";
-    frameView();
+    frameView(true);
     return sim3d.status;
   },
   sim_pin: async (p) => {
@@ -935,8 +938,9 @@ const handlers: Record<string, Handler> = {
     } else if (Array.isArray(p.world) && p.world.length === 3) {
       vertex = await invoke<number>("sim_nearest", { world: p.world.map(Number) });
     } else if (p.pieceId !== undefined && p.x !== undefined && p.y !== undefined) {
-      const world = await api.arrangePoint(state.project, String(p.pieceId), { x: Number(p.x), y: Number(p.y) });
-      vertex = await invoke<number>("sim_nearest", { world });
+      // Resolve against the live mesh. After assembly, the flat pattern's
+      // initial world position can be on a different layer or far off the strap.
+      vertex = await invoke<number>("sim_nearest", { pieceId: String(p.pieceId), at: { x: Number(p.x), y: Number(p.y) } });
     } else {
       throw new Error("Give vertex, world [x,y,z], or pieceId + x + y.");
     }

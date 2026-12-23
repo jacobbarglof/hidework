@@ -40,6 +40,16 @@ const SPECS: Record<Metal, MetalSpec> = {
 
 export const METALS: Record<Metal, string> = Object.fromEntries(Object.entries(SPECS).map(([k, v]) => [k, v.color])) as Record<Metal, string>;
 
+// Dark hardware for outdoor webbing is usually powder coated. Keep this
+// distinct from the worn, reflective plating on the leather hardware.
+const coated = {
+  gunmetal: new THREE.MeshStandardMaterial({ color: "#3d3d3e", metalness: 0.76, roughness: 0.48 }),
+  black: new THREE.MeshStandardMaterial({ color: "#212121", metalness: 0.73, roughness: 0.54 }),
+};
+export function strapFinish(m: Metal): THREE.MeshStandardMaterial | undefined {
+  if (m === "gunmetal" || m === "black") return coated[m];
+}
+
 /** Fine brushing streaks for a roughness map: the streaks run along u (uv in mm). */
 let streakTex: THREE.DataTexture | null = null;
 function streaks(): THREE.DataTexture {
