@@ -39,7 +39,7 @@
 use crate::arrange;
 use crate::bandsolve::Band3;
 use rayon::prelude::*;
-use crate::contact::{BoxHash, FxMap};
+use crate::contact::BoxHash;
 use crate::bend::Bender;
 use crate::compute::{compute, ComputedPiece};
 use crate::craft;
@@ -49,6 +49,7 @@ use crate::model::{Adhesive, Construction, EdgeFinish, Project, StitchKind};
 use crate::physics::{flexural_rigidity, physics_of, G};
 
 mod carry;
+mod suspended;
 mod diagnose;
 mod dragtest;
 mod export; pub use export::SolverData;
@@ -118,6 +119,8 @@ fn mm(a: [f64; 3]) -> P3 {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SimSpec {
+    /// Allow suspended, reduced-order dynamics in the interactive viewport.
+    pub interactive: bool,
     /// Pieces to simulate; empty means all.
     pub pieces: Vec<String>,
     /// How far folds start closed (0 flat, 180 shut).
@@ -137,6 +140,7 @@ pub struct SimSpec {
 impl Default for SimSpec {
     fn default() -> Self {
         SimSpec {
+            interactive: false,
             pieces: vec![],
             fold_angle_deg: 180.0,
             fold_strength: 0.05,
@@ -250,6 +254,8 @@ pub struct SeamDecor {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SimInfo {
+    pub suspended: bool,
+    pub strap_links: Vec<[usize; 2]>,
     pub pieces: Vec<PieceInfo>,
     /// Pattern (piece-local, fold-compensated) x, y per vertex, for texturing.
     pub rest: Vec<f32>,
@@ -270,6 +276,7 @@ pub struct SimInfo {
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SimMetrics {
+    pub suspended: bool,
     pub time_s: f64,
     pub load_g: f64,
     pub cloth_g: f64,
@@ -419,6 +426,7 @@ struct Grab {
 }
 
 pub struct Sim {
+    hanging: Option<suspended::Rig>,
     spec: SimSpec,
     x: Vec<P3>,
     start: Vec<P3>,
@@ -469,9 +477,6 @@ pub struct Sim {
     drag: Option<Grab>,
     objects: Vec<Obj>,
     weights: Vec<(String, f64, Vec<(usize, f64)>)>,
-    /// Which side of a nearby triangle each point is on (+1 or -1), remembered while they stay
-    /// close, so a point is always pushed back to the side it came from, never through.
-    sides: FxMap<u64, i8>,
     /// Every mesh edge, and its pattern midpoint.
     edge_list: Vec<[u32; 2]>,
     edge_mid: Vec<Vec2>,
@@ -479,10 +484,10 @@ pub struct Sim {
     is_cut: Vec<bool>,
     edge_cut: Vec<u32>,
     /// Edge-edge pairs close enough to touch, with the direction from the second to the first
-    /// when they were found (their remembered side), and that memory.
+    /// when they were found (their remembered side). Grouped by first edge.
     ecands: Vec<(u32, u32, [f64; 3])>,
-    esides: FxMap<u64, [f64; 3]>,
-    /// Point-triangle pairs close enough to touch before the next contact search, with the side.
+    /// Point-triangle pairs close enough to touch before the next contact search, with the side
+    /// the point came from (+1 or -1). Grouped by triangle.
     cands: Vec<(u32, u32, i8)>,
     /// Vertices close to a seam, rivet or glued face, where leather legitimately meets leather.
     near_weld: Vec<bool>,
@@ -550,6 +555,20 @@ fn fold_range<S: Send, T: Send>(n: usize, par: bool, init: impl Fn() -> S + Sync
     } else {
         out((0..n).fold(init(), &step))
     }
+}
+
+/// The search emits each triangle (or first edge) in a single fold_range iteration. Index its
+/// contiguous run of pairs so the next pass can recover the previous contact sides one row at
+/// a time. Dense layered assemblies can have hundreds of thousands of pairs; this avoids a
+/// second full copy of every pair in a freshly rebuilt hash table on every search.
+fn contact_rows<T>(pairs: &[T], n: usize, key: impl Fn(&T) -> u32) -> Vec<&[T]> {
+    let mut rows = vec![&pairs[..0]; n];
+    for row in pairs.chunk_by(|a, b| key(a) == key(b)) {
+        let i = key(&row[0]) as usize;
+        debug_assert!(rows[i].is_empty());
+        rows[i] = row;
+    }
+    rows
 }
 
 /// Chooses between running a stage on threads or not by timing both: on an idle machine threads
@@ -881,7 +900,10 @@ fn cot(a: Vec2, b: Vec2) -> f64 {
 impl Sim {
     pub fn new(project: &Project, spec: SimSpec) -> Result<Sim, String> {
         let computed = compute(project);
+        let suspended_panels = suspended::shell_panels(project, &computed, &spec);
         let mut info = SimInfo {
+            suspended: false,
+            strap_links: vec![],
             pieces: vec![],
             rest: vec![],
             indices: vec![],
@@ -943,6 +965,11 @@ impl Sim {
             let narrow = cp.bounds.width().min(cp.bounds.height()) / 3.5;
             let for_width = (area_mm2 / (narrow * narrow * 0.866)).min(700.0);
             let target = if many { ((spec.resolution as f64 * 2.6) * area_mm2 / total_area).max(140.0).max(for_width) as usize } else { spec.resolution };
+            // On the suspended model these are render samples, not physics nodes.
+            // Keep the corner radii and zipper smooth even at Fast quality.
+            let target = if suspended_panels.is_some_and(|ps| ps.iter().any(|p| p.id == cp.id)) {
+                target.max((area_mm2 / 20.).min(1050.) as usize)
+            } else { target };
             let mesh = triangulate(&cp.outline, target.clamp(80, 4000));
             if mesh.triangles.is_empty() {
                 info.warnings.push(format!("{}: could not mesh", pc.name));
@@ -1561,6 +1588,7 @@ impl Sim {
         let tri_c = tris.iter().map(|t| (rest2d[t[0]] + rest2d[t[1]] + rest2d[t[2]]) * (1.0 / 3.0)).collect();
         let inv = mass.iter().map(|&m| 1.0 / m.max(1e-9)).collect();
         let mut sim = Sim {
+            hanging: None,
             weld_start,
             weld_c,
             spec,
@@ -1594,13 +1622,11 @@ impl Sim {
             drag: None,
             objects: vec![],
             weights: vec![],
-            sides: FxMap::default(),
             edge_list: vec![],
             edge_mid: vec![],
             is_cut: vec![],
             edge_cut: vec![],
             ecands: vec![],
-            esides: FxMap::default(),
             cands: vec![],
             near_weld: vec![],
             partners: vec![],
@@ -1642,7 +1668,11 @@ impl Sim {
         sim.spring_colors = colour(n, sim.springs.iter().map(|s| vec![s.a, s.b]));
         sim.partners = sim.weld_partners();
         sim.near_weld = sim.partners.iter().map(|p| !p.is_empty()).collect();
-        sim.factor_bending()?;
+        if let Some(rig) = suspended_panels.and_then(|panels| suspended::Rig::build(&mut sim, project, &computed, panels)) {
+            sim.hanging = Some(rig);
+        } else {
+            sim.factor_bending()?;
+        }
         Ok(sim)
     }
 
@@ -1798,6 +1828,7 @@ impl Sim {
     }
 
     pub fn reset(&mut self) {
+        if let Some(rig) = &mut self.hanging { rig.reset(); }
         self.x = self.start.clone();
         self.prev = self.start.clone();
         self.vel = vec![[0.0; 3]; self.x.len()];
@@ -1805,9 +1836,7 @@ impl Sim {
             o.pos = mm(o.spec.pos);
             o.vel = [0.0; 3];
         }
-        self.sides.clear();
         self.cands.clear();
-        self.esides.clear();
         self.ecands.clear();
         self.search_x.clear();
         self.time = 0.0;
@@ -1852,6 +1881,9 @@ impl Sim {
             return Err("No such vertex".into());
         }
         self.pins.insert(id.to_string(), vertex);
+        if let Some(rig) = &mut self.hanging {
+            rig.pin(id, vertex);
+        }
         self.wake();
         self.update_inv();
         Ok(())
@@ -1859,6 +1891,9 @@ impl Sim {
 
     pub fn unpin(&mut self, id: &str) -> Result<(), String> {
         if self.pins.remove(id).is_some() {
+            if let Some(rig) = &mut self.hanging {
+                rig.unpin(id);
+            }
             self.update_inv();
         }
         self.wake();
@@ -2109,7 +2144,6 @@ impl Sim {
     /// while the pair stays close, so a point is always pushed back the way it came, never
     /// through. `span` is the time until the next search.
     fn find_contacts(&mut self, dt: f64) {
-        let t_all = std::time::Instant::now();
         // Pairs are found with a margin and kept until some point has moved half of it, so a
         // bag at rest is searched almost never and a moving one every few substeps.
         let vmax = self.vel.iter().map(|v| norm(*v)).fold(0.0, f64::max).min(VMAX);
@@ -2125,18 +2159,26 @@ impl Sim {
         let mut gate = self.gates[0];
         let par = gate.choose();
         let clock = std::time::Instant::now();
+        let previous = contact_rows(&this.cands, this.tris.len(), |p| p.1);
         let cands: Vec<(u32, u32, i8)> = fold_range(
                 this.tris.len(),
                 par,
-                || (vec![u32::MAX; n], Vec::new()),
-                |(mut stamp, mut out): (Vec<u32>, Vec<(u32, u32, i8)>), ti| {
+                || (vec![u32::MAX; n], vec![(u32::MAX, 0i8); n], Vec::new()),
+                |(mut stamp, mut old, mut out), ti| {
+                    for &(p, tri, side) in previous[ti] {
+                        old[p as usize] = (tri, side);
+                    }
                     let t = this.tris[ti];
                     let (a, b, c) = (this.x[t[0]], this.x[t[1]], this.x[t[2]]);
-                    let nrm = cross(sub(b, a), sub(c, a));
+                    let (e1, e2) = (sub(b, a), sub(c, a));
+                    let nrm = cross(e1, e2);
                     let nl = norm(nrm);
-                    if nl < 1e-14 {
-                        return (stamp, out);
+                    let (d00, d01, d11) = (dot(e1, e1), dot(e1, e2), dot(e2, e2));
+                    let den = d00 * d11 - d01 * d01;
+                    if nl < 1e-14 || den <= 0.0 {
+                        return (stamp, old, out);
                     }
+                    let tol = margin / (nl / d00.max(d11).max(dot(sub(c, b), sub(c, b))).sqrt()).max(1e-9);
                     let nrm = scale(nrm, 1.0 / nl);
                     let pt = this.piece_of[t[0]];
                     let tc = this.tri_c[ti];
@@ -2171,39 +2213,26 @@ impl Sim {
                             return;
                         }
                         // Only triangles the point lies over (give or take the margin).
-                        let (e1, e2) = (sub(b, a), sub(c, a));
-                        let (d00, d01, d11, d20, d21) = (dot(e1, e1), dot(e1, e2), dot(e2, e2), dot(ap, e1), dot(ap, e2));
-                        let den = d00 * d11 - d01 * d01;
-                        if den <= 0.0 {
-                            return;
-                        }
+                        let (d20, d21) = (dot(ap, e1), dot(ap, e2));
                         let bv = (d11 * d20 - d01 * d21) / den;
                         let bw = (d00 * d21 - d01 * d20) / den;
-                        let tol = margin / (nl / d00.max(d11).max(dot(sub(c, b), sub(c, b))).sqrt()).max(1e-9);
                         if bv < -tol || bw < -tol || bv + bw > 1.0 + tol {
                             return;
                         }
-                        let key = ((iu as u64) << 32) | ti as u64;
-                        let side = this.sides.get(&key).copied().unwrap_or(if dist >= 0.0 { 1 } else { -1 });
+                        let (tri, side) = old[iu];
+                        let side = if tri == ti as u32 { side } else if dist >= 0.0 { 1 } else { -1 };
                         out.push((i, ti as u32, side));
                     });
-                    (stamp, out)
+                    (stamp, old, out)
                 },
-                |(_, out)| out,
+                |(_, _, out)| out,
             );
         gate.record(par, clock.elapsed().as_secs_f64());
         self.gates[0] = gate;
-        let mut sides: FxMap<u64, i8> = FxMap::default();
-        sides.reserve(cands.len());
-        for &(i, ti, side) in &cands {
-            sides.insert(((i as u64) << 32) | ti as u64, side);
-        }
-        self.sides = sides;
         self.cands = cands;
         self.find_edge_contacts(pad, far2);
         self.search_x.clone_from(&self.x);
         self.search_margin = margin;
-        self.timing[8] += t_all.elapsed().as_secs_f64();
         self.searches += 1;
     }
 
@@ -2211,6 +2240,11 @@ impl Sim {
     /// triangle checks miss when neither edge's ends lie over the other's leather. Only cut edges
     /// can cross that way (an inner edge through leather leaves a point over it), so only those.
     fn find_edge_contacts(&mut self, pad: f64, far2: f64) {
+        // No vertices from point-triangle pairs means no active edges.
+        if self.cands.is_empty() {
+            self.ecands.clear();
+            return;
+        }
         let ne = self.edge_list.len();
         let boxes: Vec<(P3, P3)> = self.edge_list.iter().map(|e| bounds3(&[self.x[e[0] as usize], self.x[e[1] as usize]], pad * 0.5)).collect();
         // Edges hashed by their midpoints (one cell each); a search looks round its own box by
@@ -2238,12 +2272,16 @@ impl Sim {
         }
         let active: Vec<u32> = (0..ne as u32).filter(|&e| this.edge_list[e as usize].iter().any(|&v| near[v as usize])).collect();
         let bnd = &active;
+        let previous = contact_rows(&this.ecands, ne, |p| p.0);
         let ecands: Vec<(u32, u32, [f64; 3])> = fold_range(
                 bnd.len(),
                 par,
-                || (vec![u32::MAX; ne], Vec::new()),
-                |(mut stamp, mut out): (Vec<u32>, Vec<(u32, u32, [f64; 3])>), bi| {
+                || (vec![u32::MAX; ne], vec![None; ne], Vec::new()),
+                |(mut stamp, mut old, mut out), bi| {
                     let e1 = bnd[bi] as usize;
+                    for pair in previous[e1] {
+                        old[pair.1 as usize] = Some(pair);
+                    }
                     let [a0, a1] = this.edge_list[e1];
                     let (a0, a1) = (a0 as usize, a1 as usize);
                     let pa = this.piece_of[a0];
@@ -2286,25 +2324,19 @@ impl Sim {
                         if l > pad {
                             return;
                         }
-                        let key = ((e1 as u64) << 32) | e2u as u64;
-                        let nref = match this.esides.get(&key) {
-                            Some(&r) if dot(r, d) <= 0.0 || l < 1e-9 => r,
+                        let nref = match old[e2u] {
+                            Some(&(first, _, r)) if first == e1 as u32 && (dot(r, d) <= 0.0 || l < 1e-9) => r,
                             _ if l < 1e-9 => return,
                             _ => scale(d, 1.0 / l),
                         };
                         out.push((e1 as u32, e2, nref));
                     });
-                    (stamp, out)
+                    (stamp, old, out)
                 },
-                |(_, out)| out,
+                |(_, _, out)| out,
             );
         gate.record(par, clock.elapsed().as_secs_f64());
         self.gates[1] = gate;
-        let mut esides: FxMap<u64, [f64; 3]> = FxMap::default();
-        for &(e1, e2, nref) in &ecands {
-            esides.insert(((e1 as u64) << 32) | e2 as u64, nref);
-        }
-        self.esides = esides;
         self.ecands = ecands;
     }
 
@@ -2574,9 +2606,16 @@ impl Sim {
             let [a0, a1] = self.edge_list[e1 as usize];
             let [b0, b1] = self.edge_list[e2 as usize];
             let (a0, a1, b0, b1) = (a0 as usize, a1 as usize, b0 as usize, b1 as usize);
+            // Every point on a segment projects between its two ends. Disjoint projected
+            // intervals prove the closest-point test below would reject this pair, too.
+            let d = self.half_t[a0] + self.half_t[b0];
+            let amin = dot(self.x[a0], nref).min(dot(self.x[a1], nref));
+            let bmax = dot(self.x[b0], nref).max(dot(self.x[b1], nref));
+            if amin - bmax > d + 1e-12 {
+                continue;
+            }
             let Some((s, t, diff)) = closest_segments(self.x[a0], self.x[a1], self.x[b0], self.x[b1]) else { continue };
             let along = dot(diff, nref);
-            let d = self.half_t[a0] + self.half_t[b0];
             if along >= d {
                 continue;
             }
@@ -2604,6 +2643,11 @@ impl Sim {
     }
 
     pub fn step(&mut self, frames: usize) {
+        if let Some(mut rig) = self.hanging.take() {
+            for _ in 0..frames { rig.step(self); }
+            self.hanging = Some(rig);
+            return;
+        }
         for _ in 0..frames {
             self.step_once();
         }
@@ -2619,6 +2663,8 @@ impl Sim {
     }
 
     fn step_once(&mut self) {
+        let frame_start = std::time::Instant::now();
+        let measured = self.timing[..8].iter().sum::<f64>();
         if self.bend_dirty {
             self.bend_dirty = false;
             let _ = self.factor_bending();
@@ -2661,7 +2707,6 @@ impl Sim {
             let needed = (2.0 * vmax.max(hand) * 8.0 * dt).clamp(0.005, 0.010);
             if self.contacts_stale() || (self.search_margin > 4.0 * needed && self.search_margin > 0.004) {
                 self.find_contacts(dt);
-                tm[8] = self.timing[8];
             }
             lap(0, &mut tm);
             // Predict.
@@ -2830,9 +2875,7 @@ impl Sim {
                 g.at = self.x[g.vertex];
                 g.target = g.at;
             }
-            self.sides.clear();
             self.cands.clear();
-            self.esides.clear();
             self.ecands.clear();
             self.search_x.clear();
             // Retry in smaller steps: what tears at sixteen substeps a frame (a stiff fold pulled
@@ -2877,6 +2920,8 @@ impl Sim {
             self.settled = true;
         }
         self.still = if self.settled { self.still + 1 } else { 0 };
+        // Include velocity updates, force smoothing and guards without counting contact search twice.
+        self.timing[8] += frame_start.elapsed().as_secs_f64() - (self.timing[..8].iter().sum::<f64>() - measured);
     }
 
     /// Size and half-bandwidth of each piece's bending factor, for profiling.
@@ -2930,6 +2975,12 @@ impl Sim {
         let mut m = SimMetrics { time_s: self.time, settled: self.settled, pins: self.pins.len(), ..Default::default() };
         m.load_g = self.objects.iter().map(|o| o.mass * 1000.0).sum::<f64>() + self.weights.iter().map(|w| w.1).sum::<f64>();
         m.cloth_g = self.mass.iter().sum::<f64>() * 1000.0;
+        if self.hanging.is_some() {
+            m.suspended = true;
+            m.limited_by = "Suspended preview. Use Detailed for stress and strength estimates.".into();
+            m.sag_mm = 1000.0 * self.start.iter().zip(&self.x).map(|(a, b)| a[2]-b[2]).fold(0.0, f64::max);
+            return m;
+        }
         let mut util_panel: f64 = 0.0;
         for s in &self.springs {
             let stress = s.f.max(0.0) / s.area;
@@ -3051,6 +3102,32 @@ mod tests {
 
     fn hanging_wallet() -> Sim {
         Sim::new(&card_wallet(), SimSpec { resolution: 500, lift_mm: 400.0, ..Default::default() }).unwrap()
+    }
+
+    #[test]
+    fn repeated_search_remembers_contact_sides_across_serial_and_parallel_passes() {
+        let mut s = wallet_sim();
+        let dt = DT / s.subs as f64;
+        s.find_contacts(dt);
+        assert!(!s.cands.is_empty() && !s.ecands.is_empty());
+        // Cross every point and edge through the origin. Triangle normals are preserved,
+        // but the signed distances and closest vectors now point in the opposite direction.
+        let points = s.cands.clone();
+        let edges = s.ecands.clone();
+        for x in &mut s.x {
+            *x = scale(*x, -1.);
+        }
+        s.find_contacts(dt);
+        assert_eq!(s.cands.len(), points.len());
+        assert_eq!(s.ecands.len(), edges.len());
+        let remembered: HashMap<_, _> = s.cands.iter().map(|&(p, t, side)| ((p, t), side)).collect();
+        for (p, t, side) in points {
+            assert_eq!(remembered[&(p, t)], side);
+        }
+        let normals: HashMap<_, _> = s.ecands.iter().map(|&(i, j, n)| ((i, j), n)).collect();
+        for (i, j, n) in edges {
+            assert_eq!(normals[&(i, j)], n);
+        }
     }
 
     #[test]

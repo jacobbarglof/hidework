@@ -1,0 +1,2746 @@
+{
+  "format": "hidework-project",
+  "version": 1,
+  "name": "Pine 17  /  Crossbody sling",
+  "units": "mm",
+  "materials": [
+    {
+      "id": "shell",
+      "name": "Cordura 500D",
+      "kind": "other",
+      "thicknessMm": 0.5,
+      "physics": null,
+      "costPerSqft": null,
+      "color": "#2D523D"
+    },
+    {
+      "id": "lining",
+      "name": "Brushed tricot",
+      "kind": "other",
+      "thicknessMm": 0.5,
+      "physics": null,
+      "costPerSqft": null,
+      "color": "#E6A259"
+    },
+    {
+      "id": "foam",
+      "name": "4 mm EVA",
+      "kind": "other",
+      "thicknessMm": 4.0,
+      "physics": null,
+      "costPerSqft": null,
+      "color": "#A9BBB1"
+    },
+    {
+      "id": "loop",
+      "name": "Nylon 20",
+      "kind": "other",
+      "thicknessMm": 1.4,
+      "physics": null,
+      "costPerSqft": null,
+      "color": "#343939"
+    },
+    {
+      "id": "web",
+      "name": "Soft webbing 20",
+      "kind": "other",
+      "thicknessMm": 1.2,
+      "physics": null,
+      "costPerSqft": null,
+      "color": "#373B3C"
+    }
+  ],
+  "pieces": [
+    {
+      "id": "front",
+      "name": "A1   Front",
+      "materialId": "shell",
+      "position": {
+        "x": 428.0,
+        "y": 20.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 92.0
+        },
+        {
+          "x": 0.0,
+          "y": 30.0
+        },
+        {
+          "x": 30.0,
+          "y": 0.0
+        },
+        {
+          "x": 78.0,
+          "y": 0.0
+        },
+        {
+          "x": 108.0,
+          "y": 30.0
+        },
+        {
+          "x": 108.0,
+          "y": 92.0
+        },
+        {
+          "x": 108.0,
+          "y": 154.0
+        },
+        {
+          "x": 78.0,
+          "y": 184.0
+        },
+        {
+          "x": 30.0,
+          "y": 184.0
+        },
+        {
+          "x": 0.0,
+          "y": 154.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 0.0,
+            "y": 13.431457505076192
+          },
+          "c2": {
+            "x": 13.431457505076192,
+            "y": 0.0
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 94.5685424949238,
+            "y": 0.0
+          },
+          "c2": {
+            "x": 108.0,
+            "y": 13.431457505076192
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 108.0,
+            "y": 170.5685424949238
+          },
+          "c2": {
+            "x": 94.5685424949238,
+            "y": 184.0
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 13.431457505076192,
+            "y": 184.0
+          },
+          "c2": {
+            "x": 0.0,
+            "y": 170.5685424949238
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 90.0,
+      "notes": "8 mm included. Bind all edges inside. Match side centres to B/C.",
+      "hardware": [],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "front",
+        "offset": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "layerMm": 0.25,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "back",
+      "name": "A2   Back",
+      "materialId": "shell",
+      "position": {
+        "x": 561.0,
+        "y": 20.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 92.0
+        },
+        {
+          "x": 0.0,
+          "y": 30.0
+        },
+        {
+          "x": 30.0,
+          "y": 0.0
+        },
+        {
+          "x": 78.0,
+          "y": 0.0
+        },
+        {
+          "x": 108.0,
+          "y": 30.0
+        },
+        {
+          "x": 108.0,
+          "y": 92.0
+        },
+        {
+          "x": 108.0,
+          "y": 154.0
+        },
+        {
+          "x": 78.0,
+          "y": 184.0
+        },
+        {
+          "x": 30.0,
+          "y": 184.0
+        },
+        {
+          "x": 0.0,
+          "y": 154.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 0.0,
+            "y": 13.431457505076192
+          },
+          "c2": {
+            "x": 13.431457505076192,
+            "y": 0.0
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 94.5685424949238,
+            "y": 0.0
+          },
+          "c2": {
+            "x": 108.0,
+            "y": 13.431457505076192
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 108.0,
+            "y": 170.5685424949238
+          },
+          "c2": {
+            "x": 94.5685424949238,
+            "y": 184.0
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 13.431457505076192,
+            "y": 184.0
+          },
+          "c2": {
+            "x": 0.0,
+            "y": 170.5685424949238
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 90.0,
+      "notes": "Stays centred at (32,40), (76,40). Stitch 16 x 28 box-X at (32,38) and (76,38).",
+      "hardware": [],
+      "marks": [
+        {
+          "id": "cross1",
+          "kind": "text",
+          "center": {
+            "x": 32.0,
+            "y": 38.0
+          },
+          "size": {
+            "x": 16.0,
+            "y": 28.0
+          },
+          "angleDeg": 0.0,
+          "text": "X",
+          "pattern": ""
+        },
+        {
+          "id": "cross2",
+          "kind": "text",
+          "center": {
+            "x": 76.0,
+            "y": 38.0
+          },
+          "size": {
+            "x": 16.0,
+            "y": 28.0
+          },
+          "angleDeg": 0.0,
+          "text": "X",
+          "pattern": ""
+        }
+      ],
+      "tooling": [],
+      "place": {
+        "face": "back",
+        "offset": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "layerMm": 0.25,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "crown",
+      "name": "B   YKK crown",
+      "materialId": "shell",
+      "position": {
+        "x": 428.0,
+        "y": 227.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 257.12,
+          "y": 0.0
+        },
+        {
+          "x": 257.12,
+          "y": 46.0
+        },
+        {
+          "x": 0.0,
+          "y": 46.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 0.0,
+      "notes": "Front is long edge 2. Face window with E. YKK #5 auto-lock slider and orange cord.",
+      "hardware": [
+        {
+          "id": "zipper5",
+          "kind": "zipper",
+          "at": {
+            "x": 128.56,
+            "y": 23.0
+          },
+          "angleDeg": 0.0,
+          "sizeMm": 208.0,
+          "label": "YKK #5"
+        }
+      ],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "strapSides",
+        "offset": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "layerMm": 0.25,
+        "spanMm": 92.0,
+        "tabMm": 74.0
+      }
+    },
+    {
+      "id": "base",
+      "name": "C   Base band",
+      "materialId": "shell",
+      "position": {
+        "x": 428.0,
+        "y": 294.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 257.12,
+          "y": 0.0
+        },
+        {
+          "x": 257.12,
+          "y": 46.0
+        },
+        {
+          "x": 0.0,
+          "y": 46.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 0.0,
+      "notes": "Front is long edge 0. Centre pad H. Join matching ends to B. Bind seams inside.",
+      "hardware": [],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "wrapSides",
+        "offset": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "layerMm": 0.25,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "frontL",
+      "name": "D1   Front liner",
+      "materialId": "lining",
+      "position": {
+        "x": 710.0,
+        "y": 20.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 92.0
+        },
+        {
+          "x": 0.0,
+          "y": 30.0
+        },
+        {
+          "x": 30.0,
+          "y": 0.0
+        },
+        {
+          "x": 78.0,
+          "y": 0.0
+        },
+        {
+          "x": 108.0,
+          "y": 30.0
+        },
+        {
+          "x": 108.0,
+          "y": 92.0
+        },
+        {
+          "x": 108.0,
+          "y": 154.0
+        },
+        {
+          "x": 78.0,
+          "y": 184.0
+        },
+        {
+          "x": 30.0,
+          "y": 184.0
+        },
+        {
+          "x": 0.0,
+          "y": 154.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 0.0,
+            "y": 13.431457505076192
+          },
+          "c2": {
+            "x": 13.431457505076192,
+            "y": 0.0
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 94.5685424949238,
+            "y": 0.0
+          },
+          "c2": {
+            "x": 108.0,
+            "y": 13.431457505076192
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 108.0,
+            "y": 170.5685424949238
+          },
+          "c2": {
+            "x": 94.5685424949238,
+            "y": 184.0
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 13.431457505076192,
+            "y": 184.0
+          },
+          "c2": {
+            "x": 0.0,
+            "y": 170.5685424949238
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 90.0,
+      "notes": "Soft face to phone. Baste around G1 at 5 mm from cut edge.",
+      "hardware": [],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "front",
+        "offset": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "layerMm": -4.25,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "frontF",
+      "name": "G1   Front pad",
+      "materialId": "foam",
+      "position": {
+        "x": 986.0,
+        "y": 20.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 82.0
+        },
+        {
+          "x": 0.0,
+          "y": 20.0
+        },
+        {
+          "x": 20.0,
+          "y": 0.0
+        },
+        {
+          "x": 68.0,
+          "y": 0.0
+        },
+        {
+          "x": 88.0,
+          "y": 20.0
+        },
+        {
+          "x": 88.0,
+          "y": 82.0
+        },
+        {
+          "x": 88.0,
+          "y": 144.0
+        },
+        {
+          "x": 68.0,
+          "y": 164.0
+        },
+        {
+          "x": 20.0,
+          "y": 164.0
+        },
+        {
+          "x": 0.0,
+          "y": 144.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 0.0,
+            "y": 8.954305003384128
+          },
+          "c2": {
+            "x": 8.954305003384128,
+            "y": 0.0
+          },
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 79.04569499661588,
+            "y": 0.0
+          },
+          "c2": {
+            "x": 88.0,
+            "y": 8.954305003384128
+          },
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 88.0,
+            "y": 155.04569499661588
+          },
+          "c2": {
+            "x": 79.04569499661588,
+            "y": 164.0
+          },
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 8.954305003384128,
+            "y": 164.0
+          },
+          "c2": {
+            "x": 0.0,
+            "y": 155.04569499661588
+          },
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 90.0,
+      "notes": "Centre between A1 and D1. Inset 10 mm. Keep clear of seams.",
+      "hardware": [],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "front",
+        "offset": {
+          "x": 0.0,
+          "y": -2.0
+        },
+        "layerMm": -2.0,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "backL",
+      "name": "D2   Back liner",
+      "materialId": "lining",
+      "position": {
+        "x": 843.0,
+        "y": 20.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 92.0
+        },
+        {
+          "x": 0.0,
+          "y": 30.0
+        },
+        {
+          "x": 30.0,
+          "y": 0.0
+        },
+        {
+          "x": 78.0,
+          "y": 0.0
+        },
+        {
+          "x": 108.0,
+          "y": 30.0
+        },
+        {
+          "x": 108.0,
+          "y": 92.0
+        },
+        {
+          "x": 108.0,
+          "y": 154.0
+        },
+        {
+          "x": 78.0,
+          "y": 184.0
+        },
+        {
+          "x": 30.0,
+          "y": 184.0
+        },
+        {
+          "x": 0.0,
+          "y": 154.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 0.0,
+            "y": 13.431457505076192
+          },
+          "c2": {
+            "x": 13.431457505076192,
+            "y": 0.0
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 94.5685424949238,
+            "y": 0.0
+          },
+          "c2": {
+            "x": 108.0,
+            "y": 13.431457505076192
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 108.0,
+            "y": 170.5685424949238
+          },
+          "c2": {
+            "x": 94.5685424949238,
+            "y": 184.0
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 13.431457505076192,
+            "y": 184.0
+          },
+          "c2": {
+            "x": 0.0,
+            "y": 170.5685424949238
+          },
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 90.0,
+      "notes": "Soft face to phone. Baste around G2 at 5 mm from cut edge.",
+      "hardware": [],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "back",
+        "offset": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "layerMm": -4.25,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "backF",
+      "name": "G2   Back pad",
+      "materialId": "foam",
+      "position": {
+        "x": 1099.0,
+        "y": 20.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 82.0
+        },
+        {
+          "x": 0.0,
+          "y": 20.0
+        },
+        {
+          "x": 20.0,
+          "y": 0.0
+        },
+        {
+          "x": 68.0,
+          "y": 0.0
+        },
+        {
+          "x": 88.0,
+          "y": 20.0
+        },
+        {
+          "x": 88.0,
+          "y": 82.0
+        },
+        {
+          "x": 88.0,
+          "y": 144.0
+        },
+        {
+          "x": 68.0,
+          "y": 164.0
+        },
+        {
+          "x": 20.0,
+          "y": 164.0
+        },
+        {
+          "x": 0.0,
+          "y": 144.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 0.0,
+            "y": 8.954305003384128
+          },
+          "c2": {
+            "x": 8.954305003384128,
+            "y": 0.0
+          },
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 79.04569499661588,
+            "y": 0.0
+          },
+          "c2": {
+            "x": 88.0,
+            "y": 8.954305003384128
+          },
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 88.0,
+            "y": 155.04569499661588
+          },
+          "c2": {
+            "x": 79.04569499661588,
+            "y": 164.0
+          },
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "cubic",
+          "c1": {
+            "x": 8.954305003384128,
+            "y": 164.0
+          },
+          "c2": {
+            "x": 0.0,
+            "y": 155.04569499661588
+          },
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 90.0,
+      "notes": "Centre between A2 and D2. Inset 10 mm. Keep clear of seams.",
+      "hardware": [],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "back",
+        "offset": {
+          "x": 0.0,
+          "y": -2.0
+        },
+        "layerMm": -2.0,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "crownL",
+      "name": "E   Zip facing",
+      "materialId": "lining",
+      "position": {
+        "x": 710.0,
+        "y": 227.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 257.12,
+          "y": 0.0
+        },
+        {
+          "x": 257.12,
+          "y": 46.0
+        },
+        {
+          "x": 0.0,
+          "y": 46.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 0.0,
+      "notes": "Trace window from B. Turn to inside. Cover tape edges with soft binding.",
+      "hardware": [],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "strapSides",
+        "offset": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "layerMm": -0.25,
+        "spanMm": 92.0,
+        "tabMm": 74.0
+      }
+    },
+    {
+      "id": "baseL",
+      "name": "F   Base liner",
+      "materialId": "lining",
+      "position": {
+        "x": 710.0,
+        "y": 294.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 257.12,
+          "y": 0.0
+        },
+        {
+          "x": 257.12,
+          "y": 46.0
+        },
+        {
+          "x": 0.0,
+          "y": 46.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 0.0,
+      "notes": "Soft face to phone. Enclose pad between C and F.",
+      "hardware": [],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "wrapSides",
+        "offset": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "layerMm": -4.25,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "baseF",
+      "name": "H   Base pad",
+      "materialId": "foam",
+      "position": {
+        "x": 992.0,
+        "y": 227.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 237.12,
+          "y": 0.0
+        },
+        {
+          "x": 237.12,
+          "y": 26.0
+        },
+        {
+          "x": 0.0,
+          "y": 26.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 0.0,
+      "notes": "Centre between C and F. Inset 10 mm. Keep clear of seams.",
+      "hardware": [],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "wrapSides",
+        "offset": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "layerMm": -2.0,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "guard",
+      "name": "J   Zip shield",
+      "materialId": "lining",
+      "position": {
+        "x": 992.0,
+        "y": 276.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 257.12,
+          "y": 0.0
+        },
+        {
+          "x": 257.12,
+          "y": 63.214601836602554
+        },
+        {
+          "x": 0.0,
+          "y": 63.214601836602554
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [
+        {
+          "id": "foldshield",
+          "orientation": "horizontal",
+          "position": 31.597300918301276,
+          "contentsMm": 0.0
+        }
+      ],
+      "holes": [],
+      "grainDeg": 0.0,
+      "notes": "Fold to 32 mm. Baste both raw edges to E, front edge 2, catch ends in side seams.",
+      "hardware": [],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "strapSides",
+        "offset": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "layerMm": -1.0,
+        "spanMm": 92.0,
+        "tabMm": 74.0
+      }
+    },
+    {
+      "id": "stay1",
+      "name": "K1",
+      "materialId": "shell",
+      "position": {
+        "x": 1214.0,
+        "y": 20.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 32.0,
+          "y": 0.0
+        },
+        {
+          "x": 32.0,
+          "y": 48.0
+        },
+        {
+          "x": 0.0,
+          "y": 48.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 90.0,
+      "notes": "Inside A2. Top left at 16, 16 mm.",
+      "hardware": [],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "back",
+        "offset": {
+          "x": -22.0,
+          "y": -112.0
+        },
+        "layerMm": -0.25,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "tab1",
+      "name": "L1",
+      "materialId": "loop",
+      "position": {
+        "x": 1219.0,
+        "y": 84.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 30.0
+        },
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 20.0,
+          "y": 0.0
+        },
+        {
+          "x": 20.0,
+          "y": 30.0
+        },
+        {
+          "x": 20.0,
+          "y": 112.14601836602552
+        },
+        {
+          "x": 0.0,
+          "y": 112.14601836602552
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 2.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [
+        {
+          "id": "bend1",
+          "orientation": "horizontal",
+          "position": 56.06300918301276,
+          "contentsMm": 3.6
+        }
+      ],
+      "holes": [],
+      "grainDeg": 90.0,
+      "notes": "120 mm cut. Centre on D-ring. Align both ends.",
+      "hardware": [
+        {
+          "id": "dring1",
+          "kind": "d-ring",
+          "at": {
+            "x": 10.0,
+            "y": 56.07300918301276
+          },
+          "angleDeg": 180.0,
+          "sizeMm": 20.0,
+          "label": "20 mm D-ring"
+        }
+      ],
+      "marks": [
+        {
+          "id": "tabcross1",
+          "kind": "text",
+          "center": {
+            "x": 10.0,
+            "y": 16.0
+          },
+          "size": {
+            "x": 16.0,
+            "y": 28.0
+          },
+          "angleDeg": 0.0,
+          "text": "X",
+          "pattern": ""
+        }
+      ],
+      "tooling": [],
+      "place": {
+        "face": "back",
+        "offset": {
+          "x": -22.0,
+          "y": -123.98
+        },
+        "layerMm": 1.65,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "stay2",
+      "name": "K2",
+      "materialId": "shell",
+      "position": {
+        "x": 1281.0,
+        "y": 20.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 32.0,
+          "y": 0.0
+        },
+        {
+          "x": 32.0,
+          "y": 48.0
+        },
+        {
+          "x": 0.0,
+          "y": 48.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 8.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 90.0,
+      "notes": "Inside A2. Top left at 60, 16 mm.",
+      "hardware": [],
+      "marks": [],
+      "tooling": [],
+      "place": {
+        "face": "back",
+        "offset": {
+          "x": 22.0,
+          "y": -112.0
+        },
+        "layerMm": -0.25,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "tab2",
+      "name": "L2",
+      "materialId": "loop",
+      "position": {
+        "x": 1286.0,
+        "y": 84.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 30.0
+        },
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 20.0,
+          "y": 0.0
+        },
+        {
+          "x": 20.0,
+          "y": 30.0
+        },
+        {
+          "x": 20.0,
+          "y": 112.14601836602552
+        },
+        {
+          "x": 0.0,
+          "y": 112.14601836602552
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": true,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 2.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [
+        {
+          "id": "bend2",
+          "orientation": "horizontal",
+          "position": 56.06300918301276,
+          "contentsMm": 3.6
+        }
+      ],
+      "holes": [],
+      "grainDeg": 90.0,
+      "notes": "120 mm cut. Centre on D-ring. Align both ends.",
+      "hardware": [
+        {
+          "id": "dring2",
+          "kind": "d-ring",
+          "at": {
+            "x": 10.0,
+            "y": 56.07300918301276
+          },
+          "angleDeg": 180.0,
+          "sizeMm": 20.0,
+          "label": "20 mm D-ring"
+        }
+      ],
+      "marks": [
+        {
+          "id": "tabcross2",
+          "kind": "text",
+          "center": {
+            "x": 10.0,
+            "y": 16.0
+          },
+          "size": {
+            "x": 16.0,
+            "y": 28.0
+          },
+          "angleDeg": 0.0,
+          "text": "X",
+          "pattern": ""
+        }
+      ],
+      "tooling": [],
+      "place": {
+        "face": "back",
+        "offset": {
+          "x": 22.0,
+          "y": -123.98
+        },
+        "layerMm": 1.65,
+        "spanMm": 0.0,
+        "tabMm": 0.0
+      }
+    },
+    {
+      "id": "strap",
+      "name": "M   Crossbody   /   1700 x 20",
+      "materialId": "web",
+      "position": {
+        "x": 20.0,
+        "y": 377.0
+      },
+      "vertices": [
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 1700.0,
+          "y": 0.0
+        },
+        {
+          "x": 1700.0,
+          "y": 20.0
+        },
+        {
+          "x": 0.0,
+          "y": 20.0
+        }
+      ],
+      "edges": [
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        },
+        {
+          "type": "line",
+          "stitched": false,
+          "skiveMm": 0.0,
+          "finish": "raw",
+          "turnMm": 0.0,
+          "crease": false
+        }
+      ],
+      "cutCount": 1,
+      "seamAllowanceMm": 0.0,
+      "stitch": {
+        "marginMm": 2.0,
+        "pitchMm": 3.05,
+        "holeMm": 0.45,
+        "kind": "lockstitch",
+        "rows": 1,
+        "rowGapMm": 0.0
+      },
+      "folds": [],
+      "holes": [],
+      "grainDeg": 0.0,
+      "notes": "Soft nylon. 20 mm hooks and tri-glide. Return 60 mm at fixed hook and slider bridge. Box-X.",
+      "hardware": [
+        {
+          "id": "hook1",
+          "kind": "swivel-clasp",
+          "at": {
+            "x": 60.0,
+            "y": 10.0
+          },
+          "angleDeg": -90.0,
+          "sizeMm": 20.0,
+          "label": "Fixed hook"
+        },
+        {
+          "id": "hook2",
+          "kind": "swivel-clasp",
+          "at": {
+            "x": 1200.0,
+            "y": 10.0
+          },
+          "angleDeg": 90.0,
+          "sizeMm": 20.0,
+          "label": "Running hook"
+        }
+      ],
+      "marks": [
+        {
+          "id": "slide",
+          "kind": "text",
+          "center": {
+            "x": 1640.0,
+            "y": 10.0
+          },
+          "size": {
+            "x": 60.0,
+            "y": 8.0
+          },
+          "angleDeg": 0.0,
+          "text": "20 mm tri-glide",
+          "pattern": ""
+        }
+      ],
+      "tooling": [],
+      "place": {
+        "face": "strapSides",
+        "offset": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "layerMm": 1.0,
+        "spanMm": 92.0,
+        "tabMm": 60.0
+      }
+    }
+  ],
+  "joins": [
+    {
+      "id": "top-f",
+      "a": {
+        "pieceId": "front",
+        "edges": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "b": {
+        "pieceId": "crown",
+        "edges": [
+          2
+        ]
+      },
+      "construction": "bound",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "bot-f",
+      "a": {
+        "pieceId": "front",
+        "edges": [
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      "b": {
+        "pieceId": "base",
+        "edges": [
+          0
+        ]
+      },
+      "construction": "bound",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "top-b",
+      "a": {
+        "pieceId": "back",
+        "edges": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "b": {
+        "pieceId": "crown",
+        "edges": [
+          0
+        ]
+      },
+      "construction": "bound",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "bot-b",
+      "a": {
+        "pieceId": "back",
+        "edges": [
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      "b": {
+        "pieceId": "base",
+        "edges": [
+          2
+        ]
+      },
+      "construction": "bound",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "right",
+      "a": {
+        "pieceId": "crown",
+        "edges": [
+          1
+        ]
+      },
+      "b": {
+        "pieceId": "base",
+        "edges": [
+          1
+        ]
+      },
+      "construction": "bound",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "left",
+      "a": {
+        "pieceId": "crown",
+        "edges": [
+          3
+        ]
+      },
+      "b": {
+        "pieceId": "base",
+        "edges": [
+          3
+        ]
+      },
+      "construction": "bound",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "top-fL",
+      "a": {
+        "pieceId": "frontL",
+        "edges": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "b": {
+        "pieceId": "crownL",
+        "edges": [
+          2
+        ]
+      },
+      "construction": "bound",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "bot-fL",
+      "a": {
+        "pieceId": "frontL",
+        "edges": [
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      "b": {
+        "pieceId": "baseL",
+        "edges": [
+          0
+        ]
+      },
+      "construction": "bound",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "top-bL",
+      "a": {
+        "pieceId": "backL",
+        "edges": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "b": {
+        "pieceId": "crownL",
+        "edges": [
+          0
+        ]
+      },
+      "construction": "bound",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "bot-bL",
+      "a": {
+        "pieceId": "backL",
+        "edges": [
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      "b": {
+        "pieceId": "baseL",
+        "edges": [
+          2
+        ]
+      },
+      "construction": "bound",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "rightL",
+      "a": {
+        "pieceId": "crownL",
+        "edges": [
+          1
+        ]
+      },
+      "b": {
+        "pieceId": "baseL",
+        "edges": [
+          1
+        ]
+      },
+      "construction": "bound",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "leftL",
+      "a": {
+        "pieceId": "crownL",
+        "edges": [
+          3
+        ]
+      },
+      "b": {
+        "pieceId": "baseL",
+        "edges": [
+          3
+        ]
+      },
+      "construction": "bound",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "anchor1",
+      "a": {
+        "pieceId": "tab1",
+        "edges": [
+          0,
+          1,
+          2
+        ]
+      },
+      "b": {
+        "pieceId": "back",
+        "edges": []
+      },
+      "construction": "lapped",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "anchor2",
+      "a": {
+        "pieceId": "tab2",
+        "edges": [
+          0,
+          1,
+          2
+        ]
+      },
+      "b": {
+        "pieceId": "back",
+        "edges": []
+      },
+      "construction": "lapped",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "shield-inner",
+      "a": {
+        "pieceId": "guard",
+        "edges": [
+          0
+        ]
+      },
+      "b": {
+        "pieceId": "crownL",
+        "edges": [
+          2
+        ]
+      },
+      "construction": "lapped",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    },
+    {
+      "id": "shield-baste",
+      "a": {
+        "pieceId": "guard",
+        "edges": [
+          2
+        ]
+      },
+      "b": {
+        "pieceId": "crownL",
+        "edges": [
+          2
+        ]
+      },
+      "construction": "lapped",
+      "glue": "none",
+      "glueWidthMm": 0.0,
+      "insertMaterialId": null,
+      "insertMm": 0.0
+    }
+  ],
+  "threadColor": "#394840",
+  "thread": "nylon-138",
+  "form": {
+    "widthMm": 92.0,
+    "depthMm": 30.0,
+    "heightMm": 168.0,
+    "round": false,
+    "cornerMm": 22.0
+  },
+  "laminates": []
+}
