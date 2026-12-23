@@ -8,9 +8,13 @@
 
 import * as THREE from "three";
 import type { SimInfo } from "../simtypes";
+import type { Material, Piece } from "../types";
+import { colorFor, finishFor, surfaces } from "../textures";
 import { partMaterial } from "../fittings";
-import type { Metal } from "./metals";
-import { hardwareParts, PAIRED, type Role } from "./models";
+import { strapFinish, type Metal } from "./metals";
+import { barRadius, hardwareParts, PAIRED, webbingFold, type Role } from "./models";
+import { WindowZip } from "./windowzip";
+import { restSurface } from "./surface";
 
 type Hw = SimInfo["hardware"][number];
 type At = (tri: number, bary: [number, number, number]) => { p: THREE.Vector3; n: THREE.Vector3 };
@@ -22,6 +26,8 @@ interface Item {
   size: number;
   t: number;
   role: Role;
+  partner?: Hw;
+  webbing?: Material;
   /** Plain punched hole drawn as a dark disc on the grain. */
   hole: boolean;
 }
@@ -52,6 +58,7 @@ function holeGeometry(d: number, slot: number): THREE.BufferGeometry {
 export class HardwareLayer {
   readonly group = new THREE.Group();
   private items: Item[] = [];
+  private readonly zips: WindowZip[] = [];
   private batches: Batch[] = [];
   private ready = false;
   private readonly basis = new THREE.Matrix4();
@@ -63,18 +70,69 @@ export class HardwareLayer {
   private readonly quat = new THREE.Quaternion();
   private where: { kind: string; p: THREE.Vector3 }[] = [];
 
-  constructor(info: SimInfo, private readonly metal: Metal) {
-    for (const hw of info.hardware) {
+  constructor(info: SimInfo, private readonly metal: Metal, pieces: Piece[] = [], materials: Material[] = []) {
+    const partners = new Map<number, Hw>();
+    const straps = new Set<string>();
+    for (const [ring, clasp] of info.strapLinks ?? []) {
+      partners.set(ring, info.hardware[clasp]);
+      partners.set(clasp, info.hardware[ring]);
+      straps.add(info.hardware[clasp].pieceId);
+    }
+    const zips = info.hardware.filter((h) => h.kind === "zipper");
+    for (const [index, hw] of info.hardware.entries()) {
       const piece = info.pieces.find((p) => p.id === hw.pieceId);
       const t = piece?.thicknessMm ?? 1.5;
+      // The catalogue generates a matching slot for print. Its visible surface
+      // is already supplied by the moving tape, never a second rigid capsule.
+      if (!hw.kind && hw.slotMm && zips.some((z) => z.pieceId === hw.pieceId &&
+        hw.slotMm === z.diameterMm + hw.diameterMm && z.at.tri === hw.at.tri &&
+        z.at.bary.every((v, i) => v === hw.at.bary[i]))) continue;
+      if (hw.kind === "zipper" && piece) {
+        const notes = pieces.find((p) => p.id === hw.pieceId)?.notes ?? "";
+        const description = hw.label + " " + notes;
+        const zip = new WindowZip(info, hw, metal, info.suspended || /\b(coil|nylon)\b/i.test(description), /orange (pull|cord)/i.test(description));
+        this.group.add(zip.group);
+        this.zips.push(zip);
+        continue;
+      }
       if (hw.kind) {
-        this.items.push({ hw, kind: hw.kind, size: hw.diameterMm, t, role: "single", hole: false });
+        const webbing = hw.kind === "swivel-clasp" ? materials.find((m) => m.id === piece?.materialId) : undefined;
+        this.items.push({ hw, kind: hw.kind, size: hw.diameterMm, t, role: "single", hole: false, partner: partners.get(index), webbing });
       } else if (/rivet|snap|screw|stud|fasten/i.test(hw.label)) {
         // A hole the user labelled as a fastener: draw a matching fastener in it.
         const kind = /snap/i.test(hw.label) ? "snap-20" : /screw/i.test(hw.label) ? "chicago-screw" : "rivet-m";
         this.items.push({ hw, kind, size: THREE.MathUtils.clamp(hw.diameterMm * 2.2, 6, 15), t, role: "single", hole: false });
       } else {
         this.items.push({ hw, kind: "", size: hw.diameterMm, t, role: "single", hole: true });
+      }
+    }
+    // Strap slides are placement marks in the pattern catalogue. A mark on
+    // a doubled-back end consumes two lengths plus the bend around the eye.
+    for (const id of straps) {
+      const piece = info.pieces.find((p) => p.id === id);
+      const strap = pieces.find((p) => p.id === id);
+      const clasp = info.hardware.find((h) => h.pieceId === id && h.kind === "swivel-clasp");
+      if (!piece || !strap || !clasp) continue;
+      for (const m of strap.marks ?? []) {
+        if (m.kind !== "text" || !/tri[- ]?glide/i.test(m.text ?? "")) continue;
+        const surface = restSurface(info, piece);
+        const p = new THREE.Vector3(m.center.x, m.center.y, 0);
+        for (const [, index] of info.strapLinks ?? []) {
+          const hook = info.hardware[index];
+          if (hook.pieceId !== id) continue;
+          const x = surface.position(hook.at).x;
+          const run = Math.abs(p.x - x);
+          if (run > 0 && run <= (strap.place?.tabMm ?? 0) + 0.01) {
+            const bend = Math.PI * (barRadius(hook.kind, hook.diameterMm) + piece.thicknessMm / 2);
+            p.x = x + Math.sign(p.x - x) * Math.max((run - bend) / 2, hook.diameterMm * 0.65);
+            break;
+          }
+        }
+        const at = surface.locate(p);
+        const toward = surface.locate(p.setX(p.x + 3));
+        if (!at || !toward) continue;
+        const hw = { ...clasp, kind: "strap-slide", at, toward, label: m.text ?? "" };
+        this.items.push({ hw, kind: hw.kind, size: hw.diameterMm, t: piece.thicknessMm, role: "single", hole: false });
       }
     }
     // Lets the dev gallery find hardware to aim the camera at.
@@ -100,7 +158,7 @@ export class HardwareLayer {
     });
     const groups = new Map<string, number[]>();
     this.items.forEach((it, i) => {
-      const key = it.hole ? `hole|${it.hw.diameterMm.toFixed(2)}|${(it.hw.slotMm ?? 0).toFixed(2)}` : `${it.kind}|${it.size.toFixed(1)}|${it.t.toFixed(2)}|${it.role}`;
+      const key = it.hole ? `hole|${it.hw.diameterMm.toFixed(2)}|${(it.hw.slotMm ?? 0).toFixed(2)}` : `${it.kind}|${it.size.toFixed(1)}|${it.t.toFixed(2)}|${it.role}|${!!it.partner}`;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(i);
     });
@@ -113,11 +171,22 @@ export class HardwareLayer {
         this.group.add(mesh);
         continue;
       }
-      for (const part of hardwareParts(first.kind, first.size, first.t, first.role)) {
-        const mesh = new THREE.InstancedMesh(part.geo, partMaterial(part.finish, this.metal), ids.length);
+      const kind = first.partner ? (first.kind === "swivel-clasp" ? "linked-swivel" : "linked-d-ring") : first.kind;
+      const coated = first.partner || kind === "strap-slide" ? strapFinish(this.metal) : undefined;
+      for (const part of hardwareParts(kind, first.size, first.t, first.role)) {
+        const mesh = new THREE.InstancedMesh(part.geo, coated ?? partMaterial(part.finish, this.metal), ids.length);
         mesh.name = key;
         mesh.castShadow = part.finish !== "dark" && part.finish !== "engrave";
         mesh.receiveShadow = true;
+        this.batches.push({ mesh, items: ids });
+        this.group.add(mesh);
+      }
+      if (kind === "linked-swivel" && first.webbing) {
+        const mat = first.webbing;
+        const cloth = surfaces(mat.color ?? colorFor(mat.kind, mat.name), finishFor(mat.kind, mat.name));
+        const fold = webbingFold(first.size, first.t, cloth.tileMm);
+        const mesh = new THREE.InstancedMesh(fold, cloth.grain, ids.length);
+        mesh.castShadow = mesh.receiveShadow = true;
         this.batches.push({ mesh, items: ids });
         this.group.add(mesh);
       }
@@ -127,7 +196,7 @@ export class HardwareLayer {
 
   /** Follow the cloth: place every instance on its surface point. */
   update(at: At): void {
-    if (!this.items.length) return;
+    for (const zip of this.zips) zip.update(at);
     if (!this.ready) this.build(at);
     const frames: THREE.Matrix4[] = this.items.map((it) => {
       const { p, n } = at(it.hw.at.tri, it.hw.at.bary);
@@ -154,13 +223,27 @@ export class HardwareLayer {
       }
       // Local +z out of the grain side, +x along the hardware's angle.
       this.out.copy(n).negate();
+      if (it.partner) {
+        // Linked fittings hinge at the bars caught in the two webbing folds.
+        const other = it.partner.at;
+        this.out.subVectors(at(other.tri, other.bary).p, p).normalize();
+      }
       if (it.hw.toward) this.xdir.copy(at(it.hw.toward.tri, it.hw.toward.bary).p).sub(p);
       else this.xdir.set(1, 0, 0);
+      if (it.partner && it.kind === "d-ring" && this.xdir.lengthSq() > 1e-8) {
+        // The straight bar is trapped in the tab. A sideways pull moves the
+        // clasp along the curved bow, while the ring pivots about the bar.
+        this.xdir.normalize();
+        this.out.addScaledVector(this.xdir, -this.xdir.dot(this.out));
+        if (this.out.lengthSq() < 1e-8) this.out.copy(n).addScaledVector(this.xdir, -this.xdir.dot(n));
+        this.out.normalize();
+      }
       this.xdir.addScaledVector(this.out, -this.xdir.dot(this.out));
+      if (this.xdir.lengthSq() < 1e-8) this.xdir.set(0, 1, 0).cross(this.out);
       if (this.xdir.lengthSq() < 1e-8) this.xdir.set(0, 0, 1).cross(this.out);
       this.xdir.normalize();
       this.ydir.crossVectors(this.out, this.xdir);
-      this.pos.copy(p).addScaledVector(this.out, half);
+      this.pos.copy(p).addScaledVector(this.out, it.partner ? -barRadius(it.kind, it.size) : half);
       return m.makeBasis(this.xdir, this.ydir, this.out).setPosition(this.pos);
     });
     for (const b of this.batches) {
@@ -169,10 +252,12 @@ export class HardwareLayer {
       b.mesh.computeBoundingSphere();
     }
     this.where = this.items.map((it, i) => ({ kind: it.kind, p: new THREE.Vector3().setFromMatrixPosition(frames[i]) }));
+    for (const zip of this.zips) this.where.push({ kind: "zipper", p: zip.centre });
   }
 
   /** Instanced meshes do not own their geometry or materials (both are shared caches). */
   dispose(): void {
+    for (const zip of this.zips) zip.dispose();
     for (const b of this.batches) b.mesh.dispose();
     this.group.clear();
   }

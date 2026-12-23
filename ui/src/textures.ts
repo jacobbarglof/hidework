@@ -106,7 +106,7 @@ function normalFrom(height: Float32Array, strength: number): THREE.CanvasTexture
   }, false);
 }
 
-export type Finish = "smooth" | "pebbled" | "nubuck" | "canvas";
+export type Finish = "smooth" | "pebbled" | "nubuck" | "canvas" | "woven";
 
 export interface SurfaceSet {
   grain: THREE.MeshPhysicalMaterial;
@@ -122,6 +122,7 @@ const cache = new Map<string, SurfaceSet>();
 export function finishFor(kind: string, name: string): Finish {
   const n = name.toLowerCase();
   if (kind === "waxedCanvas") return "canvas";
+  if (kind === "other" && /cordura|webbing|nylon|tricot|canvas|polyester|ripstop/.test(n)) return "woven";
   if (/deer|lamb|suede|nubuck/.test(n)) return "nubuck";
   if (/chrome|goat|pebble|kid/.test(n)) return "pebbled";
   return "smooth";
@@ -147,16 +148,65 @@ function shade(hex: string, k: number): THREE.Color {
   return new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * (k < 1 ? 1.05 : 0.8)), Math.max(0, Math.min(1, hsl.l * k)));
 }
 
+// One shared tile for woven cloth in all colours. Keep the dye on the material:
+// multiplying it into an 8-bit linear map loses the contrast of dark webbing.
+let weave: { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture } | undefined;
+function wovenSurface(color: string): SurfaceSet {
+  if (!weave) {
+    const height = new Float32Array(SIZE * SIZE);
+    const fuzz = valueNoise(SIZE, 120, 5);
+    // An alternating warp and weft. Round each exposed yarn across its width,
+    // then tuck it under the yarn at the next crossing.
+    const yarns = 32;
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        const i = y * SIZE + x;
+        const u = x * yarns / SIZE, v = y * yarns / SIZE;
+        const warp = (Math.floor(u) + Math.floor(v)) % 2 === 0;
+        const width = Math.sin(((warp ? u : v) % 1) * Math.PI);
+        const length = Math.sin(((warp ? v : u) % 1) * Math.PI);
+        height[i] = width * (0.45 + 0.55 * length) * (0.75 + 0.4 * fuzz[i]);
+      }
+    }
+    const map = toTexture((d) => {
+      for (let i = 0; i < height.length; i++) {
+        const h = height[i];
+        d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 24 + 235 * h * h;
+        d[i * 4 + 3] = 255;
+      }
+    }, false);
+    weave = { map, normalMap: normalFrom(height, 2.6) };
+  }
+  const dye = new THREE.Color(color);
+  const grey = dye.r * 0.21 + dye.g * 0.72 + dye.b * 0.07;
+  dye.lerp(new THREE.Color(grey, grey, grey), 0.25).multiplyScalar(1.16);
+  const grain = new THREE.MeshPhysicalMaterial({
+    ...weave, color: dye, side: THREE.BackSide, roughness: 0.83, reflectivity: 0.18,
+  });
+  const flesh = grain.clone();
+  flesh.side = THREE.FrontSide;
+  const edge = new THREE.MeshStandardMaterial({
+    color: dye.clone().multiplyScalar(0.22), roughness: 0.88, side: THREE.DoubleSide,
+  });
+  return { grain, flesh, edge, tileMm: 32 };
+}
+
 export function surfaces(color: string, finish: Finish): SurfaceSet {
   const key = `${color}|${finish}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  if (finish === "woven") {
+    const set = wovenSurface(color);
+    cache.set(key, set);
+    return set;
+  }
   const base = new THREE.Color(color);
   const mottle = valueNoise(SIZE, 8, 11);
   let grainHeight: Float32Array;
   let normalStrength: number;
   let roughBase: number;
-  if (finish === "canvas") {
+  const fabric = finish === "canvas";
+  if (fabric) {
     // Plain weave: alternating over/under threads.
     const threads = 48;
     grainHeight = new Float32Array(SIZE * SIZE);
@@ -218,21 +268,19 @@ export function surfaces(color: string, finish: Finish): SurfaceSet {
     side: THREE.BackSide,
   });
   // Flesh side: fibrous suede, lighter and fully matte.
-  const fibre = valueNoise(SIZE, 160, 9);
-  const fibreN = normalFrom(fibre, 1.8);
-  const fleshColor = finish === "canvas" ? shade(color, 0.9) : shade(color, 1.25);
+  const fleshColor = fabric ? shade(color, 0.9) : shade(color, 1.25);
   const flesh = new THREE.MeshPhysicalMaterial({
     color: fleshColor,
     roughness: 0.95,
-    normalMap: finish === "canvas" ? normal : fibreN,
+    normalMap: fabric ? normal : normalFrom(valueNoise(SIZE, 160, 9), 1.8),
     normalScale: new THREE.Vector2(0.6, 0.6),
-    sheen: finish === "canvas" ? 0 : 1,
+    sheen: fabric ? 0 : 1,
     sheenRoughness: 0.9,
     sheenColor: shade(color, 1.45),
     side: THREE.FrontSide,
   });
   const edge = new THREE.MeshStandardMaterial({ color: shade(color, 0.55), roughness: 0.35, metalness: 0, side: THREE.DoubleSide });
-  const set: SurfaceSet = { grain, flesh, edge, tileMm: finish === "canvas" ? 25 : 40 };
+  const set: SurfaceSet = { grain, flesh, edge, tileMm: fabric ? 25 : 40 };
   cache.set(key, set);
   return set;
 }

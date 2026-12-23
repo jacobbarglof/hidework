@@ -41,6 +41,11 @@ function renderHud(): void {
     hud.textContent = sim3d.error ? (simple() ? "The 3D view could not be made. Click Start over, or Check my pattern to find out why." : sim3d.error) : "";
     return;
   }
+  if (sim3d.info.suspended) {
+    // The reduced model predicts motion, not safe working loads or local stress.
+    hud.replaceChildren(h("span", {}, "Suspended preview · Drag to swing · Fit shows the full strap · Detailed enables stress analysis"));
+    return;
+  }
   if (simple()) {
     // Plain words, no forces: how to move it, and later how much it carries.
     const kg = m.capacityKg;

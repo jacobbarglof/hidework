@@ -17,7 +17,7 @@ import { markTextures, stitchMeshes, updateDecor, updateStitches, type Metal, ty
 import { HardwareLayer } from "./hardware/instances";
 import { edgeMaterial as rimMaterial, makeRim, writeRim } from "./hardware/edges";
 import { visible } from "./layout";
-import { framesFor, noteFrame, noteSim, onQualityChange, quality, type Quality } from "./quality";
+import { PlaybackClock, noteFrame, noteSim, onQualityChange, quality, qualityPref, type Quality } from "./quality";
 
 /** "orbit" is the default: left-drag on the leather pulls it, on empty space orbits. "pan" makes
  * left-drag pan everywhere (the navigation bar's Pan). */
@@ -87,6 +87,8 @@ let objectMeshes = new Map<string, THREE.Mesh>();
 let markerGroup = new THREE.Group();
 let utilisation: Float32Array | null = null;
 let stepping = false;
+const clock = new PlaybackClock();
+let redraw = true;
 let builtGeneration = -1;
 let dragging: { vertex: number; plane: THREE.Plane; radius: number } | null = null;
 
@@ -112,6 +114,7 @@ export function initView3d(el: HTMLElement): void {
   camera.position.set(250, -350, 300);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
+  controls.addEventListener("change", () => { redraw = true; });
   // Left drag on the leather grabs and pulls it; left drag on empty space, or right drag, orbits;
   // middle drag pans; the wheel zooms.
   controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
@@ -152,27 +155,32 @@ export function initView3d(el: HTMLElement): void {
   resize();
   bindPointer();
   viewCube = createViewCube(el, (dir) => lookFrom(dir), () => viewPreset("iso"));
-  let last = performance.now();
   const loop = () => {
     requestAnimationFrame(loop);
-    if (!visible("3d")) return;
     const now = performance.now();
-    const elapsed = now - last;
-    last = now;
+    const shown = visible("3d") && !document.hidden;
+    const running = shown && sim3d.running && !sim3d.building && !!positions;
+    const frames = clock.advance(now, running, stepping);
+    if (frames > 0) void step(frames);
+    const note = noteFrame(now, running);
+    if (note) setStatus(note);
+    if (!shown) return;
     controls.mouseButtons.LEFT = sim3d.tool === "pan" ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
     controls.update();
-    // Keep up with real time: a 60 Hz screen needs a frame and a half of simulation per redraw
-    // (the solver's frame is 1/90 s); a slow redraw catches up by up to three.
-    if (sim3d.running && !stepping && positions) void step(framesFor(elapsed));
-    const note = noteFrame(now, sim3d.running);
-    if (note) setStatus(note);
-    composer.render();
+    if (stitchSet && stitchSet.thread.visible !== sim3d.stitches) syncStitches();
+    // Don't repeat the same expensive shadow and post-processing passes while
+    // waiting for native physics, paused, or on a display faster than 90 Hz.
+    if (redraw) {
+      composer.render();
+      redraw = false;
+    }
     viewCube?.sync(camera, controls.target);
   };
   loop();
 }
 
 function resize(): void {
+  redraw = true;
   const r = host.getBoundingClientRect();
   const w = Math.max(1, r.width);
   const h = Math.max(1, r.height);
@@ -214,9 +222,13 @@ export async function rebuild(keepRunning = false, carry = false): Promise<void>
   }
   builtGeneration = generation;
   try {
+    const wasSuspended = sim3d.info?.suspended;
     const info = await invoke<SimInfo>("sim_start", {
       project: state.project,
-      spec: { foldAngleDeg: sim3d.foldAngle, props: sim3d.props, liftMm: sim3d.liftMm, resolution: quality().resolution },
+      spec: {
+        foldAngleDeg: sim3d.foldAngle, props: sim3d.props, liftMm: sim3d.liftMm, resolution: quality().resolution,
+        interactive: qualityPref() !== "detailed" && !sim3d.props.length,
+      },
       carry,
     });
     sim3d.info = info;
@@ -231,7 +243,7 @@ export async function rebuild(keepRunning = false, carry = false): Promise<void>
     const buf = await invoke<ArrayBuffer>("sim_step", { frames: 0 });
     applyPositions(new Float32Array(buf));
     // An edit keeps the camera where the user put it.
-    if (!carry) frameView();
+    if (!carry || wasSuspended !== info.suspended) frameView(true);
     sim3d.running = keepRunning && was;
     await refreshStatus();
   } catch (e) {
@@ -244,6 +256,10 @@ export async function rebuild(keepRunning = false, carry = false): Promise<void>
 }
 
 function build(info: SimInfo): void {
+  // A stress overlay from Detailed must not keep Auto on the full solver.
+  // Only clear it if the new model actually lacks stress data.
+  if (info.suspended) sim3d.heat = false;
+  decorTick = 0; // Refresh seam decorations even when the new scene starts paused.
   for (const p of pieces) {
     p.geo.dispose();
     (p.grain.material as THREE.Material).dispose();
@@ -265,9 +281,10 @@ function build(info: SimInfo): void {
   normals = new Float32Array(n * 3);
   shared = new THREE.BufferAttribute(positions, 3);
   shared.setUsage(THREE.DynamicDrawUsage);
-  const normalAttr = new THREE.BufferAttribute(normals, 3);
+  const normalAttr = new THREE.BufferAttribute(normals, 3).setUsage(THREE.DynamicDrawUsage);
   const uv = new Float32Array(n * 2);
-  const colors = new Float32Array(n * 3);
+  const uvAttr = new THREE.BufferAttribute(uv, 2);
+  const colors = new THREE.BufferAttribute(new Float32Array(n * 3), 3);
   for (const pi of info.pieces) {
     const mat = state.project.materials.find((m) => m.id === pi.materialId);
     const color = mat?.color ?? colorFor(mat?.kind ?? "leather", mat?.name ?? "");
@@ -279,8 +296,8 @@ function build(info: SimInfo): void {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", shared);
     geo.setAttribute("normal", normalAttr);
-    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute("uv", uvAttr);
+    geo.setAttribute("color", colors);
     geo.setIndex(info.indices.slice(pi.indexStart, pi.indexStart + pi.indexCount));
     const halfT = pi.thicknessMm / 2;
     const grain = new THREE.Mesh(geo, offsetMaterial(surf.grain, -halfT));
@@ -297,7 +314,8 @@ function build(info: SimInfo): void {
     const groups = new Map<string, [number, number][]>();
     info.boundary.forEach(([a, b], k) => {
       if (a < pi.vertexStart || a >= pi.vertexStart + pi.vertexCount) return;
-      const f = info.boundaryFinish?.[k] ?? "raw";
+      const finish = info.boundaryFinish?.[k] ?? "raw";
+      const f = info.suspended && finish === "bound" ? "rolled" : finish;
       if (!groups.has(f)) groups.set(f, []);
       groups.get(f)!.push([a, b]);
     });
@@ -312,7 +330,11 @@ function build(info: SimInfo): void {
     // Stamps, tooling, paint and lettering drawn onto the grain.
     let overlay: THREE.Mesh | null = null;
     const cp = state.computed?.pieces.find((c) => c.id === pi.id);
-    const tex = cp ? markTextures(cp) : null;
+    // Construction guides for folded tabs and sliders belong on the cutting
+    // template. Their actual stitching and hardware appear on the sewn bag.
+    const tex = cp ? markTextures(info.suspended ? {
+      ...cp, marks: cp.marks?.filter((m) => m.kind !== "text" || !/^x$|tri[- ]?glide/i.test(m.text?.trim() ?? "")),
+    } : cp) : null;
     if (tex) {
       const ouv = new Float32Array(n * 2);
       for (let i = pi.vertexStart; i < pi.vertexStart + pi.vertexCount; i++) {
@@ -370,11 +392,13 @@ const BRASS = new THREE.MeshStandardMaterial({ color: "#c9a24a", metalness: 1, r
 
 /** Set hardware, labelled fasteners and punched holes, instanced by kind (hardware/instances.ts). */
 let hwLayer: HardwareLayer | null = null;
+let metalPicked = false;
 
 function buildHardware(info: SimInfo): void {
   extras.remove(hardware);
   hwLayer?.dispose();
-  hwLayer = new HardwareLayer(info, sim3d.metal);
+  if (!metalPicked) sim3d.metal = info.suspended ? "gunmetal" : "brass";
+  hwLayer = new HardwareLayer(info, sim3d.metal, state.project.pieces, state.project.materials);
   hardware = hwLayer.group;
   extras.add(hardware);
 }
@@ -459,16 +483,21 @@ function applyPositions(buf: Float32Array): void {
   if (buf.length < n) return;
   positions.set(buf.subarray(0, n));
   computeNormals();
+  redraw = true;
   shared!.needsUpdate = true;
-  for (const p of pieces) {
-    (p.geo.getAttribute("normal") as THREE.BufferAttribute).needsUpdate = true;
-    p.geo.computeBoundingSphere();
+  if (pieces.length) pieces[0].geo.getAttribute("normal").needsUpdate = true;
+  for (const [k, p] of pieces.entries()) {
+    // Every geometry indexes the same global position array. Three's default
+    // computeBoundingSphere scans ALL vertices twice for every single piece.
+    const { vertexStart, vertexCount } = sim3d.info.pieces[k];
+    const box = p.geo.boundingBox ??= new THREE.Box3();
+    box.setFromArray(positions.subarray(vertexStart * 3, (vertexStart + vertexCount) * 3));
+    box.getBoundingSphere(p.geo.boundingSphere ??= new THREE.Sphere());
+    p.geo.boundingSphere.radius += p.halfT + 0.1;
+    if (p.overlay) p.overlay.geometry.boundingSphere = p.geo.boundingSphere;
     updateRim(p);
   }
-  if (stitchSet) {
-    stitchSet.thread.visible = stitchSet.lace.visible = sim3d.stitches;
-    updateStitches(surfaceAccess, stitchSet);
-  }
+  syncStitches();
   updateHardware();
   if (decorTick++ % 3 === 0) refreshDecor();
   // Objects follow the cloth positions in the same buffer.
@@ -477,12 +506,17 @@ function applyPositions(buf: Float32Array): void {
     const m = objectMeshes.get(o.id);
     if (m && buf.length >= n + (k + 1) * 3) m.position.set(buf[n + k * 3], buf[n + k * 3 + 1], buf[n + k * 3 + 2]);
   });
-  updateMarkers();
+}
+
+function syncStitches(): void {
+  if (!stitchSet) return;
+  stitchSet.thread.visible = stitchSet.lace.visible = sim3d.stitches;
+  if (sim3d.stitches) updateStitches(surfaceAccess, stitchSet);
+  redraw = true;
 }
 
 function updateRim(p: PieceMeshes): void {
   for (const r of p.rims) writeRim(r.mesh, positions!, normals!, p.halfT);
-  if (p.overlay) p.overlay.geometry.computeBoundingSphere();
 }
 
 let decorTick = 0;
@@ -579,6 +613,7 @@ export async function refreshStatus(): Promise<void> {
     sim3d.status = await invoke<SimStatus>("sim_status");
     syncObjects();
     updateMarkers();
+    redraw = true;
     if (sim3d.heat) await refreshHeat();
   } catch {
     sim3d.status = null;
@@ -601,9 +636,17 @@ async function refreshHeat(): Promise<void> {
     arr[i * 3 + 2] = c.b;
   }
   colors.needsUpdate = true;
+  redraw = true;
 }
 
+const detailedHint = "Suspended preview uses simplified physics. Choose View > Simulation quality > Detailed first.";
+
 export function setHeat(on: boolean): void {
+  if (on && sim3d.info?.suspended) {
+    setStatus(detailedHint);
+    return;
+  }
+  redraw = true;
   sim3d.heat = on;
   for (const p of pieces) {
     p.heat.visible = on;
@@ -616,7 +659,9 @@ export function setHeat(on: boolean): void {
 async function step(frames = 1): Promise<void> {
   stepping = true;
   try {
+    const started = performance.now();
     const buf = await invoke<ArrayBuffer>("sim_step", { frames });
+    clock.recordBatch(frames, performance.now() - started);
     applyPositions(new Float32Array(buf));
     noteSim(frames);
     const before = sim3d.frames;
@@ -638,28 +683,53 @@ async function step(frames = 1): Promise<void> {
   }
 }
 
-export function frameView(): void {
+const suspendedAngle = new THREE.Vector3(-0.47, 1, 0.3).normalize();
+
+/** On opening a sling the carrying strap would dwarf the pouch. Frame the
+ * panels and leave room for both clips. An explicit Fit includes the strap. */
+export function frameView(preview = false): void {
   if (!positions || positions.length === 0) return;
   const box = new THREE.Box3();
-  for (let i = 0; i < positions.length; i += 3) box.expandByPoint(new THREE.Vector3(positions[i], positions[i + 1], positions[i + 2]));
-  for (const m of propGroup.children) box.expandByObject(m);
+  if (preview && sim3d.info?.suspended) {
+    for (const mesh of pieces) {
+      const id = mesh.grain.userData.piece;
+      const face = state.project.pieces.find(p => p.id === id)?.place?.face;
+      if ((face === "front" || face === "back") && mesh.geo.boundingBox) box.union(mesh.geo.boundingBox);
+    }
+    if (!box.isEmpty()) {
+      const height = box.max.z - box.min.z;
+      box.max.z += Math.min(96, height * 0.46);
+      box.min.z -= height * 0.08;
+    }
+  }
+  const closeUp = !box.isEmpty();
+  if (!closeUp) {
+    box.setFromArray(positions);
+    for (const m of propGroup.children) box.expandByObject(m);
+  }
   const c = box.getCenter(new THREE.Vector3());
-  const r = Math.max(40, box.getSize(new THREE.Vector3()).length() / 2);
+  const size = box.getSize(new THREE.Vector3());
+  const r = Math.max(40, size.length() / 2);
   // Fit the narrower of the vertical and horizontal fields of view.
   const vHalf = (camera.fov / 2) * (Math.PI / 180);
   const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
-  const dist = (r / Math.sin(Math.min(vHalf, hHalf))) * 1.1;
+  // For a tall, narrow pouch use the actual projected width in split view.
+  const dist = closeUp
+    ? Math.max(size.z, Math.hypot(size.x, size.y) / camera.aspect) * 0.58 / Math.tan(vHalf)
+    : (r / Math.sin(Math.min(vHalf, hHalf))) * 1.1;
   controls.target.copy(c);
-  camera.position.copy(c).add(new THREE.Vector3(0.55, -0.75, 0.6).normalize().multiplyScalar(dist));
+  const dir = closeUp ? suspendedAngle : new THREE.Vector3(0.55, -0.75, 0.6).normalize();
+  camera.position.copy(c).addScaledVector(dir, dist);
   camera.near = Math.max(0.5, dist / 200);
   camera.far = dist * 30;
   camera.updateProjectionMatrix();
-  sun.position.copy(c).add(new THREE.Vector3(r * 0.8, -r * 0.6, r * 2.5));
+  sun.position.copy(c).add(new THREE.Vector3(r * 0.8, closeUp ? r * 1.5 : -r * 0.6, r * 2.5));
   sun.target.position.copy(c);
   const s = r * 1.8;
   Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: r * 8 });
   sun.shadow.camera.updateProjectionMatrix();
   gtao.updateGtaoMaterial({ radius: r * 0.05 });
+  redraw = true;
 }
 
 /** Zoom the 3D camera toward (factor > 1) or away from its target. */
@@ -683,6 +753,8 @@ export function lookFrom(dir: THREE.Vector3): void {
 
 /** Hardware colour: brass, nickel, gunmetal, copper or black. */
 export function setMetal(m: Metal): void {
+  redraw = true;
+  metalPicked = true;
   sim3d.metal = m;
   if (sim3d.info) buildHardware(sim3d.info);
   if (positions) updateHardware();
@@ -690,6 +762,7 @@ export function setMetal(m: Metal): void {
 }
 
 export function viewPreset(name: "front" | "back" | "top" | "side" | "iso"): void {
+  if (name === "iso" && sim3d.info?.suspended) return frameView(true);
   const t = controls.target.clone();
   const d = camera.position.distanceTo(t);
   const dirs: Record<string, THREE.Vector3> = {
@@ -828,6 +901,9 @@ export async function removeSceneItem(id: string): Promise<void> {
 }
 
 export async function setProps(props: Prop[], lift: number): Promise<void> {
+  if (sim3d.info?.suspended && props.length) {
+    setStatus("Scenery uses full cloth physics. Clear props to return to the suspended preview.");
+  }
   sim3d.props = props;
   sim3d.liftMm = lift;
   // New scenery: start the scene fresh (pins and loads were placed for the old one).
@@ -898,6 +974,9 @@ export function needsRebuild(): boolean {
 /** Draw at the chosen quality: pixel density, soft shadows, ambient occlusion, anti-aliasing. */
 function applyQuality(q: Quality): void {
   renderer.setPixelRatio(Math.min(q.pixelRatio, window.devicePixelRatio || 1));
+  // The composer's offscreen textures keep the ratio it was created with
+  // unless updated explicitly (especially expensive on Retina displays).
+  composer.setPixelRatio(renderer.getPixelRatio());
   renderer.shadowMap.enabled = q.shadows;
   sun.castShadow = q.shadows;
   if (sun.shadow.mapSize.x !== q.shadowMap) {

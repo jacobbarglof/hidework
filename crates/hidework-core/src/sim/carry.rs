@@ -30,6 +30,10 @@ impl Sim {
     /// Move every point of a piece that `old` also has to where that spot of leather is in `old`.
     /// Returns how many points were carried.
     pub fn take_shape(&mut self, old: &Sim) -> usize {
+        // A skinned mesh and independently moving cut pieces do not share a rest state.
+        if self.hanging.is_some() || old.hanging.is_some() {
+            return 0;
+        }
         let mut carried = 0;
         let rest = |s: &Sim, i: usize| (s.info.rest[2 * i] as f64, s.info.rest[2 * i + 1] as f64);
         let pieces = self.info.pieces.clone();

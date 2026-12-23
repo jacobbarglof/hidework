@@ -1,11 +1,21 @@
 # 3D Simulation and Material Physics
 
+*Updated 23 December 2026*
+
 Hidework includes two physics environments:
 
-1. **Live 3D simulation** in the main viewport, which folds pieces, sews seams, fastens hardware, and lets you pull, pin, load, and test the finished item in real time.
+1. **Live 3D simulation** in the main viewport lets you pull, pin, and load an item. Playback speed depends on the project and solver.
 2. **Fabric test bench** (**Simulate > Fabric test**), a side-by-side drape lab comparing up to four materials or thicknesses under standardized gravity tests.
 
 ## Live 3D simulation
+
+### Suspended preview for zippered slings
+
+**Auto**, **Fast**, and **Balanced** recognize compatible slings by their construction. The front and back must be sewn to an upper zipper band and lower gusset, with both side seams closed, two sewn D-ring tabs, and a single strap with two swivel clasps. Other patterns use the full cloth solver.
+
+In **Suspended preview**, the padded body moves as one flexible volume. The strap hangs over a simulated shoulder support. Drag the pouch, pin a point, or hang a weight to see how it moves. **Fit** (`0` or `Home`) shows the entire strap. **Home view** (`Shift+Home`) frames the pouch and clips.
+
+The zipper follows the bag and stays closed. Dropped objects contact the exterior, so this view cannot test phone insertion. Explicitly select **View > Simulation quality > Detailed** for independent layers, stress, and carrying capacity estimates. Adding scenery or reducing the fold angle below 180° also switches to full cloth. To restore the preview, select **Auto**, use the floor alone, and close the folds.
 
 ### From 2D pattern to 3D leather shell
 
@@ -18,7 +28,7 @@ When the 3D window is visible, Hidework meshes each pattern piece into a triangu
   - Arched straps: `handleFront`, `handleBack`, `strapSides`
   - Each placement also supports `offset` (x/y shift), `layerMm` (positive outside the form, negative inside for linings), `spanMm`, and `tabMm`.
 - **Seams and fasteners**: joined edges pull together along their stitch lines during a 0.6 s sewing ramp; matching rivets, screws, snaps, magnets, and turn locks clamp rings around their caps; laminates bond faces together.
-- **Live editing**: modifying the 2D pattern while the 3D view is open rebuilds the mesh and carries existing 3D positions over via barycentric lookup so the item keeps its current folded shape and camera view.
+- **Live editing**: Full cloth carries existing 3D positions to the new mesh by barycentric lookup. A suspended sling rebuilds in its starting pose.
 
 ### Interacting in 3D
 
@@ -31,7 +41,7 @@ When the 3D window is visible, Hidework meshes each pattern piece into a triangu
 
 ### Stress map and carrying capacity
 
-The 3D HUD reports total load, peak stitch force against thread breaking strength, peak pin pull against leather tear-out, panel stress, and sag.
+In full cloth mode the 3D HUD reports total load, peak stitch force against thread breaking strength, peak pin pull against leather tear-out, panel stress, and sag.
 
 - Once at least one point is pinned or hung and a load is present, Hidework estimates a **carrying capacity** using a **safety factor of 2** against stitch and pin tear-out limits.
 - **Stress map** (`Shift+S`) colours the leather by utilisation ratio (how close each region is to its estimated strength limit).
@@ -39,7 +49,9 @@ The 3D HUD reports total load, peak stitch force against thread breaking strengt
 
 ### Solver architecture
 
-The live solver (`crates/hidework-core/src/sim.rs`) uses **XPBD** (Extended Position-Based Dynamics) on the CPU:
+The suspended solver (`crates/hidework-core/src/sim/suspended.rs`) advances eight corners of the pouch and two flexible strap spans in four substeps per 1/90 s tick. The render mesh follows those points, avoiding repeated collision checks between the nested lining, padding, and shell.
+
+The full cloth solver (`crates/hidework-core/src/sim.rs`) uses **XPBD** (Extended Position-Based Dynamics) on the CPU:
 
 - **Time step**: 1/90 s frame step divided into **16 substeps** (automatically retrying with up to 64 substeps if a hard drag or stack impact threatens to tear the mesh).
 - **Bending**: one calibrated implicit bending solve per piece using a prefactored RCM envelope Cholesky factorization (`bandsolve.rs`), parallelized across pieces with Rayon. This keeps leather stiffness consistent across mesh resolutions and matches the 41.5-degree cantilever benchmark.
@@ -56,7 +68,16 @@ The live solver (`crates/hidework-core/src/sim.rs`) uses **XPBD** (Extended Posi
 | **Balanced** | 550 | 1.25x | 1024 px | Off | On |
 | **Detailed** | 900 | 2.0x | 2048 px | On | On |
 
-Auto picks an initial level from CPU thread count, device memory, and WebGL renderer (software graphics starts on Fast), monitors simulation speed and FPS in 2-second windows, and steps down automatically if the computer falls behind while preserving the current 3D shape.
+Auto picks an initial level from CPU thread count, device memory, and WebGL renderer (software graphics starts on Fast), monitors simulation speed and FPS in 2-second windows, and steps down automatically if the computer falls behind. Auto can use Detailed graphics while keeping suspended physics.
+
+### Benchmark the Pine 17 sling
+
+From the repository root, run both solvers at resolution 300 for 45 ticks (half a simulated second). The moving grip keeps the simulation active. Check the solver name in each result. The timings exclude mesh construction, communication with the app, and drawing the viewport.
+
+```sh
+cargo run --release -p hidework-core --example sim_bench -- crates/hidework-core/tests/fixtures/sling.hidework 300 45 --drag --interactive
+cargo run --release -p hidework-core --example sim_bench -- crates/hidework-core/tests/fixtures/sling.hidework 300 45 --drag
+```
 
 ## Fabric test bench (drape lab)
 

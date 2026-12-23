@@ -25,9 +25,12 @@ function small(ico: string, label: string, title: string, on: boolean, run: () =
 
 export function renderEasy3d(el: HTMLElement): void {
   const show = simple() && !sim3d.building;
-  const fresh = !sim3d.running && sim3d.frames === 0;
+  // A suspended assembly already has its shape on the first frame. Keep the
+  // centre clear so Show both and Start over both reveal the actual pouch.
+  const suspended = !!sim3d.info?.suspended;
+  const fresh = !suspended && !sim3d.running && sim3d.frames === 0;
   const holding = sim3d.tool === "move";
-  const sig = show ? `${fresh}|${holding}|${sim3d.running}` : "off";
+  const sig = show ? `${fresh}|${holding}|${sim3d.running}|${suspended}` : "off";
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig;
   el.classList.toggle("hidden", !show);
@@ -42,12 +45,12 @@ export function renderEasy3d(el: HTMLElement): void {
   }
   el.className = "easy3d bar";
   el.replaceChildren(
-    small("lift", "Pick it up", "Then hold the mouse button down on the leather and move the mouse to lift it.", holding, () => {
+    small("lift", suspended ? "Pull" : "Pick it up", "Drag the material to move it.", holding, () => {
       setTool3d("move", false);
       if (!sim3d.running) setRunning(true);
-      setStatus("Hold the left mouse button down on the leather and move the mouse to lift it. Let go to put it down.");
+      setStatus("Drag the material to move it. Release to let it settle.");
     }),
-    small("settle", "Put it down", "Let go of it and let it settle.", !holding && sim3d.running, () => {
+    small("settle", suspended ? "Let go" : "Put it down", "Let go of it and let it settle.", !holding && sim3d.running, () => {
       setTool3d("orbit", false);
       setRunning(true);
       setStatus("Settling. It stops by itself when it has come to rest.");
@@ -57,7 +60,7 @@ export function renderEasy3d(el: HTMLElement): void {
       setRunning(false);
       void resetSim().then(() => {
         sim3d.frames = 0;
-        setStatus("Back as it started. Click See it in 3D to watch it settle again.");
+        setStatus(suspended ? "Back at the starting position. Drag the pouch to swing it." : "Back as it started. Click See it in 3D to watch it settle again.");
         notify();
       });
     }),

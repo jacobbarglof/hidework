@@ -103,17 +103,20 @@ export function onQualityChange(f: (q: Quality, rebuild: boolean) => void): void
   listeners.push(f);
 }
 
-function changed(before: Quality): void {
+function changed(before: Quality, solverChanged = false): void {
   const q = quality();
-  if (q.id === before.id) return;
-  for (const f of listeners) f(q, q.resolution !== before.resolution);
+  if (q.id === before.id && !solverChanged) return;
+  for (const f of listeners) f(q, solverChanged || q.resolution !== before.resolution);
 }
 
 export function setQualityPref(p: QualityPref): void {
   const before = quality();
+  // Explicit Detailed opts out of the interactive solver, even on a fast GPU
+  // where Auto already uses the highest rendering resolution.
+  const solverChanged = (pref === "detailed") !== (p === "detailed");
   pref = p;
   write(PREF_KEY, p);
-  changed(before);
+  changed(before, solverChanged);
 }
 
 // ---------- watching how fast it runs (Auto only) ----------
@@ -153,7 +156,7 @@ export function noteFrame(now: number, simulating: boolean): string | null {
   windowStart = now;
   simSeconds = 0;
   renderFrames = 0;
-  const slow = simSpeed < 0.45 || fps < 20;
+  const slow = simSpeed < 0.85 || fps < 24;
   slowWindows = slow ? slowWindows + 1 : 0;
   if (pref !== "auto" || slowWindows < 2 || now - lastDrop < 6000) return null;
   const i = LEVELS.findIndex((l) => l.id === autoLevel);
@@ -167,7 +170,33 @@ export function noteFrame(now: number, simulating: boolean): string | null {
   return `This computer was running the 3D slowly (${Math.round(simSpeed * 100)}% speed, ${Math.round(fps)} frames a second), so it now uses ${quality().name} quality. View > Simulation quality changes it.`;
 }
 
-/** How many simulation frames to compute this drawn frame, to keep up with real time. */
-export function framesFor(elapsedMs: number): number {
-  return Math.max(1, Math.min(3, Math.round((elapsedMs / 1000) * 90)));
+/** Fixed 90 Hz steps. Keep fractions between paints and account for time spent
+ * waiting on IPC, but never queue a second request or replay a long tab sleep. */
+export class PlaybackClock {
+  private last: number | null = null;
+  private due = 0;
+  private maxBatch = 6;
+
+  /** Keep a slow full-cloth solve from monopolising the simulation lock for
+   * six consecutive steps when even a single tick is taking over 30 ms. */
+  recordBatch(frames: number, elapsedMs: number): void {
+    this.maxBatch = elapsedMs > frames * 30 ? 1 : 6;
+  }
+
+  advance(now: number, running: boolean, busy: boolean): number {
+    if (!running || this.last === null) {
+      this.last = running ? now : null;
+      this.due = 0;
+      this.maxBatch = 6;
+      return 0;
+    }
+    const elapsed = Math.max(0, now - this.last);
+    this.last = now;
+    this.due = Math.min(6, this.due + elapsed * 90 / 1000);
+    if (busy) return 0;
+    // Correct floating point error when a timestamp lands on the tick boundary.
+    const frames = Math.min(this.maxBatch, Math.floor(this.due + 1e-8));
+    this.due -= frames;
+    return frames;
+  }
 }
