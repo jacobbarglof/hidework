@@ -31,6 +31,7 @@ Hidework has two interface modes. Switch between them at any time with **Show al
 Open **Text size and colours** from the toolbar, **View > Text size and colours**, or **Help > Text size and colours**:
 
 - **Text and button size**: 85% to 200% (`Ctrl++` bigger, `Ctrl+-` smaller, `Ctrl+0` reset to 100%). At 145% and above, layouts automatically tighten to keep controls visible on screen. The 2D and 3D canvases remain at native display resolution.
+- **Follow the window** (on by default): text, buttons and panels grow in a large window and shrink a little in a small one, on top of the size you chose. In a tall, narrow window the 3D view sits above the pattern. The smallest window is 640 x 480. Choose **Always this size**, or turn off **View > Fit text to window**, to keep one size.
 - **Colour themes**:
   - **Leather**: dark brown workspace chrome with warm gold and oxblood accents; parchment background for the 2D pattern sheet.
   - **Light**: dark ink on a light background.

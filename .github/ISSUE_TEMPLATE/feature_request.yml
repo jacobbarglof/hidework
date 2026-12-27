@@ -1,0 +1,15 @@
+name: Idea or request
+description: A tool, template, hardware item or material you would like
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What would you like to make or do?
+      description: The project you have in mind is more useful than the button you imagine.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it today?

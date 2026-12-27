@@ -1,0 +1,23 @@
+name: Something is wrong
+description: A crash, a wrong measurement, or something that does not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected. Pictures help.
+    validations:
+      required: true
+  - type: textarea
+    id: project
+    attributes:
+      label: Project file
+      description: If it happens in one project, zip the .hidework file and drop it here.
+  - type: input
+    id: version
+    attributes:
+      label: Hidework version and system
+      placeholder: 0.3.0, Windows 11
+    validations:
+      required: true

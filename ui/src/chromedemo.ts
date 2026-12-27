@@ -30,9 +30,9 @@ export async function runDemo(): Promise<void> {
   const scale = q.get("scale");
   if (scale) setScale(parseInt(scale, 10) / 100);
   if (q.get("ws")) setTab(q.get("ws") as TabId);
-  if (q.get("sub")) (document.querySelectorAll<HTMLButtonElement>(".rtab")[parseInt(q.get("sub")!, 10)])?.click();
   // Wait for the first pattern (and the welcome, which opens after it), then the extra wait.
   for (let i = 0; i < 100 && !(state.project && state.computed); i++) await wait(100);
+  if (q.get("sub")) (document.querySelectorAll<HTMLButtonElement>(".rtab")[parseInt(q.get("sub")!, 10)])?.click();
   await wait(parseInt(q.get("wait") ?? "800", 10));
   if (q.get("welcome") !== "1") document.getElementById("modal")?.classList.add("hidden");
   const pc = state.project?.pieces[0];

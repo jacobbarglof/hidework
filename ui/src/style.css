@@ -378,7 +378,7 @@ input[type="range"].rf-input {
 }
 
 .ico .s-a {
-  stroke: var(--ico-accent);
+  stroke: var(--ico-accent-line, var(--ico-accent));
   stroke-width: 1.9;
 }
 
@@ -2306,6 +2306,7 @@ table.report {
   --field: #ffffff;
   --ico-line: #2e2010;
   --ico-accent: #c8922c;
+  --ico-accent-line: #8a5a0c;
   --ico-leather: #d59a63;
   --ico-steel: #b4c0c9;
   --ico-tint: 0.1;
