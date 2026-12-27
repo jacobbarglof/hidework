@@ -24,6 +24,7 @@ export interface SurfacePoint {
 }
 
 export interface SimInfo {
+  suspended: boolean;
   pieces: { id: string; name: string; materialId: string; vertexStart: number; vertexCount: number; indexStart: number; indexCount: number; thicknessMm: number }[];
   rest: number[];
   indices: number[];
@@ -31,6 +32,8 @@ export interface SimInfo {
   boundaryFinish: string[];
   stitches: { pieceId: string; closed: boolean; holes: SurfacePoint[]; kind: string; lace: boolean; wrapsEdge: boolean; edge: SurfacePoint[]; hidden: number[]; row: number }[];
   hardware: { pieceId: string; at: SurfacePoint; diameterMm: number; slotMm: number; angleDeg: number; label: string; kind: string; toward: SurfacePoint | null }[];
+  /** Indices of physically linked [D-ring, swivel clasp] placements. */
+  strapLinks?: [number, number][];
   decor: { construction: string; pairs: [number, number][]; widthMm: number; thicknessMm: number; materialId: string | null }[];
   seams: number;
   fasteners: number;
@@ -39,6 +42,7 @@ export interface SimInfo {
 }
 
 export interface SimMetrics {
+  suspended: boolean;
   timeS: number;
   loadG: number;
   clothG: number;

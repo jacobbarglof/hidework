@@ -28,6 +28,7 @@ npm run dev
 
 ```bash
 npm run build
+npm test
 cargo test -p hidework-core
 ```
 

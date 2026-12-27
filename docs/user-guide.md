@@ -1,5 +1,7 @@
 # Hidework User Guide
 
+*Updated 23 December 2026*
+
 Hidework is an open-source desktop application for designing leather goods (wallets, bags, journal covers, belts, straps, cases, and home goods) and thick fabrics such as waxed canvas. It combines a 2D pattern editor, live 3D simulation, craft and hardware catalogues, hide nesting, and true-scale template output.
 
 ## Quick start
@@ -22,9 +24,17 @@ Hidework has two interface modes. Switch between them at any time with **Show al
 |---|---|---|
 | Toolbar | One short row of labelled buttons (New project, Save, Undo, Draw a piece, Change the size, Check my pattern, See it in 3D, Print, Text size, Help) | 5 workspace tabs with compact Fusion-style toolbar groups and pinnable `CAPTION` dropdowns |
 | Panels | Library open on the left (Patterns, 6 common Hardware items); Browser open on the right (Pieces, Seams, simplified Property Editor with advanced options under **More options**) | Dockable Library and Browser panels (Library starts collapsed as a thin strip on the left; Browser starts open on the right) |
-| 3D controls | Centered **See it in 3D** button, then **Pick it up**, **Put it down**, and **Start over** | Full simulation controls: drag, pin, hang weights, drop objects, props, stress map, fold angle, and load readout |
+| 3D controls | **See it in 3D**, then **Pick it up**, **Put it down**, and **Start over**. Suspended slings use **Pull** and **Let go**. | Full simulation controls: drag, pin, hang weights, drop objects, props, stress map, fold angle, and load readout |
 | Shortcuts | `Ctrl`, function keys, `Space`, `Delete`, `Esc`, and arrow keys work; single letters start the command line instead of firing tool shortcuts | Full single-key shortcuts, Rhino-style typed command line, `S` command search at the cursor, and radial right-click marking menu |
 | Right-click menu | Plain list with large rows | 8-slot radial marking menu with context actions |
+
+### Preview a zippered sling
+
+Open a compatible sling such as Pine 17 and choose **See it in 3D**. Look for **Suspended preview** in the viewport. Drag the pouch and release it to watch it swing. Press `Space` to pause or resume.
+
+In **All tools**, choose **View > Fit** (`0` or `Home`) to see the entire strap. **View > Home view** (`Shift+Home`) returns to a close-up of the pouch and clips.
+
+The zipper stays closed and the padded panels move together. **View > Simulation quality > Detailed** switches to slower, full cloth simulation for individual layers and stress estimates. Choose **Auto** to return to the [suspended preview](simulation-and-physics.md#suspended-preview-for-zippered-slings).
 
 ## Display, text size, and themes
 
