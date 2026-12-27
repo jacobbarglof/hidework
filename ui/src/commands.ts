@@ -9,7 +9,7 @@ import { fitView, viewCenter, zoomBy } from "./canvas";
 import { alignSelected, copySelection, cutSelection, deleteSelected, distributeSelected, duplicateSelected, gridWords, mergeSelected, nudgeSelected, pasteClipboard, selectAll, selectedPieces, setSnapGrid, setUnits, snap, toggleSnap, type AlignTo } from "./editing";
 import { showGuide, showSettings, showShortcuts } from "./help";
 import { openChecker } from "./checker";
-import { SCALE_MAX, SCALE_MIN, prefs, setMode, setScale, setTheme, type Theme } from "./prefs";
+import { SCALE_MAX, SCALE_MIN, prefs, setFit, setMode, setScale, setTheme, type Theme } from "./prefs";
 import { ensureVisible, hovered, layout, setLayout, visible, type Layout } from "./layout";
 import { allCollapsed, panelCommand, panelOpen, panelsMerged, panelsOnTop, resetPanels, revealPanel, toggleCollapseAll, toggleMerged, togglePanelsTop } from "./docks";
 import { insertVertex, roundedRectPiece, toggleCurve } from "./ops";
@@ -571,14 +571,15 @@ export const COMMANDS: Command[] = [
   },
 
   { id: "tools", name: "Show all tools", word: "Tools", aliases: ["alltools", "simple", "ribbon"], icon: "tools", tab: "view", group: "Display", help: "Switch between the short row of big buttons (Simple) and every tool in the ribbon.", run: (a) => { const v = (a[0] ?? "").toLowerCase(); setMode(v === "simple" ? "simple" : v === "all" || v === "full" ? "full" : prefs.mode === "simple" ? "full" : "simple"); }, active: () => prefs.mode === "full" },
-  { id: "bigger", name: "Bigger text", short: "Bigger", simpleLabel: "Bigger text", word: "Bigger", aliases: ["larger"], icon: "textbigger", keys: ["Ctrl+="], tab: "view", group: "Display", ribbon: "small", repeat: false, help: "Make all text and buttons bigger (up to 200%).", run: () => setScale(prefs.scale + 0.1), enabled: () => prefs.scale < SCALE_MAX },
-  { id: "smaller", name: "Smaller text", short: "Smaller", word: "Smaller", icon: "textsmaller", keys: ["Ctrl+-"], tab: "view", group: "Display", ribbon: "small", repeat: false, help: "Make all text and buttons smaller (down to 85%).", run: () => setScale(prefs.scale - 0.1), enabled: () => prefs.scale > SCALE_MIN },
+  { id: "bigger", name: "Bigger text", short: "Bigger", simpleLabel: "Bigger text", word: "Bigger", aliases: ["larger"], icon: "textbigger", keys: ["Ctrl+="], tab: "view", group: "Display", ribbon: "small", repeat: false, help: "Make all text and buttons bigger (up to 200%).", run: () => setScale(prefs.size + 0.1), enabled: () => prefs.size < SCALE_MAX },
+  { id: "smaller", name: "Smaller text", short: "Smaller", word: "Smaller", icon: "textsmaller", keys: ["Ctrl+-"], tab: "view", group: "Display", ribbon: "small", repeat: false, help: "Make all text and buttons smaller (down to 85%).", run: () => setScale(prefs.size - 0.1), enabled: () => prefs.size > SCALE_MIN },
   {
     id: "textsize", name: "Text size", word: "TextSize", aliases: ["uisize"], icon: "textsize", keys: ["Ctrl+0"], tab: "view", group: "Display", ribbon: "field", args: "[percent 85 to 200]",
     help: "Size of all text and buttons, 85% to 200%. Ctrl+0 goes back to the usual size (100%).",
-    field: { kind: "select", get: () => String(Math.round(prefs.scale * 100)), set: (v) => setScale(parseInt(v, 10) / 100), options: [85, 100, 115, 125, 150, 175, 200].map((n) => [String(n), `${n}%`] as [string, string]) },
+    field: { kind: "select", get: () => String(Math.round(prefs.size * 100)), set: (v) => setScale(parseInt(v, 10) / 100), options: [85, 100, 115, 125, 150, 175, 200].map((n) => [String(n), `${n}%`] as [string, string]) },
     run: (a) => { const n = num(a[0]); setScale(n ? n / 100 : 1); },
   },
+  { id: "fitwindow", name: "Fit text to window", short: "Fit window", word: "FitWindow", aliases: ["autosize", "windowsize"], icon: "fitwindow", tab: "view", group: "Display", ribbon: "small", repeat: false, help: "Text and buttons grow and shrink with the Hidework window.", run: () => setFit(!prefs.fit), active: () => prefs.fit },
   {
     id: "quality", name: "Simulation quality", word: "Quality", aliases: ["simquality", "performance", "detail"], icon: "simulate", tab: "view", group: "Display", ribbon: "field", args: "auto|fast|balanced|detailed",
     help: "How much detail the 3D model and view use. Auto fits this computer and steps down by itself if the 3D runs slowly. Fast suits older or low-power computers; Detailed needs a strong one.",

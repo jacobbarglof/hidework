@@ -1,94 +1,137 @@
+<div align="center">
+
+<img src="ui/public/seal.png" width="104" alt="Hidework">
+
 # Hidework
 
-Open-source desktop software for designing leather goods (wallets, bags, journal covers, belts, straps, cases, and home goods) and thick materials such as waxed canvas. Draft 2D patterns, pick stitches, seams, adhesives, hardware, and tooling, test how the finished piece folds and drapes in live 3D simulation, lay pieces out on a hide, and output true-scale templates for printing, laser cutting, CNC, or 3D printing.
+**Design leather goods, see them in 3D, and print the pattern at true size.**
 
-![Hidework workspace in All tools mode](docs/usability-2026-11/after-all-tools-mode.jpg)
+[![Licence: MIT or Apache-2.0](https://img.shields.io/badge/licence-MIT%20or%20Apache--2.0-a8683a)](#licence)
+![Windows](https://img.shields.io/badge/platform-Windows-74838f)
+![Rust](https://img.shields.io/badge/core-Rust-dcae48)
+![Tauri 2](https://img.shields.io/badge/app-Tauri%202-dcae48)
 
-## Documentation
+[Get started](#get-started) · [Features](#features) · [Documentation](#documentation) · [Contributing](CONTRIBUTING.md)
 
-- [User Guide](docs/user-guide.md): Simple mode vs All tools mode, welcome screen, dockable workbench, keyboard shortcuts, and Rhino-style command line.
-- [Pattern Drafting, Craft Catalogue, and Templates](docs/pattern-and-craft.md): Drawing and sketch booleans, fold compensation, generators, bag builder, stitches, threads, hardware, tooling, pattern checker, and all 52 templates.
-- [3D Simulation and Material Physics](docs/simulation-and-physics.md): Live XPBD simulation, 3D bag arrangement, stress map and carrying capacity, adaptive quality, fabric drape test bench, material presets, and cantilever calibration.
-- [Import, Hide Layout, Costing, and Output](docs/import-hide-and-output.md): SVG/DXF/PDF import, photo tracing with perspective correction, hide flaw mapping and nesting, BOM/costing, and PDF/SVG/Laser/DXF/STL output.
-- [AI Control (MCP Server Reference)](docs/mcp.md): Setup and full reference for `hidework-mcp` (74 tools and 4 resources over stdio).
-- [Architecture, File Format, and Developer Guide](docs/architecture.md): Crate layout, runtime data flow, `.hidework` JSON schema, dev workflow, and testing.
+</div>
 
-Historical planning and research notes:
-- [Feature survey (2026-11)](docs/research-2026-11-feature-survey.md)
-- [Feature gaps and work packages (2026-11)](docs/feature-gaps-2026-11.md)
-- [Experimental GPU solver README](crates/hidework-gpu/README.md)
+![A boxed tote in Hidework: the simulated bag on the left, its flat pattern on the right](docs/images/workbench.jpg)
 
-## Key capabilities
+Hidework is free, open-source desktop software for wallets, bags, covers, belts, straps, sheaths and anything else cut from leather or waxed canvas. Draw the flat pattern, choose stitches, seams and hardware, then watch the leather fold, sew itself together and settle under its own weight. When it looks right, print it, cut it on a laser, or lay it out on your hide.
 
-### Easy to start, deep when needed
-- **Welcome screen and 52 templates**: start from categorized patterns (wallets, card holders, bags, covers, cases, outdoor sheaths, straps, small goods, and home items), a blank sheet, an imported pattern, or a traced photo.
-- **Simple mode and All tools mode**: Simple mode keeps one short row of labelled buttons, plain-English controls, and a 5-step checklist. All tools mode opens a Fusion-style workbench with 5 workspaces, dockable panels, command search (`S`), right-click marking menus, a history timeline, and a Rhino-style command line.
-- **Readable at any scale**: 85% to 200% text/button scaling (`Ctrl++` / `Ctrl+-`), Leather, Light, and High-contrast themes, and automatic crash recovery.
+## Features
 
-### 2D pattern bench and leathercraft catalogue
-- **Drawing and reshaping**: 8 shape tools (rectangle, rounded rectangle, circle, oval, pen, mirror half, slot, strap end) with New, Add, and Cut sketch booleans (`Tab`), direct curve bending, inline edge length/angle entry, Smart Snap (`F10`), and fractional inch or millimetre input (`3 1/2`, `4-1/2"`, `90 mm`).
-- **Leather-specific geometry**: automatic fold compensation (`pi * (contents + thickness) / 2`), even pricking-iron hole spacing, seam join checks, oblong slots, per-edge skive zones and edge finishes, corner rounding, V darts, and generators for straps/belts, gussets, round gussets, linings, and 5 bag styles.
-- **Craft catalogue**: 12 stitch and lacing types (1 to 4 rows), 12 thread and lace profiles with breaking strengths, 8 seam constructions (including face-sewn patch seams), 5 adhesives and full-face laminates, 23 hardware items in 5 metal finishes, 7 surface mark types, and 11 leather-tooling tools with 9 ready-made designs.
-- **Pattern checker and 3D diagnostics**: 19 pattern check passes (26 check codes, most with one-click fixes) plus isolated 3D structural testing.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-### Live 3D simulation and fabric test bench
-- **Live 3D preview**: pieces fold at fold lines, arrange on a 3D bag form, sew along seams, and fasten at matching hardware. Edit the 2D pattern and the 3D model updates in place.
-- **Interactive testing**: pull leather with the mouse (`Shift+drag` moves whole pieces), pin points (`I`), hang weights (`W`), drop rigid objects (`O`), test over props (floor, table edge, pedestal, hook bar), inspect the stress map (`Shift+S`), and estimate carrying capacity (safety factor 2).
-- **Calibrated physics**: CPU XPBD solver with 16 substeps (up to 64 on rollback recovery), implicit per-piece bending (envelope Cholesky), spatial-hash point-triangle and edge-edge self-collision, and Auto quality scaling (Fast / Balanced / Detailed).
-- **Fabric test bench**: compare up to 4 materials or thicknesses side by side across Cantilever (ASTM D1388), Cusick Pedestal, and Hang tests using 11 built-in presets or your own strip-test calibration.
+**Start from something real**
 
-### Import, hide layout, costing, and fabrication output
-- **Import and trace**: bring in true-scale SVG, ASCII DXF, or vector PDF files, or trace a photo of a paper pattern using two-point ruler scaling or four-corner Letter/A4 perspective correction.
-- **Hide layout and costing**: pick from 10 hide/panel presets, mark scars and flaws, nest pieces along the backbone avoiding flaws, and calculate full material, hardware, and labour costs.
-- **True-scale output**: tiled/packed Letter and A4 PDFs with 1 in and 25 mm test squares, SVG sheets, kerf-compensated colour-coded laser SVG, layered R12 DXF (`CUT`, `HOLES`, `SCORE`, `TEXT`), and watertight 3D-printable STL stencils.
+52 templates, a blank page, a drawing you already have, or a photo of a paper pattern. Simple mode keeps one row of labelled buttons; All tools opens the full workbench.
 
-### AI control (MCP)
-`hidework-mcp` is a stdio Model Context Protocol server exposing 74 tools and 4 read-only resources that drive the running Hidework app over a loopback control channel (`~/.hidework/control.json`). Register it with Claude Code:
+</td>
+<td width="50%"><img src="docs/images/welcome.jpg" alt="The welcome screen, with patterns sorted by what they make"></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/stress-map.jpg" alt="A tote with the stress map on"></td>
+<td width="50%" valign="top">
+
+**Test it before you cut**
+
+Pull the leather, pin it, hang weights from it and drop things into it. The stress map shows where it strains, and Hidework estimates how much it can carry.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Built around leathercraft**
+
+Folds allow for the thickness of the leather. Stitch holes space themselves evenly for your pricking iron. Rivets, snaps, buckles, zips, edge finishes, skiving and tooling are all part of the pattern.
+
+</td>
+<td width="50%"><img src="docs/images/light-theme.jpg" alt="A knife sheath pattern in the light theme"></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/images/narrow-window.jpg" width="330" alt="Hidework in a narrow window, with the 3D view above the pattern"></td>
+<td width="50%" valign="top">
+
+**Fits your screen**
+
+Text, buttons and panels grow and shrink with the window. In a narrow window the 3D view moves above the pattern. Leather, light and high-contrast themes, with text from 85% to 200%.
+
+</td>
+</tr>
+</table>
+
+### Everything else
+
+| | |
+|---|---|
+| **Drawing** | Eight shape tools with add and cut, curve bending, typed edge lengths and angles, smart snapping, millimetres or fractional inches |
+| **Generators** | Straps and belts, gussets, linings, and five styles of bag |
+| **Craft catalogue** | 12 stitch and lacing types, 12 threads and laces, 8 seam constructions, 5 adhesives, 23 hardware items in 5 finishes, 11 tooling tools |
+| **Pattern check** | Finds seams that do not match, holes too near an edge and more, most with a one-click fix |
+| **Materials** | Leathers and canvases with real thickness, weight and stiffness, a drape test bench, and calibration from a strip of your own hide |
+| **Import** | SVG, DXF, PDF, or a photo corrected for perspective |
+| **Hide layout** | Nest pieces on a hide around its flaws, with materials, hardware and labour costed |
+| **Output** | Tiled Letter or A4 PDF with test squares, SVG, laser SVG with kerf, layered DXF, and STL stencils for 3D printing |
+| **AI control** | An [MCP server](docs/mcp.md) with 74 tools, so an assistant such as Claude can work in the open project with you |
+
+## Get started
+
+There is no download yet, so build it from source. You need [Rust](https://rustup.rs) (stable) and [Node.js](https://nodejs.org) 20 or newer. On Windows you also need the MSVC Build Tools and WebView2, which Windows 11 already has.
 
 ```bash
-claude mcp add hidework -- C:\Programs\Hidework\target\release\hidework-mcp.exe
-```
-
-See [docs/mcp.md](docs/mcp.md) for full setup instructions and all 74 tools.
-
-## Install
-
-Windows: run `Hidework_<version>_x64-setup.exe`. It installs for the current user without administrator privileges, creates Start menu and desktop shortcuts, associates `.hidework` files, and installs `hidework-mcp.exe` next to the app. An `.msi` package is also built for managed installs.
-
-## Build from source
-
-Requires Rust (stable), Node.js 20+, and on Windows the MSVC Build Tools and WebView2.
-
-```bash
+git clone https://github.com/jacobbarglof/hidework.git
+cd hidework
 npm install
 npm run tauri dev
 ```
 
-Build Windows installers (output lands in `target/release/bundle/nsis` and `target/release/bundle/msi`):
+To make an installer:
 
 ```bash
 npx tauri build
 ```
 
-Run the interface in a browser during development:
+It appears in `target/release/bundle`. It installs for the current user without administrator rights and opens `.hidework` files.
+
+### Connect an AI assistant
+
+The installer puts `hidework-mcp.exe` next to the app. From a source build, register it with Claude Code like this:
 
 ```bash
-cargo run --manifest-path tools/devbridge/Cargo.toml
-npm run dev
+claude mcp add hidework -- <path to hidework>/target/release/hidework-mcp.exe
 ```
 
-Export a template without launching the app:
+The [MCP guide](docs/mcp.md) covers other assistants and lists every tool.
 
-```bash
-cargo run -p hidework-core --example export -- card-wallet out-dir letter
-```
+## Documentation
 
-Run the core test suite:
+| Guide | What it covers |
+|---|---|
+| [User guide](docs/user-guide.md) | The two modes, the workbench, shortcuts and the command line |
+| [Patterns and craft](docs/pattern-and-craft.md) | Drawing, folds, generators, stitches, hardware, tooling and all 52 templates |
+| [Simulation and physics](docs/simulation-and-physics.md) | How the leather behaves, the stress map, materials and calibration |
+| [Import, hide layout and output](docs/import-hide-and-output.md) | Bringing patterns in, nesting, costing, printing and cutting |
+| [MCP reference](docs/mcp.md) | Setup and every tool |
+| [Architecture](docs/architecture.md) | Code layout, the `.hidework` file format, and testing |
 
-```bash
-cargo test -p hidework-core
-```
+Older planning notes: [feature survey](docs/research-2026-11-feature-survey.md), [feature gaps](docs/feature-gaps-2026-11.md), [experimental GPU solver](crates/hidework-gpu/README.md).
 
-## License
+## How it is built
 
-Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. Bundled fonts (`Cinzel`, `Cinzel Decorative`, `EB Garamond`) are under the SIL Open Font License; Three.js is MIT; import crates (`roxmltree`, `lopdf`, `image`) are MIT or Apache-2.0.
+| Folder | |
+|---|---|
+| `crates/hidework-core` | Geometry, folds, stitches, simulation, import and export, in Rust |
+| `crates/hidework-mcp` | The MCP server |
+| `crates/hidework-gpu` | Experimental GPU solver |
+| `src-tauri` | The desktop app |
+| `ui` | The interface, in TypeScript with Three.js |
+
+Bug reports, patterns and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), whichever you prefer. The bundled fonts (Cinzel, Cinzel Decorative and EB Garamond) are under the SIL Open Font License, and Three.js is MIT.

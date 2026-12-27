@@ -7,6 +7,7 @@
 
 import { snap as grid } from "./editing";
 import { dist, edgePoints, midpoint } from "./ops";
+import { prefs } from "./prefs";
 import { computedPiece, state } from "./store";
 import { snapStep } from "./units";
 import type { V } from "./types";
@@ -316,7 +317,7 @@ export function drawSnapHit(ctx: CanvasRenderingContext2D, hit: SnapHit | null, 
   ctx.stroke();
   // Word.
   if (hit.word) {
-    const size = big ? 16 : 13;
+    const size = (big ? 16 : 13) * prefs.scale;
     ctx.font = `600 ${size}px 'EB Garamond', serif`;
     const w = ctx.measureText(hit.word).width;
     const x = s.x + 12;

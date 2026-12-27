@@ -550,7 +550,6 @@ details.more[open] > summary {
   height: 36px;
   padding: 0 10px;
   white-space: nowrap;
-  zoom: var(--ui-scale, 1);
 }
 
 [data-mode="simple"] .vc-label {
@@ -972,6 +971,3 @@ details.more[open] > summary {
   zoom: 1.5;
 }
 
-[data-mode="simple"][data-big="true"] .viewcube-home {
-  zoom: 1.2;
-}

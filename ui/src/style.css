@@ -25,11 +25,10 @@
   --field: #160f0a;
   /* Icons: bright outline, one coloured part. */
   --ico-line: #f3e7cb;
-  --ico-blue: #5ea3e4;
-  --ico-gold: #dcb253;
-  --ico-red: #d65a46;
-  --ico-accent: #c9a24a;
-  --ico-tint: 0.2;
+  --ico-accent: #dcae48;
+  --ico-leather: #a8683a;
+  --ico-steel: #74838f;
+  --ico-tint: 0.14;
   --active-bg: linear-gradient(180deg, #5d4123, #46301a);
   --serif: "EB Garamond", Garamond, Georgia, serif;
   --caps: Cinzel, Georgia, serif;
@@ -343,31 +342,34 @@ input[type="range"].rf-input {
 }
 
 /* ---------- icons ---------- */
-/* One outline colour (follows the theme), a light tint for leather and paper, and a muted brass
-   accent on the working part. Butt caps and mitred corners keep them crisp. */
+/* One outline colour that follows the theme, filled with what the thing is made of: leather, steel,
+   brass, or a faint tint for paper and screens (icons.ts). */
 
 .ico {
   flex: none;
   fill: none;
   stroke: var(--ico-line);
-  stroke-width: 1.8;
-  stroke-linecap: butt;
-  stroke-linejoin: miter;
-  stroke-miterlimit: 4;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   overflow: visible;
 }
 
-.ico .f-t,
-.ico .f-b {
+.ico .f-t {
   fill: var(--ico-line);
-  fill-opacity: var(--ico-tint, 0.2);
-  stroke: none;
+  fill-opacity: var(--ico-tint, 0.14);
 }
 
-.ico .f-a,
-.ico .f-g {
+.ico .f-h {
+  fill: var(--ico-leather);
+}
+
+.ico .f-s {
+  fill: var(--ico-steel);
+}
+
+.ico .f-a {
   fill: var(--ico-accent);
-  stroke: none;
 }
 
 .ico .f-l {
@@ -375,14 +377,9 @@ input[type="range"].rf-input {
   stroke: none;
 }
 
-.ico .f-r {
-  fill: var(--bad);
-  stroke: none;
-}
-
 .ico .s-a {
-  stroke: var(--ico-accent);
-  stroke-width: 2.2;
+  stroke: var(--ico-accent-line, var(--ico-accent));
+  stroke-width: 1.9;
 }
 
 /* ---------- tooltips ---------- */
@@ -609,13 +606,13 @@ input[type="color"] {
 /* Dock widths grow more slowly than the interface size and never take more than about a
    quarter of the window each, so the 3D and pattern windows keep room at 200%. */
 .dock.left {
-  width: calc(var(--dock-l, 230px) * (1 + (var(--ui-scale, 1) - 1) * 0.45) / var(--ui-scale, 1));
+  width: calc(var(--dock-l, 230px) * (1 + (var(--ui-scale, 1) - 1) * 0.8) / var(--ui-scale, 1));
   max-width: calc(18vw / var(--ui-scale, 1));
   border-right: 1px solid var(--edge);
 }
 
 .dock.right {
-  width: calc(var(--dock-r, 320px) * (1 + (var(--ui-scale, 1) - 1) * 0.45) / var(--ui-scale, 1));
+  width: calc(var(--dock-r, 320px) * (1 + (var(--ui-scale, 1) - 1) * 0.8) / var(--ui-scale, 1));
   max-width: calc(22vw / var(--ui-scale, 1));
   border-left: 1px solid var(--edge);
 }
@@ -1402,6 +1399,7 @@ table.report {
   width: 104px;
   height: 104px;
   z-index: 3;
+  zoom: var(--ui-scale, 1);
 }
 
 #view3d .viewcube canvas {
@@ -1436,6 +1434,22 @@ table.report {
 .layout-pattern .w3d,
 .layout-pattern .splitter {
   display: none;
+}
+
+/* A tall space: 3D above, pattern below. */
+.windows.stacked {
+  flex-direction: column;
+}
+
+.windows.stacked .window {
+  min-width: 0;
+  min-height: 120px;
+}
+
+.windows.stacked .splitter {
+  width: auto;
+  height: 5px;
+  cursor: row-resize;
 }
 
 .layout-3d .w3d,
@@ -1828,40 +1842,39 @@ table.report {
   min-width: 0;
 }
 
-/* ---------- smaller app windows ---------- */
+/* ---------- smaller and larger app windows ---------- */
+/* data-room (prefs.ts) is the window's width measured at the current interface size. */
 
-@media (max-width: 1400px) {
-  :root {
-    --dock-l: 210px;
-    --dock-r: 296px;
-  }
-
-  .statusbar .cmd-input {
-    width: 190px;
-  }
+:root[data-room~="snug"] {
+  --dock-l: 210px;
+  --dock-r: 296px;
 }
 
-@media (max-width: 1100px) {
-  .brand .title,
-  .app-title span {
-    display: none;
-  }
-
-  :root {
-    --dock-l: 190px;
-    --dock-r: 270px;
-  }
+:root[data-room~="snug"] .statusbar .cmd-input {
+  width: 190px;
 }
 
-@media (min-width: 1900px) {
-  :root {
-    --dock-l: 260px;
-    --dock-r: 360px;
-  }
+:root[data-room~="tight"] {
+  --dock-l: 190px;
+  --dock-r: 270px;
+}
 
-  .statusbar .cmd-input {
-    width: 300px;
-  }
+:root[data-room~="tight"] .brand .title,
+:root[data-room~="tight"] .app-title span {
+  display: none;
+}
+
+:root[data-room~="narrow"] {
+  --dock-r: 236px;
+}
+
+:root[data-room="wide"] {
+  --dock-l: 260px;
+  --dock-r: 360px;
+}
+
+:root[data-room="wide"] .statusbar .cmd-input {
+  width: 300px;
 }
 
 /* ================= interface size ================= */
@@ -2292,11 +2305,11 @@ table.report {
   --oxblood-hi: #a83228;
   --field: #ffffff;
   --ico-line: #2e2010;
-  --ico-blue: #2f7cc4;
-  --ico-gold: #c8962a;
-  --ico-red: #c0392b;
-  --ico-accent: #9c7424;
-  --ico-tint: 0.13;
+  --ico-accent: #c8922c;
+  --ico-accent-line: #8a5a0c;
+  --ico-leather: #d59a63;
+  --ico-steel: #b4c0c9;
+  --ico-tint: 0.1;
   --active-bg: linear-gradient(180deg, #f6e2b5, #ecd29c);
   --edge: #b3a07c;
   --on-accent: #ffffff;
@@ -2336,11 +2349,10 @@ table.report {
   --bad: #ff8a7a;
   --field: #000000;
   --ico-line: #ffffff;
-  --ico-blue: #4db2ff;
-  --ico-gold: #ffd84d;
-  --ico-red: #ff6b5a;
   --ico-accent: #ffd84d;
-  --ico-tint: 0.25;
+  --ico-leather: #9a5a28;
+  --ico-steel: #6f8290;
+  --ico-tint: 0.22;
   --active-bg: #3d3300;
   --edge: #ffffff;
   --on-accent: #ffffff;

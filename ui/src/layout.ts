@@ -62,14 +62,27 @@ export function initLayout(): void {
   const w2 = document.querySelector<HTMLElement>(".w2d")!;
   w3.addEventListener("pointerenter", () => (hovered = "3d"));
   w2.addEventListener("pointerenter", () => (hovered = "2d"));
+  // Side by side in a wide space, one above the other in a tall one. The two limits differ so it
+  // does not flicker between them while the window is being resized.
+  const box = document.getElementById("windows")!;
+  new ResizeObserver(() => {
+    const { width, height } = box.getBoundingClientRect();
+    if (width < 1 || height < 1) return;
+    const shape = width / height;
+    if (shape < 0.95) box.classList.add("stacked");
+    else if (shape > 1.05) box.classList.remove("stacked");
+  }).observe(box);
   // Splitter between the 3D and 2D windows.
   const split = document.getElementById("splitter")!;
   split.addEventListener("pointerdown", (e) => {
     split.setPointerCapture(e.pointerId);
-    const total = w3.getBoundingClientRect().width + w2.getBoundingClientRect().width;
-    const left = w3.getBoundingClientRect().left;
+    const a = w3.getBoundingClientRect();
+    const b = w2.getBoundingClientRect();
+    const tall = document.getElementById("windows")!.classList.contains("stacked");
+    const total = tall ? a.height + b.height : a.width + b.width;
+    const from = tall ? a.top : a.left;
     const move = (ev: PointerEvent) => {
-      const f = Math.min(0.85, Math.max(0.15, (ev.clientX - left) / total));
+      const f = Math.min(0.85, Math.max(0.15, ((tall ? ev.clientY : ev.clientX) - from) / total));
       // Proportional, so the split holds when the app window is resized.
       w3.style.flex = `${f} 1 0`;
       w2.style.flex = `${1 - f} 1 0`;
