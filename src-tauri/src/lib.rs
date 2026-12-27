@@ -446,8 +446,8 @@ fn sim_reset(state: State<'_, Arc<SimState>>) -> Res<()> {
 }
 
 #[tauri::command]
-fn sim_nearest(state: State<'_, Arc<SimState>>, world: [f64; 3]) -> Res<usize> {
-    with_sim(&state, |s| Ok(s.nearest_vertex(world)))
+fn sim_nearest(state: State<'_, Arc<SimState>>, world: Option<[f64; 3]>, piece_id: Option<String>, at: Option<Vec2>) -> Res<usize> {
+    with_sim(&state, |s| resolve(s, &Target { vertex: None, piece_id, at, world }))
 }
 
 #[tauri::command]

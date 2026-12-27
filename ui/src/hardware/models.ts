@@ -276,8 +276,20 @@ function weld(at: THREE.Vector3, along: THREE.Vector3, w: number): THREE.BufferG
   return g;
 }
 
-function dRing(s: number): Model {
-  const w = Math.max(1.2, 0.075 * s);
+/** Distance to the bar centre on the heavier cast fittings for webbing. */
+export function barRadius(kind: string, s: number): number {
+  return Math.max(1.5, (kind === "d-ring" ? 0.105 : 0.09) * s);
+}
+
+// The sweep advances along the path before going around the section, so
+// a clockwise wire section puts its visible normals on the outside.
+function castWire(linked: boolean, x: number, y: number, n: number): P[] {
+  const section = circleSection(x, y, n);
+  return linked ? section.reverse() : section;
+}
+
+function dRing(s: number, linked = false): Model {
+  const w = linked ? barRadius("d-ring", s) : Math.max(1.2, 0.075 * s);
   const a = s / 2 + w;
   const legs = 0.15 * s;
   const top = 0.62 * s;
@@ -289,7 +301,7 @@ function dRing(s: number): Model {
   for (const [x, z] of arc(0, Math.max(legs, 0.28 * s), a, top, 0, Math.PI, 28).slice(1, -1)) pts.push(new THREE.Vector3(x, 0, z));
   for (const [x, z] of arc(-a + 0.28 * s, 0.28 * s, 0.28 * s, 0.28 * s, Math.PI, Math.PI * 1.5, 6).slice(0, -1)) pts.push(new THREE.Vector3(x, 0, z));
   const path = outline(pts, 140).map((p) => p.setZ(p.z + w));
-  const ring = sweep(path, new THREE.Vector3(0, 1, 0), circleSection(w, w, 16), true);
+  const ring = sweep(path, new THREE.Vector3(0, 1, 0), castWire(linked, w, w, 16), true);
   const bead = weld(new THREE.Vector3(0, 0, w), new THREE.Vector3(1, 0, 0), w);
   return { front: [{ geo: merge([ring, bead]), finish: "polished" }], back: [] };
 }
@@ -390,24 +402,58 @@ function buckle(s: number): Model {
   return { front: [{ geo: merge([frame, bar, roller, tongue]), finish: "polished" }], back: [] };
 }
 
-function swivel(s: number): Model {
-  const w = Math.max(1.3, 0.07 * s);
+/** A two-slot triglide. Strap runs along X, the centre bar spans its width. */
+function strapSlide(s: number): Model {
+  const frame = roundedRect(20, s + 7.5, 4.6);
+  frame.holes.push(roundedRectPath(13.6, s + 1.1, 1.6));
+  const rim = plate(frame, 1.5, 1.1).translate(0, 0, -1.85);
+  // The centre bar passes behind the running side of the webbing.
+  const bar = roundBox(3, s + 3, 1.8, 0.8).translate(0, 0, 0.2);
+  return { front: [{ geo: merge([rim, bar]), finish: "brushed" }], back: [] };
+}
+
+const folds = new Map<string, THREE.BufferGeometry>();
+/** Turn the webbing around the clasp bar. The short return is rigidly held
+ * by the eye and moves with it, independent of the free span's tessellation. */
+export function webbingFold(s: number, t: number, tileMm: number): THREE.BufferGeometry {
+  const key = [s, t, tileMm].join("|");
+  const hit = folds.get(key);
+  if (hit) return hit;
+  const w = barRadius("swivel-clasp", s);
+  const r = w + t / 2;
+  const path = arc(0, w, r, r, 0, Math.PI, 18).map(([y, z]) => new THREE.Vector3(0, y, z));
+  for (const sign of [-1, 1]) {
+    const end = [new THREE.Vector3(0, sign * r, w - 1.5), new THREE.Vector3(0, sign * t / 2, w - 9)];
+    if (sign === 1) path.unshift(...end.reverse());
+    else path.push(...end);
+  }
+  const section = roundedRect(t, s - 0.4, 0.35).getPoints(3).slice(0, -1);
+  const geo = sweep(path, new THREE.Vector3(1, 0, 0), section.map((p) => [p.x, p.y]), false);
+  const uv = geo.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / tileMm, uv.getY(i) / tileMm);
+  folds.set(key, geo);
+  return geo;
+}
+
+function swivel(s: number, linked = false): Model {
+  const w = linked ? barRadius("swivel-clasp", s) : Math.max(1.3, 0.07 * s);
   // The strap eye: a rounded rectangular loop standing on the leather.
   const X = s / 2 + w, Z = 0.17 * s + w;
-  const rc = 1.8 * w;
+  const rc = (linked ? 2.65 : 1.8) * w;
   const pts: THREE.Vector3[] = [];
   const corner = (cx: number, cz: number, a0: number) => arc(cx, cz, rc, rc, a0, a0 + Math.PI / 2, 5).forEach(([x, z]) => pts.push(new THREE.Vector3(x, 0, z)));
   corner(X - rc, -Z + rc, -Math.PI / 2);
   corner(X - rc, Z - rc, 0);
   corner(-X + rc, Z - rc, Math.PI / 2);
   corner(-X + rc, -Z + rc, Math.PI);
-  const eye = sweep(outline(pts, 120).map((p) => p.setZ(p.z + Z + w)), new THREE.Vector3(0, 1, 0), circleSection(w, w, 14), true);
+  const eye = sweep(outline(pts, 120).map((p) => p.setZ(p.z + Z + w)), new THREE.Vector3(0, 1, 0), castWire(linked, w, w, 14), true);
   // Swivel joint: collar, neck, collar.
   const z0 = 2 * Z + 2 * w - 0.4;
   const joint = lathe(fillet([[0, z0], [2.8, z0, 0.3], [2.8, z0 + 1.4, 0.4], [1.7, z0 + 1.7, 0.3], [1.7, z0 + 2.9], [3.2, z0 + 3.2, 0.5], [3.2, z0 + 5.0, 0.6], [2.4, z0 + 5.6, 0.4], [0, z0 + 5.6]], 4), { segments: 40 });
+  if (linked) joint.scale(1.32, 1.32, 1);
   // Hook body: up the spine, over the top and down to the nose; oval section, tapering.
   const zb = z0 + 5.2;
-  const Hh = 1.25 * s, Wh = 0.42 * s;
+  const Hh = (linked ? 1.09 : 1.25) * s, Wh = (linked ? 0.52 : 0.42) * s;
   const hp: THREE.Vector3[] = [
     new THREE.Vector3(0.05 * s, 0, zb),
     new THREE.Vector3(-0.12 * s, 0, zb + 0.2 * Hh),
@@ -416,12 +462,14 @@ function swivel(s: number): Model {
   for (const [x, z] of arc(0, zb + 0.72 * Hh, Wh / 2, 0.28 * Hh, Math.PI, 0, 14).slice(1)) hp.push(new THREE.Vector3(x, 0, z));
   hp.push(new THREE.Vector3(Wh / 2 - 0.4, 0, zb + 0.6 * Hh), new THREE.Vector3(Wh / 2 - 1.2, 0, zb + 0.5 * Hh));
   const hc = new THREE.CatmullRomCurve3(hp, false, "centripetal").getSpacedPoints(90);
-  const hook = sweep(hc, new THREE.Vector3(0, 1, 0), circleSection(1.25 + 0.03 * s, 1.7 + 0.04 * s, 14), false, (i) => 1.15 - 0.45 * (i / 90));
+  const section = linked ? castWire(true, 2.4, 3, 16) : circleSection(1.25 + 0.03 * s, 1.7 + 0.04 * s, 14);
+  const hook = sweep(hc, new THREE.Vector3(0, 1, 0), section, false, (i) => 1.15 - 0.45 * (i / 90));
   // Gate: a flat spring bar from the body to the nose, on its pin.
-  const g0 = new THREE.Vector3(0.12 * s, 0, zb + 0.08 * Hh);
-  const g1 = new THREE.Vector3(Wh / 2 - 1.6, 0, zb + 0.47 * Hh);
-  const gate = sweep([g0, g0.clone().lerp(g1, 0.5).add(new THREE.Vector3(0.5, 0, 0)), g1], new THREE.Vector3(0, 1, 0), circleSection(0.55, 1.5, 12), false);
+  const g0 = new THREE.Vector3((linked ? 0.072 : 0.12) * s, 0, zb + 0.08 * Hh);
+  const g1 = new THREE.Vector3(Wh / 2 - 1.6, 0, zb + (linked ? 0.52 : 0.47) * Hh);
+  const gate = sweep([g0, g0.clone().lerp(g1, 0.5).add(new THREE.Vector3(0.5, 0, 0)), g1], new THREE.Vector3(0, 1, 0), castWire(linked, linked ? 0.8 : 0.55, 1.5, 12), false);
   const pin = lathe(fillet([[0, -2.3], [0.7, -2.3, 0.2], [0.7, 2.3, 0.2], [0, 2.3]], 3), { segments: 16 });
+  if (linked) pin.scale(1.5, 1.5, 1.25);
   pin.rotateX(-Math.PI / 2);
   pin.translate(g0.x, 0, g0.z);
   // The coil spring at the gate's root.
@@ -430,7 +478,9 @@ function swivel(s: number): Model {
     const a = (k / 60) * Math.PI * 2 * 4;
     coil.push(new THREE.Vector3(g0.x - 1.2 + Math.cos(a) * 0.9, -1.4 + (k / 60) * 2.8, g0.z + 1.2 + Math.sin(a) * 0.9));
   }
-  const spring = sweep(coil, new THREE.Vector3(0, 1, 0), circleSection(0.2, 0.2, 6), false);
+  const spring = sweep(coil, new THREE.Vector3(0, 1, 0), castWire(linked, 0.2, 0.2, 6), false);
+  // Keep the eye across the strap while turning the gate through the D-ring.
+  if (linked) for (const part of [hook, gate, pin, spring]) part.rotateZ(Math.PI * 0.65);
   return { front: [{ geo: merge([eye, joint, hook, gate, pin]), finish: "polished" }, { geo: spring, finish: "brushed" }], back: [] };
 }
 
@@ -618,6 +668,12 @@ function buildModel(kind: string, s: number, t: number, role: Role): Model {
       return buckle(s);
     case "swivel-clasp":
       return swivel(s);
+    case "linked-swivel":
+      return swivel(s, true);
+    case "linked-d-ring":
+      return dRing(s, true);
+    case "strap-slide":
+      return strapSlide(s);
     case "zipper":
       return zipper(s, t);
     case "plaque":

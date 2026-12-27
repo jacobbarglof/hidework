@@ -167,6 +167,15 @@ export function simReadout(): Node[] {
   const st = sim3d.status;
   if (!st || !sim3d.info) return [h("p", { class: "hint" }, "Press Simulate (Space) to see how the piece holds up. Pin it, hang weights or drop objects in from the library.")];
   const m = st.metrics;
+  if (m.suspended || sim3d.info.suspended) {
+    return [
+      metric("Material mass", `${m.clothG.toFixed(0)} g`),
+      metric("Pins", String(m.pins)),
+      h("p", { class: "stat-line" }, `Suspended preview · ${m.timeS.toFixed(1)} s${m.settled ? " · settled" : ""}`),
+      h("p", { class: "hint" }, "Choose View > Simulation quality > Detailed for stress and strength estimates."),
+      ...sim3d.info.warnings.map(w => h("p", { class: "warn" }, w)),
+    ];
+  }
   const out: Node[] = [
     metric("Load carried", `${(m.loadG / 1000).toFixed(2)} kg`),
     metric("Leather weight", `${m.clothG.toFixed(0)} g`),

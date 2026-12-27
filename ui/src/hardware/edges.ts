@@ -25,6 +25,8 @@ interface Profile {
   proud: number;
   /** Ragged fibres: random outward jitter in mm. */
   jitter: number;
+  /** A turned-out binding at the intersection of a wall and gusset. */
+  rolled?: boolean;
 }
 
 const round = (amt: number, k: number, proud = 0): Profile => ({
@@ -50,6 +52,7 @@ const PROFILES: Record<string, Profile> = {
   },
   turned: round(1, 9),
   bound: round(0.9, 7, 0.45),
+  rolled: { ...round(1, 13, 1.1), rolled: true },
 };
 
 function profileOf(finish: string): Profile {
@@ -124,6 +127,13 @@ export function edgeMaterial(finish: string, color: string, surf: SurfaceSet): T
     case "turned": {
       // The grain folded round: the grain's own textures, seen from outside.
       const g = surf.grain.clone();
+      g.side = THREE.FrontSide;
+      m = g;
+      break;
+    }
+    case "rolled": {
+      const g = surf.grain.clone();
+      g.color.multiplyScalar(0.65);
       g.side = THREE.FrontSide;
       m = g;
       break;
@@ -214,7 +224,7 @@ export function makeRim(info: SimInfo, edges: [number, number][], finish: string
   }
   geo.setIndex(idx);
   const mesh = new THREE.Mesh(geo, material);
-  const data: RimData = { profile, edges, verts, ea, eb, sign: null, opp, out: new Float32Array(verts.length * 3), jit, lengthAlong: new Float32Array(edges.length), uvScale: finish === "turned" ? 1 / tileMm : 1 };
+  const data: RimData = { profile, edges, verts, ea, eb, sign: null, opp, out: new Float32Array(verts.length * 3), jit, lengthAlong: new Float32Array(edges.length), uvScale: finish === "turned" || profile.rolled ? 1 / tileMm : 1 };
   mesh.userData.rim = data;
   return mesh;
 }
@@ -302,15 +312,19 @@ export function writeRim(mesh: THREE.Mesh, positions: Float32Array, normals: Flo
       for (let j = 0; j < K; j++) {
         // s runs from the grain face (-n side, s = -1) to the flesh face (s = +1).
         const s = -1 + (2 * j) / (K - 1);
-        const f = profile.f(s, half) + (profile.jitter ? (jit[vi * K + j] - 0.5) * 2 * profile.jitter : 0);
-        const df = profile.df(s, half);
+        // A closed section bridges the two cut pieces on the turned case.
+        // Follow the existing boundary in place, including during a pull.
+        const across = profile.rolled ? Math.sin(s * Math.PI) * reach : s * reach;
+        const f = profile.rolled ? Math.cos(s * Math.PI) * reach : profile.f(s, half) + (profile.jitter ? (jit[vi * K + j] - 0.5) * 2 * profile.jitter : 0);
+        const df = profile.rolled ? -across : profile.df(s, half);
+        const dn = profile.rolled ? f : reach;
         const q = (k * 2 * K + side * K + j) * 3;
-        pa[q] = A.x + N.x * s * reach + O.x * f;
-        pa[q + 1] = A.y + N.y * s * reach + O.y * f;
-        pa[q + 2] = A.z + N.z * s * reach + O.z * f;
+        pa[q] = A.x + N.x * across + O.x * f;
+        pa[q + 1] = A.y + N.y * across + O.y * f;
+        pa[q + 2] = A.z + N.z * across + O.z * f;
         // Across the strip the surface runs along n * reach + o * df; its normal in the (n, o)
         // plane is o * reach - n * df.
-        let nx = O.x * reach - N.x * df, ny = O.y * reach - N.y * df, nz = O.z * reach - N.z * df;
+        let nx = O.x * dn - N.x * df, ny = O.y * dn - N.y * df, nz = O.z * dn - N.z * df;
         const l = Math.hypot(nx, ny, nz) || 1;
         nx /= l; ny /= l; nz /= l;
         na[q] = nx;

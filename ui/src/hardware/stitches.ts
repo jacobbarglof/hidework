@@ -66,7 +66,9 @@ function threadGeometry(): THREE.BufferGeometry {
   }
   const sec: P[] = [];
   for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * Math.PI * 2;
+    // Sweep walks along the path before the cross section. Clockwise order
+    // makes the illuminated surface face out of the thread.
+    const a = -(k / 6) * Math.PI * 2;
     sec.push([0.5 * Math.cos(a), 0.5 * Math.sin(a)]);
   }
   return sweep(path, new THREE.Vector3(0, 1, 0), sec, false, (i) => {
