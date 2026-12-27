@@ -418,10 +418,10 @@ pub fn list() -> Vec<Value> {
         ),
         tool_h(
             "add_tooling_design",
-            "Add a ready-made leather tooling design to a piece: border, basketweave, floral, corner, checkerboard, diamond or monogram (text = initials). at is the centre in piece mm; sizeMm 0 fits the piece.",
+            "Add a ready-made leather tooling design to a piece: border, basketweave, floral, corner, checkerboard, diamond, monogram (text = initials), fawn (spots are hearts) or heart. at is the centre in piece mm; sizeMm 0 fits the piece.",
             json!({
                 "pieceId": {"type": "string"},
-                "design": {"type": "string", "enum": ["border", "basketweave", "floral", "corner", "checkerboard", "diamond", "monogram"]},
+                "design": {"type": "string", "enum": ["border", "basketweave", "floral", "corner", "checkerboard", "diamond", "monogram", "fawn", "heart"]},
                 "at": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}}},
                 "sizeMm": {"type": "number"}, "insetMm": {"type": "number"}, "text": {"type": "string"},
                 "tool": {"type": "string", "enum": TOOLING_TOOLS}

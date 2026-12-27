@@ -188,6 +188,8 @@ const ICONS: Record<string, string> = {
   "design-checkerboard": `<rect x="3" y="3" width="18" height="18"/>` + fo(A, `<path d="M3 3h4.5v4.5H3zM12 3h4.5v4.5H12zM7.5 7.5H12V12H7.5zM16.5 7.5H21V12h-4.5zM3 12h4.5v4.5H3zM12 12h4.5v4.5H12zM7.5 16.5H12V21H7.5zM16.5 16.5H21V21h-4.5z"/>`),
   "design-diamond": fo(T, `<rect x="3" y="3" width="18" height="18"/>`) + `<path d="M3 9l6-6M3 15L15 3M3 21L21 3M9 21L21 9M15 21l6-6M3 3l18 18M3 9l12 12M9 3l12 12M3 15l6 6M15 3l6 6" ${THIN}/>` + fo(A, `<path d="M9 9l3-3 3 3-3 3z"/>`),
   "design-monogram": fo(T, `<path d="M5 3.5h14l2.5 2.5v12L19 20.5H5L2.5 18V6z"/>`) + `<path d="M5 17l3-10 3 10M6.1 13.5h3.8M14 7h3.2a2.5 2.5 0 010 5H14zM14 12h3.6a2.5 2.5 0 010 5H14z" class="s-a" stroke-width="1.8"/>`,
+  "design-heart": fo(A, `<path d="M12 20C5 15 3 11.5 3 8.5a4.5 4.5 0 019-1.5 4.5 4.5 0 019 1.5c0 3-2 6.5-9 11.5z"/>`),
+  "design-fawn": fo(T, `<path d="M7.5 9c1-2 8-2 9 0 .8 3-1 9-4.5 11.5C8.5 18 6.7 12 7.5 9z"/>`) + `<path d="M8 8.5C5 8.5 3 6.5 2.5 3.5 5.5 3.5 8.5 5 9.5 7.5M16 8.5c3 0 5-2 5.5-5-3 0-6 1.5-7 4M9.8 12.5v.8M14.2 12.5v.8"/>` + fo(A, `<path d="M12 18l-1.5-1.5a1 1 0 011.5-1.2 1 1 0 011.5 1.2z"/>`),
   // ---------- simulate ----------
   // Simulate: the 3D piece with a play mark.
   simulate: fo(T, `<path d="M10 2l7 3.9v7.8L10 17.6l-7-3.9V5.9z"/>`) + `<path d="M3 5.9l7 3.9 7-3.9M10 9.8v7.8"/>` + fo(A, `<path d="M14 12.5l8 5-8 5z"/>`),

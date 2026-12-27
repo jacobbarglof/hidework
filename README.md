@@ -28,7 +28,7 @@ Historical planning and research notes:
 ### 2D pattern bench and leathercraft catalogue
 - **Drawing and reshaping**: 8 shape tools (rectangle, rounded rectangle, circle, oval, pen, mirror half, slot, strap end) with New, Add, and Cut sketch booleans (`Tab`), direct curve bending, inline edge length/angle entry, Smart Snap (`F10`), and fractional inch or millimetre input (`3 1/2`, `4-1/2"`, `90 mm`).
 - **Leather-specific geometry**: automatic fold compensation (`pi * (contents + thickness) / 2`), even pricking-iron hole spacing, seam join checks, oblong slots, per-edge skive zones and edge finishes, corner rounding, V darts, and generators for straps/belts, gussets, round gussets, linings, and 5 bag styles.
-- **Craft catalogue**: 12 stitch and lacing types (1 to 4 rows), 12 thread and lace profiles with breaking strengths, 8 seam constructions (including face-sewn patch seams), 5 adhesives and full-face laminates, 23 hardware items in 5 metal finishes, 7 surface mark types, and 11 leather-tooling tools with 7 ready-made designs.
+- **Craft catalogue**: 12 stitch and lacing types (1 to 4 rows), 12 thread and lace profiles with breaking strengths, 8 seam constructions (including face-sewn patch seams), 5 adhesives and full-face laminates, 23 hardware items in 5 metal finishes, 7 surface mark types, and 11 leather-tooling tools with 9 ready-made designs.
 - **Pattern checker and 3D diagnostics**: 19 pattern check passes (26 check codes, most with one-click fixes) plus isolated 3D structural testing.
 
 ### Live 3D simulation and fabric test bench

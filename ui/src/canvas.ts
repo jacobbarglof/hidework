@@ -675,10 +675,20 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
   const c = toScreen(addV({ x: (cp.bounds.min.x + cp.bounds.max.x) / 2, y: (cp.bounds.min.y + cp.bounds.max.y) / 2 }, off));
   ctx.fillStyle = selected ? OXBLOOD : "rgba(43,29,14,0.85)";
   ctx.textAlign = "center";
-  ctx.font = `600 ${Math.max(11, Math.min(20, 4.5 * s))}px Cinzel, serif`;
-  ctx.fillText(pc.name, c.x, c.y);
-  ctx.font = `italic ${Math.max(10, Math.min(15, 3 * s))}px 'EB Garamond', serif`;
-  ctx.fillText(`cut ${pc.cutCount}  ·  ${cp.materialName}`, c.x, c.y + Math.max(14, Math.min(22, 5 * s)));
+  // A label shrinks to fit its piece and is left out where it could not be read, so the names of
+  // small pieces do not run over their neighbours. The selected piece always shows its name.
+  const room = (cp.bounds.max.x - cp.bounds.min.x) * s * 0.94;
+  const label = (text: string, font: (px: number) => string, px: number, least: number, y: number): boolean => {
+    ctx.font = font(px);
+    const fitted = Math.min(px, (px * room) / Math.max(1, ctx.measureText(text).width));
+    if (fitted < least && !selected) return false;
+    ctx.font = font(Math.max(least, fitted));
+    ctx.fillText(text, c.x, y);
+    return true;
+  };
+  if (label(pc.name, (px) => `600 ${px}px Cinzel, serif`, Math.max(11, Math.min(20, 4.5 * s)), 9, c.y)) {
+    label(`cut ${pc.cutCount}  ·  ${cp.materialName}`, (px) => `italic ${px}px 'EB Garamond', serif`, Math.max(10, Math.min(15, 3 * s)), 9, c.y + Math.max(14, Math.min(22, 5 * s)));
+  }
   ctx.textAlign = "left";
 }
 

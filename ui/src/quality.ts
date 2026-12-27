@@ -30,7 +30,10 @@ export const LEVELS: Quality[] = [
 ];
 
 const PREF_KEY = "hidework.quality";
-const LEARNED_KEY = "hidework.quality.learned";
+// Numbered: a much faster solver or renderer raises it, so what an older version learned about this
+// computer does not hold the new one back.
+const LEARNED_KEY = "hidework.quality.learned.2";
+const LEARNED_DRAW_KEY = "hidework.quality.learnedDraw.2";
 
 function read(key: string): string | null {
   try {
@@ -79,21 +82,30 @@ function guess(): QualityId {
   return "detailed";
 }
 
-let autoLevel: QualityId = ((): QualityId => {
-  const learned = read(LEARNED_KEY);
+/** Where Auto starts for one of the two things it adjusts. */
+function startLevel(key: string): QualityId {
+  const learned = read(key);
   const g = guess();
   // Never start above what the hardware suggests; start lower if this computer taught us to.
   if (isLevel(learned)) return LEVELS.findIndex((l) => l.id === learned) < LEVELS.findIndex((l) => l.id === g) ? learned : g;
   return g;
-})();
+}
+
+// The mesh and the drawing step down separately: a slow graphics chip should not cost the leather
+// its detail, nor a slow processor the picture its sharpness.
+let autoLevel: QualityId = startLevel(LEARNED_KEY);
+let autoDraw: QualityId = startLevel(LEARNED_DRAW_KEY);
+
+const level = (id: QualityId): Quality => LEVELS.find((l) => l.id === id) ?? LEVELS[1];
 
 export function qualityPref(): QualityPref {
   return pref;
 }
 
 export function quality(): Quality {
-  const id = pref === "auto" ? autoLevel : pref;
-  return LEVELS.find((l) => l.id === id) ?? LEVELS[1];
+  if (pref !== "auto") return level(pref);
+  const mesh = level(autoLevel);
+  return { ...level(autoDraw), id: mesh.id, name: mesh.name, resolution: mesh.resolution };
 }
 
 const listeners: ((q: Quality, rebuild: boolean) => void)[] = [];
@@ -105,7 +117,7 @@ export function onQualityChange(f: (q: Quality, rebuild: boolean) => void): void
 
 function changed(before: Quality): void {
   const q = quality();
-  if (q.id === before.id) return;
+  if (q.id === before.id && q.pixelRatio === before.pixelRatio) return;
   for (const f of listeners) f(q, q.resolution !== before.resolution);
 }
 
@@ -153,18 +165,20 @@ export function noteFrame(now: number, simulating: boolean): string | null {
   windowStart = now;
   simSeconds = 0;
   renderFrames = 0;
-  const slow = simSpeed < 0.45 || fps < 20;
+  // Drawing waits for the solver now and then, so a slow solver is blamed first.
+  const slowSim = simSpeed < 0.45;
+  const slow = slowSim || fps < 20;
   slowWindows = slow ? slowWindows + 1 : 0;
   if (pref !== "auto" || slowWindows < 2 || now - lastDrop < 6000) return null;
-  const i = LEVELS.findIndex((l) => l.id === autoLevel);
+  const i = LEVELS.findIndex((l) => l.id === (slowSim ? autoLevel : autoDraw));
   if (i <= 0) return null;
   const before = quality();
-  autoLevel = LEVELS[i - 1].id;
-  write(LEARNED_KEY, autoLevel);
+  if (slowSim) write(LEARNED_KEY, (autoLevel = LEVELS[i - 1].id));
+  else write(LEARNED_DRAW_KEY, (autoDraw = LEVELS[i - 1].id));
   slowWindows = 0;
   lastDrop = now;
   changed(before);
-  return `This computer was running the 3D slowly (${Math.round(simSpeed * 100)}% speed, ${Math.round(fps)} frames a second), so it now uses ${quality().name} quality. View > Simulation quality changes it.`;
+  return `This computer was running the 3D slowly (${Math.round(simSpeed * 100)}% speed, ${Math.round(fps)} frames a second), so it now uses ${LEVELS[i - 1].name} ${slowSim ? "leather detail" : "drawing"}. View > Simulation quality changes it.`;
 }
 
 /** How many simulation frames to compute this drawn frame, to keep up with real time. */

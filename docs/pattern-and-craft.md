@@ -125,7 +125,7 @@ Each hardware item adds the punch holes, slits, or window it requires, contribut
 - **Leather tooling strokes**:
   - **5 stroke kinds**: `cut` (swivel knife), `line` (stamp walked along a path), `fill` (closed area filled with a stamp), `stamp` (single impressions), `letters` (alphabet stamps).
   - **11 tools**: `swivelKnife`, `beveler`, `backgrounder`, `pearShader`, `seeder`, `camouflage`, `veiner`, `muleFoot`, `basketweave`, `border`, `letter`.
-  - **7 ready-made designs**: `border`, `basketweave`, `floral`, `corner`, `checkerboard`, `diamond`, `monogram`. Tooling prints as guide lines on templates and renders as bump-mapped impressions in 3D.
+  - **9 ready-made designs**: `border`, `basketweave`, `floral`, `corner`, `checkerboard`, `diamond`, `monogram`, `fawn`, `heart`. Tooling prints as guide lines on templates and renders as bump-mapped impressions in 3D.
 
 ## Pattern checker and 3D diagnostics
 

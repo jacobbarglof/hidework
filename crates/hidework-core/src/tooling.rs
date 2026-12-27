@@ -411,6 +411,10 @@ pub enum Design {
     Diamond,
     /// Initials in an oval frame.
     Monogram,
+    /// A standing fawn whose spots are hearts.
+    Fawn,
+    /// One heart, raised.
+    Heart,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -525,6 +529,18 @@ pub fn design(piece: &Piece, req: &DesignRequest, id: &str) -> Vec<ToolingStroke
         Design::Monogram => {
             let size = if req.size_mm > 0.0 { req.size_mm } else { (fit * 0.5).clamp(25.0, 110.0) };
             monogram(&mut b, req.at, size, &req.text);
+        }
+        Design::Fawn => {
+            // Its height: three quarters as wide as it is tall.
+            let size = if req.size_mm > 0.0 { req.size_mm } else { ((bounds.height() - 2.0 * inset) * 0.85).min((bounds.width() - 2.0 * inset) * 1.15).clamp(50.0, 260.0) };
+            fawn(&mut b, req.at, size);
+        }
+        Design::Heart => {
+            let size = if req.size_mm > 0.0 { req.size_mm } else { (fit * 0.4).clamp(10.0, 80.0) };
+            let h = heart(req.at, size, 0.0);
+            b.cut(h.clone(), true, false);
+            let s = b.line(ToolKind::Beveler, h.clone(), true, false, outside(&h));
+            s.size_mm = (size * 0.1).clamp(2.5, 6.0);
         }
     }
     b.out
@@ -748,6 +764,82 @@ fn monogram(b: &mut Builder, c: Vec2, size: f64, text: &str) {
     s.spacing_mm = sp;
 }
 
+/// A heart `w` wide centred on `c`, turned by `turn` radians.
+fn heart(c: Vec2, w: f64, turn: f64) -> Vec<Vec2> {
+    let (sin, cos) = turn.sin_cos();
+    (0..32).map(|k| {
+        let t = k as f64 * std::f64::consts::TAU / 32.0;
+        let x = t.sin().powi(3) * 0.5;
+        let y = -(13.0 * t.cos() - 5.0 * (2.0 * t).cos() - 2.0 * (3.0 * t).cos() - (4.0 * t).cos()) / 32.0 - 0.07;
+        c + v(x * cos - y * sin, x * sin + y * cos) * w
+    }).collect()
+}
+
+/// A standing fawn `height` tall. Lines behind the body stop at it, so no two knife cuts cross.
+fn fawn(b: &mut Builder, c: Vec2, height: f64) {
+    const HEAD: &[(f64, f64)] = &[(-0.3, -0.475), (-0.215, -0.5), (-0.13, -0.475), (-0.08, -0.405), (-0.082, -0.32), (-0.125, -0.245), (-0.175, -0.2), (-0.23, -0.187), (-0.285, -0.205), (-0.33, -0.25), (-0.365, -0.325), (-0.358, -0.41)];
+    const BODY: &[(f64, f64)] = &[(-0.1, -0.27), (-0.075, -0.16), (-0.03, -0.075), (0.06, -0.045), (0.17, -0.055), (0.265, -0.02), (0.315, 0.06), (0.318, 0.16), (0.29, 0.245), (0.268, 0.31), (0.283, 0.37), (0.272, 0.46), (0.265, 0.54), (0.275, 0.6), (0.208, 0.6), (0.215, 0.54), (0.215, 0.45), (0.212, 0.38), (0.185, 0.305), (0.14, 0.235), (0.05, 0.205), (-0.035, 0.215), (-0.08, 0.25), (-0.092, 0.33), (-0.093, 0.43), (-0.097, 0.54), (-0.088, 0.6), (-0.156, 0.6), (-0.15, 0.54), (-0.15, 0.43), (-0.158, 0.33), (-0.18, 0.23), (-0.222, 0.12), (-0.24, 0.0), (-0.232, -0.1), (-0.215, -0.19)];
+    const FAR_LEGS: [&[(f64, f64)]; 2] = [
+        &[(-0.17, 0.265), (-0.178, 0.35), (-0.186, 0.45), (-0.19, 0.53), (-0.183, 0.58), (-0.245, 0.58), (-0.24, 0.53), (-0.235, 0.45), (-0.236, 0.35), (-0.235, 0.24), (-0.222, 0.12)],
+        &[(0.192, 0.32), (0.172, 0.38), (0.168, 0.45), (0.163, 0.53), (0.17, 0.58), (0.108, 0.58), (0.114, 0.53), (0.12, 0.45), (0.118, 0.38), (0.1, 0.3), (0.078, 0.21)],
+    ];
+    const EARS: [&[(f64, f64)]; 2] = [
+        &[(-0.125, -0.471), (-0.075, -0.555), (0.0, -0.605), (0.075, -0.6), (0.055, -0.525), (0.0, -0.455), (-0.078, -0.4)],
+        &[(-0.305, -0.473), (-0.35, -0.555), (-0.415, -0.6), (-0.475, -0.59), (-0.465, -0.515), (-0.42, -0.445), (-0.36, -0.4)],
+    ];
+    const TAIL: &[(f64, f64)] = &[(0.297, 0.02), (0.335, -0.05), (0.385, -0.07), (0.41, -0.03), (0.385, 0.04), (0.318, 0.085)];
+    // Inner ears, haunch, smile and hooves: cut only.
+    const DETAIL: [&[(f64, f64)]; 6] = [
+        &[(-0.075, -0.468), (-0.03, -0.53), (0.035, -0.57)],
+        &[(-0.355, -0.468), (-0.395, -0.525), (-0.44, -0.562)],
+        &[(0.14, 0.235), (0.125, 0.16), (0.145, 0.085), (0.2, 0.045)],
+        &[(-0.262, -0.24), (-0.23, -0.216), (-0.198, -0.24)],
+        &[(-0.152, 0.565), (-0.094, 0.565)],
+        &[(0.212, 0.565), (0.27, 0.565)],
+    ];
+    // x, y, width, turn
+    const SPOTS: [(f64, f64, f64, f64); 11] = [(-0.02, 0.0, 0.062, -0.2), (0.07, 0.025, 0.068, 0.1), (0.255, 0.075, 0.06, 0.2), (-0.075, 0.085, 0.056, 0.15), (0.015, 0.11, 0.062, -0.1), (0.085, 0.105, 0.05, 0.15), (0.2, 0.135, 0.066, -0.1), (0.235, 0.215, 0.05, 0.15), (-0.15, 0.045, 0.052, -0.15), (-0.115, -0.045, 0.046, 0.1), (-0.218, -0.435, 0.046, 0.0)];
+    let u = height / 1.21;
+    let c = c + v(0.032 * u, 0.0025 * u);
+    let bevel = (0.035 * height).clamp(2.0, 6.0);
+    let ground = (0.012 * height).clamp(1.0, 3.0);
+    let head = place(c, u, HEAD);
+    b.cut(head.clone(), true, true);
+    let side = outside(&head);
+    b.line(ToolKind::Beveler, head, true, true, side).size_mm = bevel;
+    for part in [BODY, FAR_LEGS[0], FAR_LEGS[1], EARS[0], EARS[1], TAIL] {
+        let pts = place(c, u, part);
+        let side = outside(&pts);
+        b.cut(pts.clone(), false, true);
+        b.line(ToolKind::Beveler, pts, false, true, side).size_mm = bevel;
+    }
+    for part in DETAIL {
+        b.cut(place(c, u, part), false, true);
+    }
+    // Spots, nose and eyes: cut, then matted down dark.
+    let dark = |b: &mut Builder, pts: Vec<Vec2>, smooth: bool| {
+        b.cut(pts.clone(), true, smooth);
+        let s = b.push(ToolKind::Backgrounder, StrokeKind::Fill, pts);
+        s.closed = true;
+        s.smooth = smooth;
+        s.size_mm = ground;
+    };
+    for (x, y, w, turn) in SPOTS {
+        dark(b, heart(c + v(x, y) * u, w * u, turn), false);
+    }
+    dark(b, heart(c + v(-0.23, -0.27) * u, 0.04 * u, 0.0), false);
+    for (x, out) in [(-0.292, -1.0), (-0.152, 1.0)] {
+        let e = c + v(x, -0.355) * u;
+        dark(b, (0..8).map(|k| {
+            let a = k as f64 * std::f64::consts::FRAC_PI_4;
+            e + v(0.024 * a.cos(), 0.031 * a.sin()) * u
+        }).collect(), true);
+        for (x0, y0, x1, y1) in [(0.02, -0.022, 0.045, -0.035), (0.026, -0.008, 0.052, -0.014)] {
+            b.cut(vec![e + v(out * x0, y0) * u, e + v(out * x1, y1) * u], false, false);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -925,6 +1017,27 @@ mod tests {
         let imps = impressions(letters);
         assert_eq!(imps.len(), 2);
         assert!(((imps[0].at.x + imps[1].at.x) / 2.0 - c.x).abs() < 1e-9);
+    }
+
+    #[test]
+    fn fawn_and_heart_stay_on_the_panel() {
+        let pc = panel("p", "Front", "m", 120.0, 170.0);
+        let req = |design, size_mm| DesignRequest { design, at: v(60.0, 85.0), size_mm, tool: None, inset_mm: 0.0, text: String::new(), rect: None };
+        let r = Rect { min: v(0.0, 0.0), max: v(120.0, 170.0) };
+        for (d, size) in [(Design::Fawn, 0.0), (Design::Fawn, 100.0), (Design::Heart, 0.0)] {
+            let out = design(&pc, &req(d, size), "f");
+            let all: Vec<Vec2> = out.iter().flat_map(flatten).collect();
+            assert!(all.iter().all(|p| inside_rect(*p, &r, 4.0)), "{d:?}");
+            if size > 0.0 {
+                let b = Rect::of(&all);
+                assert!((b.height() - size).abs() < size * 0.03, "{} tall", b.height());
+                assert!((b.center() - v(60.0, 85.0)).len() < size * 0.03, "{:?}", b.center());
+            }
+        }
+        // Eleven heart spots and a heart nose, each cut and matted, and two eyes.
+        let f = design(&pc, &req(Design::Fawn, 0.0), "f");
+        assert_eq!(f.iter().filter(|s| s.kind == StrokeKind::Fill).count(), 14);
+        assert!(f.iter().filter(|s| s.kind == StrokeKind::Fill).all(|s| !impressions(s).is_empty()));
     }
 
     #[test]

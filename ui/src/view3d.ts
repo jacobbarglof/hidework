@@ -9,7 +9,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { invoke } from "@tauri-apps/api/core";
-import { generation, notify, setStatus, state, uid, version } from "./store";
+import { generation, notify, setStatus, state, subscribe, uid, version } from "./store";
 import { colorFor, finishFor, surfaces } from "./textures";
 import type { Prop, SimInfo, SimObject, SimStatus, Shape } from "./simtypes";
 import { createViewCube, groundGrid, studioBackground, type ViewCube } from "./scenery";
@@ -92,14 +92,26 @@ let dragging: { vertex: number; plane: THREE.Plane; radius: number } | null = nu
 
 const raycaster = new THREE.Raycaster();
 
+/** Whether the picture is out of date. The view draws only then (or while the camera moves), so an
+ * idle window costs the graphics chip nothing. */
+let stale = true;
+
+/** Something in the scene changed: draw it again, with fresh shadows. Moving only the camera does
+ * not need this; the loop notices that itself and keeps the shadows it has. */
+export function invalidate(): void {
+  stale = true;
+  if (renderer) renderer.shadowMap.needsUpdate = true;
+}
+
 export function initView3d(el: HTMLElement): void {
   host = el;
   renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(quality().pixelRatio, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.8;
   el.appendChild(renderer.domElement);
   scene = new THREE.Scene();
   scene.background = studioBackground();
@@ -151,6 +163,7 @@ export function initView3d(el: HTMLElement): void {
   new ResizeObserver(resize).observe(el);
   resize();
   bindPointer();
+  subscribe(invalidate);
   viewCube = createViewCube(el, (dir) => lookFrom(dir), () => viewPreset("iso"));
   let last = performance.now();
   const loop = () => {
@@ -160,12 +173,14 @@ export function initView3d(el: HTMLElement): void {
     const elapsed = now - last;
     last = now;
     controls.mouseButtons.LEFT = sim3d.tool === "pan" ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
-    controls.update();
+    const moved = controls.update();
     // Keep up with real time: a 60 Hz screen needs a frame and a half of simulation per redraw
     // (the solver's frame is 1/90 s); a slow redraw catches up by up to three.
     if (sim3d.running && !stepping && positions) void step(framesFor(elapsed));
     const note = noteFrame(now, sim3d.running);
     if (note) setStatus(note);
+    if (!moved && !stale) return;
+    stale = false;
     composer.render();
     viewCube?.sync(camera, controls.target);
   };
@@ -180,6 +195,7 @@ function resize(): void {
   composer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  invalidate();
 }
 
 // ---------- building the scene ----------
@@ -324,7 +340,7 @@ function build(info: SimInfo): void {
       og.setAttribute("normal", normalAttr);
       og.setAttribute("uv", new THREE.BufferAttribute(ouv, 2));
       og.setIndex(info.indices.slice(pi.indexStart, pi.indexStart + pi.indexCount));
-      const om = new THREE.MeshStandardMaterial({ map: tex.map, bumpMap: tex.bump, bumpScale: 1.2, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+      const om = new THREE.MeshStandardMaterial({ map: tex.map, bumpMap: tex.bump, bumpScale: 1.2, side: THREE.BackSide, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
       overlay = new THREE.Mesh(og, offsetMaterial(om, -halfT - 0.06));
       overlay.renderOrder = 2;
       cloth.add(overlay);
@@ -460,11 +476,18 @@ function applyPositions(buf: Float32Array): void {
   positions.set(buf.subarray(0, n));
   computeNormals();
   shared!.needsUpdate = true;
-  for (const p of pieces) {
-    (p.geo.getAttribute("normal") as THREE.BufferAttribute).needsUpdate = true;
-    p.geo.computeBoundingSphere();
-    updateRim(p);
+  // Every piece draws from the same points, so one bounding sphere serves them all.
+  const first = pieces[0]?.geo;
+  if (first) {
+    (first.getAttribute("normal") as THREE.BufferAttribute).needsUpdate = true;
+    first.computeBoundingSphere();
   }
+  for (const p of pieces) {
+    p.geo.boundingSphere = first.boundingSphere;
+    if (p.overlay) p.overlay.geometry.boundingSphere = first.boundingSphere;
+    for (const r of p.rims) writeRim(r.mesh, positions, normals!, p.halfT);
+  }
+  invalidate();
   if (stitchSet) {
     stitchSet.thread.visible = stitchSet.lace.visible = sim3d.stitches;
     updateStitches(surfaceAccess, stitchSet);
@@ -478,11 +501,6 @@ function applyPositions(buf: Float32Array): void {
     if (m && buf.length >= n + (k + 1) * 3) m.position.set(buf[n + k * 3], buf[n + k * 3 + 1], buf[n + k * 3 + 2]);
   });
   updateMarkers();
-}
-
-function updateRim(p: PieceMeshes): void {
-  for (const r of p.rims) writeRim(r.mesh, positions!, normals!, p.halfT);
-  if (p.overlay) p.overlay.geometry.computeBoundingSphere();
 }
 
 let decorTick = 0;
@@ -579,6 +597,7 @@ export async function refreshStatus(): Promise<void> {
     sim3d.status = await invoke<SimStatus>("sim_status");
     syncObjects();
     updateMarkers();
+    invalidate();
     if (sim3d.heat) await refreshHeat();
   } catch {
     sim3d.status = null;
@@ -601,6 +620,7 @@ async function refreshHeat(): Promise<void> {
     arr[i * 3 + 2] = c.b;
   }
   colors.needsUpdate = true;
+  invalidate();
 }
 
 export function setHeat(on: boolean): void {
@@ -660,6 +680,7 @@ export function frameView(): void {
   Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: r * 8 });
   sun.shadow.camera.updateProjectionMatrix();
   gtao.updateGtaoMaterial({ radius: r * 0.05 });
+  invalidate();
 }
 
 /** Zoom the 3D camera toward (factor > 1) or away from its target. */
@@ -778,20 +799,35 @@ function bindPointer(): void {
       setStatus(String(e));
     }
   }, { capture: true });
-  el.addEventListener("pointermove", async (ev) => {
+  // One pull at a time: a fast mouse sends far more moves than the solver has steps, so only the
+  // newest place is sent once the last one has been taken.
+  let pull: number[] | null = null;
+  let pulling: Promise<void> | null = null;
+  const sendPulls = async () => {
+    while (pull && dragging) {
+      const target = pull;
+      pull = null;
+      await invoke("sim_drag", { vertex: dragging.vertex, target, radiusMm: dragging.radius }).catch(() => {});
+    }
+    pulling = null;
+  };
+  el.addEventListener("pointermove", (ev) => {
     if (!dragging) return;
     const r = el.getBoundingClientRect();
     const ndc = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     const p = new THREE.Vector3();
     if (raycaster.ray.intersectPlane(dragging.plane, p)) {
-      await invoke("sim_drag", { vertex: dragging.vertex, target: p.toArray(), radiusMm: dragging.radius }).catch(() => {});
+      pull = p.toArray();
+      pulling ??= sendPulls();
     }
   });
   const endDrag = async () => {
     controls.enabled = true;
     if (!dragging) return;
     dragging = null;
+    pull = null;
+    await pulling; // a pull still on its way must not arrive after the release
     await invoke("sim_drag", { vertex: null, target: [0, 0, 0] }).catch(() => {});
   };
   el.addEventListener("pointerup", endDrag);
@@ -907,4 +943,5 @@ function applyQuality(q: Quality): void {
   }
   gtao.enabled = q.occlusion;
   smaa.enabled = q.antialias;
+  invalidate();
 }

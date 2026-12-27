@@ -125,7 +125,7 @@ fn call_tool(name: &str, args: Value) -> Value {
             if ok {
                 let r = &reply["result"];
                 if !r.is_null() {
-                    content.push(json!({"type": "text", "text": serde_json::to_string_pretty(r).unwrap_or_default()}));
+                    content.push(json!({"type": "text", "text": serde_json::to_string(r).unwrap_or_default()}));
                 }
             } else {
                 content.push(json!({"type": "text", "text": reply["error"].as_str().unwrap_or("The app reported an error.")}));
@@ -157,7 +157,7 @@ fn read_resource(uri: &str) -> Result<Value, (i32, String)> {
     if reply["ok"].as_bool() != Some(true) {
         return Err((-32000, reply["error"].as_str().unwrap_or("Resource read failed.").to_string()));
     }
-    let text = serde_json::to_string_pretty(&reply["result"]).unwrap_or_default();
+    let text = serde_json::to_string(&reply["result"]).unwrap_or_default();
     Ok(json!({
         "contents": [{
             "uri": uri,
