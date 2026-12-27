@@ -7,7 +7,7 @@ import { dist, edgePoints, insertVertex, midpoint, polygonTouchesBox, toDesign }
 import { fmtLen, snapStep } from "./units";
 import { cancelShape, drawDouble, drawDown, drawing, drawMove, drawUp, fmt, initDraw, paintDraw } from "./drawtools";
 import { initEdgeBox, place as placeEdgeBox } from "./edgebox";
-import { simple } from "./prefs";
+import { prefs, simple } from "./prefs";
 import { bendEdge, edgeLength, edgeMiddle, moveEdge, outlineCopy, segmentLength } from "./shapeops";
 import { drawSnapHit, smartSnap, snapMove, type SnapHit } from "./smartsnap";
 import type { Edge } from "./types";
@@ -379,7 +379,7 @@ function drawMeasure(): void {
   const d = dist(measure.a, measure.b);
   const inch = state.project.units === "in";
   const txt = inch ? `${(d / 25.4).toFixed(3)} in` : `${d.toFixed(1)} mm`;
-  ctx.font = "600 14px 'EB Garamond', serif";
+  ctx.font = `600 ${14 * prefs.scale}px 'EB Garamond', serif`;
   const tw = ctx.measureText(txt).width;
   const mx = (a.x + b.x) / 2 + 8;
   const my = (a.y + b.y) / 2 - 8;
@@ -437,8 +437,29 @@ export function isTyping(): boolean {
   return !!a && (a.tagName === "INPUT" || a.tagName === "SELECT" || a.tagName === "TEXTAREA");
 }
 
+/** The scale that shows the whole pattern in a window this size. */
+function fitScale(w: number, h: number): number {
+  const b = state.computed?.bounds;
+  if (!b) return 1;
+  const pad = Math.min(70, 0.12 * Math.min(w, h));
+  return Math.max(0.05, Math.min((w - 2 * pad) / Math.max(10, b.max.x - b.min.x), (h - 2 * pad) / Math.max(10, b.max.y - b.min.y), 12));
+}
+
+/** The window's size when it was last on screen. */
+let shown: { w: number; h: number } | null = null;
+
 function resize(): void {
   const r = cv.parentElement!.getBoundingClientRect();
+  // Keep the same part of the pattern in view, bigger or smaller with the window.
+  if (r.width > 1 && r.height > 1) {
+    if (shown && (shown.w !== r.width || shown.h !== r.height)) {
+      const mid = toWorld(shown.w / 2, shown.h / 2);
+      view.scale = Math.min(60, Math.max(0.05, view.scale * (fitScale(r.width, r.height) / fitScale(shown.w, shown.h))));
+      view.ox = r.width / 2 - mid.x * view.scale;
+      view.oy = r.height / 2 - mid.y * view.scale;
+    }
+    shown = { w: r.width, h: r.height };
+  }
   const dpr = window.devicePixelRatio || 1;
   cv.width = Math.max(1, Math.floor(r.width * dpr));
   cv.height = Math.max(1, Math.floor(r.height * dpr));
@@ -452,10 +473,7 @@ export function fitView(): void {
   if (!b) return;
   const r = cv.getBoundingClientRect();
   if (r.width < 1 || r.height < 1) return;
-  const pad = 70;
-  const w = Math.max(10, b.max.x - b.min.x);
-  const h = Math.max(10, b.max.y - b.min.y);
-  view.scale = Math.max(0.05, Math.min((r.width - 2 * pad) / w, (r.height - 2 * pad) / h, 12));
+  view.scale = fitScale(r.width, r.height);
   view.ox = r.width / 2 - ((b.min.x + b.max.x) / 2) * view.scale;
   view.oy = r.height / 2 - ((b.min.y + b.max.y) / 2) * view.scale;
   requestDraw();
@@ -627,7 +645,7 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
     if (first) {
       const p = toScreen(addV(first[0], off));
       ctx.fillStyle = sel ? OXBLOOD : INK;
-      ctx.font = "italic 13px 'EB Garamond', serif";
+      ctx.font = `italic ${13 * prefs.scale}px 'EB Garamond', serif`;
       ctx.fillText(`fold  +${fmtLen(f.shiftMm, state.project.units)}`, p.x + 8, p.y - 5);
     }
   }
@@ -686,8 +704,8 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
     ctx.fillText(text, c.x, y);
     return true;
   };
-  if (label(pc.name, (px) => `600 ${px}px Cinzel, serif`, Math.max(11, Math.min(20, 4.5 * s)), 9, c.y)) {
-    label(`cut ${pc.cutCount}  ·  ${cp.materialName}`, (px) => `italic ${px}px 'EB Garamond', serif`, Math.max(10, Math.min(15, 3 * s)), 9, c.y + Math.max(14, Math.min(22, 5 * s)));
+  if (label(pc.name, (px) => `600 ${px}px Cinzel, serif`, Math.max(11, Math.min(20 * prefs.scale, 4.5 * s)), 9, c.y)) {
+    label(`cut ${pc.cutCount}  ·  ${cp.materialName}`, (px) => `italic ${px}px 'EB Garamond', serif`, Math.max(10, Math.min(15 * prefs.scale, 3 * s)), 9, c.y + Math.max(14, Math.min(22 * prefs.scale, 5 * s)));
   }
   ctx.textAlign = "left";
 }
@@ -778,7 +796,7 @@ function drawHardware(pc: Piece, cp: ComputedPiece, off: V): void {
     ctx.restore();
     if (sel || s > 2.5) {
       ctx.fillStyle = sel ? OXBLOOD : "rgba(43,29,14,0.7)";
-      ctx.font = `italic ${Math.max(10, Math.min(13, 2.6 * s))}px 'EB Garamond', serif`;
+      ctx.font = `italic ${Math.max(10, Math.min(13 * prefs.scale, 2.6 * s))}px 'EB Garamond', serif`;
       ctx.textAlign = "center";
       ctx.fillText(hw.label || k.replace(/-/g, " "), c.x, c.y + r + 12);
       ctx.textAlign = "left";
@@ -864,7 +882,7 @@ function drawEdgeInfo(pc: Piece, cp: ComputedPiece): void {
   }
   if (sel.kind === "edge" && sel.piece === pc.id) live.add(sel.index);
   const centre = toScreen(addV({ x: (cp.bounds.min.x + cp.bounds.max.x) / 2, y: (cp.bounds.min.y + cp.bounds.max.y) / 2 }, pc.position));
-  const size = simple() ? 15 : 13;
+  const size = (simple() ? 15 : 13) * prefs.scale;
   for (let i = 0; i < n; i++) {
     const a = toScreen(addV(cp.vertices[i], pc.position));
     const b = toScreen(addV(cp.vertices[(i + 1) % n], pc.position));
@@ -1029,7 +1047,7 @@ function drawScaleBar(_w: number, h: number): void {
   ctx.lineTo(x + len, y - 5);
   ctx.stroke();
   ctx.fillStyle = INK;
-  ctx.font = "italic 13px 'EB Garamond', serif";
+  ctx.font = `italic ${13 * prefs.scale}px 'EB Garamond', serif`;
   ctx.fillText(inch ? `${n} in` : `${n * 10} mm`, x + len + 8, y + 4);
 }
 

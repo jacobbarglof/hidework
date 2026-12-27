@@ -2,7 +2,7 @@
 
 import { button, h } from "./dom";
 import { icon } from "./icons";
-import { SCALE_MAX, SCALE_MIN, prefs, setMode, setScale, setTheme } from "./prefs";
+import { SCALE_MAX, SCALE_MIN, prefs, setFit, setMode, setScale, setTheme } from "./prefs";
 import type { Command, TabId } from "./commands";
 import { showSteps } from "./guide";
 
@@ -141,7 +141,7 @@ export function showSettings(): void {
   const modal = document.getElementById("modal")!;
   const close = () => modal.classList.add("hidden");
   const fill = () => {
-    const pct = Math.round(prefs.scale * 100);
+    const pct = Math.round(prefs.size * 100);
     const choice = (on: boolean, label: string, desc: string, act: () => void) =>
       h("button", { type: "button", class: `choice${on ? " on" : ""}`, onclick: () => { act(); fill(); } }, h("strong", {}, label), h("span", {}, desc));
     modal.replaceChildren(
@@ -153,11 +153,17 @@ export function showSettings(): void {
         h(
           "div",
           { class: "size-row" },
-          h("button", { type: "button", class: "btn big", disabled: prefs.scale <= SCALE_MIN, onclick: () => { setScale(prefs.scale - 0.1); fill(); } }, "A  Smaller"),
+          h("button", { type: "button", class: "btn big", disabled: prefs.size <= SCALE_MIN, onclick: () => { setScale(prefs.size - 0.1); fill(); } }, "A  Smaller"),
           h("span", { class: "size-now" }, `${pct}%`),
-          h("button", { type: "button", class: "btn big", disabled: prefs.scale >= SCALE_MAX, onclick: () => { setScale(prefs.scale + 0.1); fill(); } }, "A  Bigger"),
+          h("button", { type: "button", class: "btn big", disabled: prefs.size >= SCALE_MAX, onclick: () => { setScale(prefs.size + 0.1); fill(); } }, "A  Bigger"),
         ),
         h("p", { class: "hint" }, "You can also hold Ctrl and press + or −. Ctrl and 0 goes back to the usual size."),
+        h(
+          "div",
+          { class: "choice-row" },
+          choice(prefs.fit, "Follow the window", "Bigger in a big window, smaller in a small one", () => setFit(true)),
+          choice(!prefs.fit, "Always this size", "The same in every window", () => setFit(false)),
+        ),
         h("h3", {}, "Colours"),
         h(
           "div",

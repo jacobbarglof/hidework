@@ -895,7 +895,7 @@ const GOLD = "#b08a3e";
 const INK = "#2b1d0e";
 
 function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, strong = false): void {
-  const size = simple() ? 16 : 14;
+  const size = (simple() ? 16 : 14) * prefs.scale;
   ctx.font = `${strong ? 700 : 600} ${size}px 'EB Garamond', serif`;
   const w = ctx.measureText(text).width;
   ctx.fillStyle = "rgba(255,248,230,0.94)";
@@ -1016,7 +1016,7 @@ function bounds(pts: V[]): { x0: number; x1: number; y0: number; y1: number } {
 }
 
 function measureHalf(ctx: CanvasRenderingContext2D, t: string): number {
-  ctx.font = `600 ${simple() ? 16 : 14}px 'EB Garamond', serif`;
+  ctx.font = `600 ${(simple() ? 16 : 14) * prefs.scale}px 'EB Garamond', serif`;
   return ctx.measureText(t).width / 2 + 6;
 }
 
@@ -1049,7 +1049,7 @@ function paintAxis(ctx: CanvasRenderingContext2D, x: number, faint = false): voi
   if (!faint) {
     ctx.save();
     ctx.fillStyle = OXBLOOD;
-    ctx.font = `italic ${simple() ? 16 : 14}px 'EB Garamond', serif`;
+    ctx.font = `italic ${(simple() ? 16 : 14) * prefs.scale}px 'EB Garamond', serif`;
     ctx.fillText("centre line", s + 6, 20);
     ctx.restore();
   }

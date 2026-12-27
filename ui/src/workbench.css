@@ -1031,3 +1031,41 @@ select.mi-input {
 :root[data-theme="contrast"] .mk-item {
   border-color: #ffffff;
 }
+
+/* ================= narrow windows (half a laptop screen) ================= */
+
+:root[data-room~="tight"] .search-btn {
+  width: 34px;
+  padding: 0 7px;
+}
+
+:root[data-room~="tight"] .search-btn .sb-text,
+:root[data-room~="tight"] .search-btn .kbd {
+  display: none;
+}
+
+:root[data-room~="narrow"] .ws-btn {
+  width: 132px;
+}
+
+:root[data-room~="narrow"] .dock.right {
+  max-width: calc(34vw / var(--ui-scale, 1));
+}
+
+:root[data-room~="narrow"] .timeline {
+  display: none;
+}
+
+/* Simple mode: New project opens the same patterns, so the list gives its room to the work. */
+:root[data-room~="narrow"][data-mode="simple"] .dock.left {
+  display: none;
+}
+
+:root[data-room~="narrow"][data-mode="simple"] .statusbar .cmd-input,
+:root[data-room~="narrow"][data-mode="simple"] .statusbar .cmd-prompt {
+  display: none;
+}
+
+:root[data-room~="narrow"][data-mode="simple"] .navbar .opt-label {
+  display: none;
+}

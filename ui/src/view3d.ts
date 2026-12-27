@@ -187,12 +187,25 @@ export function initView3d(el: HTMLElement): void {
   loop();
 }
 
+/** The 3D window's shape when it was last on screen. */
+let seenAspect = 0;
+
 function resize(): void {
   const r = host.getBoundingClientRect();
   const w = Math.max(1, r.width);
   const h = Math.max(1, r.height);
+  // Moving to another screen can change the pixel density.
+  const ratio = Math.min(quality().pixelRatio, window.devicePixelRatio || 1);
+  if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+  composer.setPixelRatio(ratio);
   renderer.setSize(w, h);
   composer.setSize(w, h);
+  // A narrower window would cut the sides off, so step back (or closer) to keep the same view.
+  if (r.width > 1 && r.height > 1) {
+    const need = (aspect: number) => { const v = (camera.fov / 2) * (Math.PI / 180); return 1 / Math.sin(Math.min(v, Math.atan(Math.tan(v) * aspect))); };
+    if (seenAspect) camera.position.sub(controls.target).multiplyScalar(need(w / h) / need(seenAspect)).add(controls.target);
+    seenAspect = w / h;
+  }
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   invalidate();

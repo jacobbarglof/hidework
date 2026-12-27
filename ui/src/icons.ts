@@ -1,287 +1,302 @@
-// Command icons: literal pictures of the real things a leatherworker uses (swivel knife, pricking
-// iron, round punch, rivet setter, mallet and stamp, steel rule, edge slicker, glue pot…) and of
-// real objects for actions (printer, scissors, clipboard, magnifier, cube), drawn like a
-// professional CAD tool's: one outline colour that follows the theme, a light tint for leather,
-// wood and paper, and one muted brass accent used only on the working part. 24 × 24 grid, 1.8 px
-// strokes, butt caps and mitred corners; thin detail lines are 1.1 to 1.3 px. Long hand tools
-// are drawn upright and turned 45° (handle top right, working end bottom left), like a pencil.
-// Colours come from CSS (`.ico`, `.f-t`, `.f-a`, `.f-l`, `.s-a`), so every theme works.
+// Command icons: pictures of the real things a leatherworker uses (swivel knife, pricking iron,
+// round punch, mallet, edge slicker) and of familiar objects for everything else (printer, scissors,
+// clipboard, magnifier, cube). One hand draws them all: a 24 × 24 grid with 2 px of air, 1.5 px
+// lines with round ends and corners, 1.1 px for detail, and no more detail than reads at 18 px.
+//
+// Fill says what a thing is made of: leather and wood are tan, blades and tools are steel, the
+// working part is brass, and paper and screens are a faint tint of the outline colour. The colours
+// come from CSS (`.ico`, `.f-h`, `.f-s`, `.f-a`, `.f-t`, `.f-l`, `.s-a`), so every theme works.
+// Long hand tools are drawn upright and turned 45° (handle top right, working end bottom left).
 
-const T = "f-t"; // tint: leather, paper, wood, a body
-const A = "f-a"; // brass accent: the working part
-const L = "f-l"; // solid in the outline colour (arrowheads, dots, steel)
+const T = "f-t"; // paper, a screen, a body: a faint tint
+const H = "f-h"; // leather (hide) and wood
+const S = "f-s"; // steel
+const A = "f-a"; // brass: the working part
+const L = "f-l"; // solid in the outline colour (dots, bars)
+const B = "s-a"; // a brass line
 
-/** A filled shape with the same outline drawn on top. */
-const fo = (cls: string, shape: string): string => shape.replace(/^<(\w+)/, `<$1 class="${cls}"`) + shape;
-/** A small solid square dot (holes, eyes, stitch points). */
-const dot = (x: number, y: number, r = 0.9): string => `<rect class="${L}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}"/>`;
+const cls = (c: string): string => (c ? ` class="${c}"` : "");
+/** A path; with a class it is filled as well as outlined. */
+const p = (d: string, c = ""): string => `<path${cls(c)} d="${d}"/>`;
+/** A rectangle with rounded corners. */
+const r = (x: number, y: number, w: number, h: number, rx = 1, c = ""): string => `<rect${cls(c)} x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}"/>`;
+const o = (cx: number, cy: number, radius: number, c = ""): string => `<circle${cls(c)} cx="${cx}" cy="${cy}" r="${radius}"/>`;
+const dot = (x: number, y: number, radius = 1): string => o(x, y, radius, L);
+/** Fine detail. */
+const thin = (d: string): string => `<path d="${d}" stroke-width="1.1"/>`;
+/** A stitch line, and a dashed guide. */
+const st = (d: string): string => `<path d="${d}" stroke-width="1.2" stroke-dasharray="1.3 2.2"/>`;
+const dash = (d: string, c = ""): string => `<path${cls(c)} d="${d}" stroke-dasharray="1.6 2.6"/>`;
 /** An upright tool turned 45° clockwise: its top goes to the top right. */
 const tilt = (body: string): string => `<g transform="rotate(45 12 12)">${body}</g>`;
-const STITCH = `stroke-width="1.3" stroke-dasharray="1.6 1.4"`;
-const THIN = `stroke-width="1.2"`;
 
-const CUBE = "M12 3l8 4.5v9L12 21l-8-4.5v-9z";
-const CUBE_LINES = "M4 7.5l8 4.5 8-4.5M12 12v9";
-const PAGE = "M5 2.5h10l4 4v15H5z";
-const FOLD = "M15 2.5v4h4";
+const CUBE = "M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z";
+const CUBE_LINES = "M4 7.4l8 4.6 8-4.6M12 12v9.2";
+const SMALL_CUBE = "M12 7.5l4 2.3v4.6l-4 2.3-4-2.3V9.8z";
+const SMALL_LINES = "M8 9.8l4 2.3 4-2.3M12 12.1v4.6";
+const PAGE = p("M6.5 2.5H14l5 5V20a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 015 20V4a1.5 1.5 0 011.5-1.5z", T) + p("M14 2.5v5h5");
 /** The outline of a whole hide. */
-const HIDE = "M5 3.5c2 1 4.5.5 7 .5s5 .5 7-.5c-.5 3 1 5 2.5 7-1.5 2-3 3.5-2.5 6.5-2 0-3.5 1.5-4.5 3.5-1-.8-1.8-1-2.5-1s-1.5.2-2.5 1c-1-2-2.5-3.5-4.5-3.5.5-3-1-4.5-2.5-6.5 1.5-2 3-4 2.5-7z";
-/** A wooden tool handle for the upright templates (y 1 to 11). */
-const HANDLE = fo(T, `<path d="M9.4 1h5.2v9.2l-1 1.6h-3.2l-1-1.6z"/>`) + fo(L, `<rect x="10.4" y="11.8" width="3.2" height="1.8"/>`);
-/** A tooling stamp's knurled shaft (x 10.3 to 13.7). */
-const shaft = (top: number, bottom: number): string =>
-  fo(T, `<rect x="10.3" y="${top}" width="3.4" height="${bottom - top}"/>`) + `<path d="M10.3 ${top + 3}h3.4M10.3 ${top + 5.5}h3.4" stroke-width="1.1"/>`;
+const HIDE = "M8 3c1.2 1.2 2.4 1.6 4 1.6s2.8-.4 4-1.6c1.2 1 3 1.8 5 2-.8 1.8-2 3-2 5s1.6 4 2.5 6.5c-2 .3-3.8.5-4.8 1.8-.8 1-1.6 2.7-2.7 2.7-.9 0-1.2-1.2-2-1.2s-1.1 1.2-2 1.2c-1.1 0-1.9-1.7-2.7-2.7-1-1.3-2.8-1.5-4.8-1.8C3.4 14 5 12 5 10S3.8 6.8 3 5c2-.2 3.8-1 5-2z";
+/** A turned wooden handle with its brass collar (y 0.5 to 13). */
+const HANDLE = p("M9.4 3a2.6 2.6 0 015.2 0v5.6L13.4 11h-2.8L9.4 8.6z", H) + r(10.5, 11, 3, 2, 0.4, A);
+const WINDOW = r(2.5, 4.5, 19, 15, 2);
+const PANEL = r(3, 3, 18, 18, 2, H);
+/** A tooling stamp's steel shaft. */
+const shaft = (x: number, y: number, h: number): string => r(x, y, 3.6, h, 0.8, S) + thin(`M${x} ${y + 3}h3.6M${x} ${y + 5.2}h3.6`);
+const EDGE_NODES = p("M3.5 20C6 12 15 14 20.5 7") + dot(3.5, 20, 1.5) + dot(20.5, 7, 1.5) + r(9.4, 11, 4.2, 4.2, 1, A);
 
 const ICONS: Record<string, string> = {
   // ---------- pieces (leather shapes with their stitch line) ----------
-  rect: fo(T, `<rect x="3" y="6" width="18" height="12" rx="1"/>`) + `<rect x="5.5" y="8.5" width="13" height="7" ${STITCH}/>`,
-  roundrect: fo(T, `<rect x="3" y="6" width="18" height="12" rx="4"/>`) + `<rect x="5.5" y="8.5" width="13" height="7" rx="2" ${STITCH}/>`,
-  circle: fo(T, `<circle cx="12" cy="12" r="9.5"/>`) + `<circle cx="12" cy="12" r="6.7" ${STITCH}/>`,
-  ellipse: fo(T, `<ellipse cx="12" cy="12" rx="10" ry="6.5"/>`) + `<ellipse cx="12" cy="12" rx="7.3" ry="3.9" ${STITCH}/>`,
+  rect: r(2.5, 5, 19, 14, 1, H) + st("M5.5 8h13v8h-13z"),
+  roundrect: r(2.5, 5, 19, 14, 5, H) + st("M8.2 8h7.6a2.7 2.7 0 012.7 2.7v2.6a2.7 2.7 0 01-2.7 2.7H8.2a2.7 2.7 0 01-2.7-2.7v-2.6A2.7 2.7 0 018.2 8z"),
+  circle: o(12, 12, 9.5, H) + st("M12 5.5a6.5 6.5 0 010 13 6.5 6.5 0 010-13z"),
+  ellipse: `<ellipse class="${H}" cx="12" cy="12" rx="10" ry="6.8"/>` + st("M12 8.2c3.9 0 7 1.7 7 3.8s-3.1 3.8-7 3.8-7-1.7-7-3.8 3.1-3.8 7-3.8z"),
   // Slot: a long piece with both ends fully round (a keeper or belt loop).
-  slot: fo(T, `<rect x="1.5" y="8" width="21" height="8" rx="4"/>`) + `<path d="M6 10.5h12" ${STITCH}/><path d="M6 13.5h12" ${STITCH}/>`,
-  // Strap end: one square end and one rounded end, with its stitch line.
-  strapend: fo(T, `<path d="M2 7.5h15.5a4.5 4.5 0 010 9H2z"/>`) + `<path d="M2 10h15.5a2 2 0 010 4H2" ${STITCH}/>`,
-  polygon: fo(T, `<path d="M12 3l9 6.5-3.5 10.5h-11L3 9.5z"/>`) + `<path d="M12 6.2l6.3 4.5-2.4 7.4H8.1l-2.4-7.4z" ${STITCH}/>`,
-  strap: fo(T, `<path d="M7 9.5h10l4.5 2.5-4.5 2.5H7z"/>`) + fo(A, `<rect x="2" y="7.5" width="5" height="9"/>`) + `<path d="M4.5 12h5"/>` + dot(12, 12) + dot(15, 12),
-  bag: fo(T, `<path d="M4 9.5h16l-1.5 11h-13z"/>`) + `<path d="M8.5 9.5V7a3.5 3.5 0 017 0v2.5"/><path d="M5.6 12.5h12.8" ${STITCH}/>`,
-  // New project: a pattern sheet with a stitched piece on it and a pencil.
-  template: fo(T, `<path d="M4 2.5h11l4 4V21H4z"/>`) + `<path d="M7 8h7v8H7z" ${STITCH}/>` + fo(A, `<path d="M14.5 21.5l-.8-3.2 6.8-6.8 2.4 2.4-6.8 6.8z"/>`),
+  slot: r(2, 7.5, 20, 9, 4.5, H) + st("M6.5 12h11"),
+  // Strap end: one square end and one rounded end.
+  strapend: p("M2.5 7.5h14a4.5 4.5 0 010 9h-14z", H) + st("M2.8 12h13.5"),
+  polygon: p("M12 2.6l9.4 6.9-3.6 11H6.2l-3.6-11z", H) + st("M12 6.4l5.8 4.3-2.2 6.8H8.4l-2.2-6.8z"),
+  // A belt: buckle, holes and a pointed end.
+  strap: p("M9 9h8.7l3.8 3-3.8 3H9z", H) + `<rect class="${B}" x="2.8" y="6.8" width="7.2" height="10.4" rx="2.2"/>` + p("M3 12h8.5") + dot(14.2, 12, 0.9) + dot(17.3, 12, 0.9),
+  bag: p("M4.2 9.3h15.6l-1 9.9a1.8 1.8 0 01-1.8 1.6H7a1.8 1.8 0 01-1.8-1.6z", H) + p("M8.3 12.2V7a3.7 3.7 0 017.4 0v5.2") + st("M6 17.4h12"),
+  // New project: a pattern sheet with a leather piece on it.
+  template: PAGE + r(8, 11, 8, 7, 1.2, H),
   // ---------- drawing tools ----------
-  // Pen: click the points of an outline; the nib sets the last one.
-  pen: `<path d="M3.5 20.5l3-10 6.5 4"/>` + fo(T, `<rect x="2.2" y="19.2" width="2.6" height="2.6"/>`) + fo(T, `<rect x="5.2" y="9.2" width="2.6" height="2.6"/>`) + fo(A, `<path d="M13 14.5l1.2-5.2 5.3-5.3 3 3-5.3 5.3z"/>`) + `<path d="M13 14.5l3.4-3.4" stroke-width="1.1"/>`,
+  // Pen: a drawing nib; click the points of an outline.
+  pen: tilt(p("M12 22.5L7.2 13.8 9.8 6.5h4.4l2.6 7.3z", S) + p("M12 22v-6.4") + o(12, 13.8, 1.5) + r(9.3, 2.6, 5.4, 3.9, 1, A)),
   // Freehand: a pencil drawing a loose line.
-  freehand: `<path d="M2.5 15.5c2-2.5 3.5-2.5 4 0s2 4 4.5 1.5"/>` + fo(T, `<path d="M12 13.5l6.2-6.25 2.55 2.55-6.25 6.2z"/>`) + fo(A, `<path d="M11 17l1-3.5 2.5 2.5z"/>`),
+  freehand: tilt(p("M9.6 1h4.8v11.5h-4.8z", H) + p("M9.6 12.5h4.8L12 17.5z", A)) + p("M3 20.8c2-2.2 3.6-2.2 4.8-.6s2.8 1.6 4.4 0 3-1.4 4.3.2"),
   // Mirror half: draw one half; the other half (dashed) follows across the centre line.
-  mirrorhalf: fo(T, `<path d="M12 3.5H7L3 9v6.5l4 5h5z"/>`) + `<path d="M12 3.5h5l4 5.5v6.5l-4 5h-5" stroke-dasharray="2 1.6"/><path class="s-a" d="M12 1.5v21"/>`,
-  addpoint: `<path d="M2.5 21l19-8"/>` + dot(2.5, 21, 1.3) + dot(21.5, 13, 1.3) + fo(A, `<rect x="9.8" y="14.8" width="4.4" height="4.4"/>`) + `<path d="M6.5 2.5v8M2.5 6.5h8" stroke-width="2"/>`,
-  deletepoint: `<path d="M2.5 21l19-8"/>` + dot(2.5, 21, 1.3) + dot(21.5, 13, 1.3) + `<path d="M9.5 13.5l5 5M14.5 13.5l-5 5" stroke-width="1.6"/><path d="M2.5 6.5h8" stroke-width="2"/>`,
-  // Curve an edge: a curved edge with its two bezier handles.
-  curveedge: `<path d="M3 20.5C4 14 8 12 12 12s8-2 9-8.5"/><path d="M5 12h14" ${THIN}/>` + dot(3, 20.5, 1.3) + dot(21, 3.5, 1.3) + fo(L, `<rect x="10.4" y="10.4" width="3.2" height="3.2"/>`) + fo(A, `<circle cx="4.5" cy="12" r="1.9"/>`) + fo(A, `<circle cx="19.5" cy="12" r="1.9"/>`),
-  // Edge length: the selected edge with a dimension line over it.
-  edgelength: `<path class="s-a" d="M3 18h18"/>` + dot(3, 18, 1.3) + dot(21, 18, 1.3) + `<path d="M3 5v9M21 5v9" ${THIN}/><path d="M6.5 9.5h11"/>` + fo(L, `<path d="M3.5 9.5l3.5-2.6v5.2zM20.5 9.5L17 6.9v5.2z"/>`),
-  // Edge angle: the selected edge turned up from level, with the angle marked.
-  edgeangle: `<path d="M4 19h17" stroke-dasharray="2 1.6"/><path class="s-a" d="M4 19L16 4.5"/><path d="M12.5 19a8.5 8.5 0 00-3.1-6.6"/>` + dot(4, 19, 1.4),
-  // Snap to objects: a dragged point lands on another piece's corner (square snap marker).
-  snapobjects: fo(T, `<rect x="2.5" y="11.5" width="10" height="10"/>`) + `<rect class="s-a" x="9.5" y="8.5" width="6" height="6"/><path d="M21.5 2.5l-5 5"/>` + fo(L, `<path d="M15.8 8.2l.6-4 3.4 3.4z"/>`),
+  mirrorhalf: p("M12 4H7.8L3.5 9.3v5.4L7.8 20H12z", H) + dash("M12 4h4.2l4.3 5.3v5.4L16.2 20H12") + p("M12 2v20", B),
+  addpoint: EDGE_NODES + p("M6.2 2.8v6.4M3 6h6.4"),
+  deletepoint: EDGE_NODES + p("M3 6h6.4"),
+  // Curve an edge: a curved edge with its two handles.
+  curveedge: p("M4 20C4 9.5 20 14.5 20 4") + thin("M4 20v-8M20 4v8") + dot(4, 20, 1.5) + dot(20, 4, 1.5) + o(4, 10.5, 1.9, A) + o(20, 13.5, 1.9, A),
+  // Edge length: the edge with a dimension line over it.
+  edgelength: p("M3 18h18", B) + dot(3, 18, 1.5) + dot(21, 18, 1.5) + thin("M3 5v8.5M21 5v8.5") + p("M6 9.2h12M8.3 6.9L6 9.2l2.3 2.3M15.7 6.9L18 9.2l-2.3 2.3"),
+  // Edge angle: the edge turned up from level, with the angle marked.
+  edgeangle: p("M3.5 19.5H21") + p("M3.5 19.5L15.5 4.8", B) + p("M13.5 19.5a10 10 0 00-3.7-7.7"),
+  // Snap to objects: a magnet.
+  snapobjects: p("M4.5 3.5h5v9a2.5 2.5 0 005 0v-9h5v9a7.5 7.5 0 01-15 0z", H) + p("M4.5 3.5h5v4h-5zM14.5 3.5h5v4h-5z", S),
   // Guides: rulers along the top and left with a guide line pulled from each.
-  guides: fo(T, `<path d="M2 2h20v4.5H6.5V22H2z"/>`) + `<path d="M10 2v2.5M14 2v2.5M18 2v2.5M2 10h2.5M2 14h2.5M2 18h2.5" ${THIN}/><path class="s-a" d="M15.5 6.5V22M6.5 15.5H22" stroke-dasharray="2.2 1.6"/>`,
+  guides: p("M3.5 2.5h17a1 1 0 011 1v3h-15v15h-3a1 1 0 01-1-1v-17a1 1 0 011-1z", H) + thin("M10.5 2.8V4.6M14.5 2.8V4.6M18.5 2.8V4.6M2.8 10.5h1.8M2.8 14.5h1.8M2.8 18.5h1.8") + dash("M15 6.5V22M6.5 15H22", B),
   // ---------- files ----------
-  new: `<path d="${PAGE}"/><path d="${FOLD}"/><path d="M12 10v7.5M8.25 13.75h7.5"/>`,
-  open: fo(T, `<path d="M2.5 5.5h7l2 2h10v13h-19z"/>`) + `<path d="M2.5 10.5h19"/>`,
-  // Pick up where you left off: a page with a bookmark ribbon in it.
-  resume: fo(T, `<path d="${PAGE}"/>`) + `<path d="${FOLD}"/>` + fo(A, `<path d="M8 2.5h4.5v9l-2.25-2-2.25 2z"/>`) + `<path d="M8 15h7.5M8 18h5" ${THIN}/>`,
-  save: fo(T, `<path d="M4 3.5h13l3 3v14H4z"/>`) + `<path d="M7.5 3.5V8h8V3.5"/><rect x="7" y="13" width="10" height="7.5"/>`,
-  saveas: `<path d="M3 6h10l3 3v12H3z"/><path d="M6 6v3.5h6V6"/><rect x="5.5" y="14" width="8" height="7"/>` + fo(A, `<path d="M14.5 13.5l-.6-2.6 6-6 2.1 2.1-6 6z"/>`),
-  // Bring in a pattern: a sheet with an arrow coming in from the left.
-  import: `<path d="M8 2.5h8l4 4v15H8z"/><path d="M16 2.5v4h4"/>` + `<path d="M2 13.5h10.5"/>` + fo(L, `<path d="M10 10.5l3.5 3-3.5 3z"/>`),
-  // Export: a sheet with an arrow going out to the right.
-  export: `<path d="M3 2.5h8l4 4v15H3z"/><path d="M11 2.5v4h4"/>` + `<path d="M9 13.5h10.5"/>` + fo(L, `<path d="M18.5 10.5l3.5 3-3.5 3z"/>`),
-  print: `<path d="M7 9V3h10v6"/>` + fo(T, `<path d="M3 9h18v8H3z"/>`) + fo(T, `<path d="M7 14h10v7.5H7z"/>`) + `<path d="M9 16.5h6v3H9z" ${STITCH}/>`,
-  paper: fo(T, `<path d="M6 3h12v18H6z"/>`) + `<path d="M6 6.5h3M6 10h2M6 13.5h3M6 17h2"/>`,
-  pdf: `<path d="${PAGE}"/><path d="${FOLD}"/>` + fo(T, `<path d="M7.5 9h4v4.5h-4zM12.5 9h4v4.5h-4zM7.5 14.5h4V19h-4zM12.5 14.5h4V19h-4z"/>`),
-  svg: `<path d="${PAGE}"/><path d="${FOLD}"/><path d="M8 18c.5-5 7.5-5 8 0"/>` + fo(L, `<path d="M6.8 16.8h2.4v2.4H6.8zM14.8 16.8h2.4v2.4h-2.4zM10.8 11.3h2.4v2.4h-2.4z"/>`),
-  laser: fo(T, `<rect x="7" y="2" width="10" height="6"/>`) + `<path d="M10 8h4l-1 2.5h-2z"/><path class="s-a" d="M12 10.5V18"/><path d="M2.5 19.5h7.5M14 19.5h7.5"/>`,
-  dxf: fo(T, `<path d="M3 15l9 4 9-4-9-4z"/>`) + `<path d="M3 11.5l9 4 9-4M3 8l9 4 9-4-9-4z"/>`,
-  stl: fo(T, `<path d="M3 13l9-4.5 9 4.5-9 4.5z"/>`) + `<path d="M3 13v2.5l9 4.5 9-4.5V13"/>` + dot(9, 13) + dot(12, 11.5) + dot(15, 13) + dot(12, 14.5),
-  image: fo(T, `<rect x="3" y="5" width="18" height="14"/>`) + `<path d="M3 16l5-5 4 4 3-3 6 6"/>` + dot(16, 9, 1.2),
-  image3d: `<rect x="3" y="4" width="18" height="16"/>` + fo(T, `<path d="M12 7.5l4.5 2.2v4.6L12 16.5l-4.5-2.2V9.7z"/>`) + `<path d="M7.5 9.7l4.5 2.2 4.5-2.2M12 11.9v4.6"/>`,
+  new: PAGE + p("M12 11v7M8.5 14.5h7"),
+  open: p("M3 6.8a1.5 1.5 0 011.5-1.5h4.4a1.5 1.5 0 011.1.5l1.6 1.7h7.9A1.5 1.5 0 0121 9v9.2a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 18.2z", T) + p("M3 11h18"),
+  // Pick up where you left off: a page with a bookmark in it.
+  resume: PAGE + p("M8 2.5h4v8l-2-1.8-2 1.8z", A) + p("M8.5 14h7M8.5 17.5h4.5"),
+  save: p("M5 3.5h10.6l4.9 4.9V19a1.5 1.5 0 01-1.5 1.5H5A1.5 1.5 0 013.5 19V5A1.5 1.5 0 015 3.5z", T) + p("M7.8 3.7v4.8h7V3.7M7 20.3v-6.8h10v6.8"),
+  saveas: p("M10.5 20H4.6A1.6 1.6 0 013 18.4V5.6A1.6 1.6 0 014.6 4h8.8L17.5 8v1.2", T) + p("M6.8 4.2v4.3h5.7V4.2M6.8 19.8v-6h4.4") + p("M13 20.8l.7-3.2 6-6a1.3 1.3 0 011.8 0l.7.7a1.3 1.3 0 010 1.8l-6 6z", A),
+  // Bring in and send out: an arrow into, and out of, a tray.
+  import: p("M3.5 14.5v3.8a2.2 2.2 0 002.2 2.2h12.6a2.2 2.2 0 002.2-2.2v-3.8") + p("M12 3v12M7.5 10.5L12 15l4.5-4.5", B),
+  export: p("M3.5 14.5v3.8a2.2 2.2 0 002.2 2.2h12.6a2.2 2.2 0 002.2-2.2v-3.8") + p("M12 15.5V3.5M7.5 8L12 3.5 16.5 8", B),
+  print: p("M7 8.5v-5h10v5") + p("M7 17.5H5A2.5 2.5 0 012.5 15v-4A2.5 2.5 0 015 8.5h14a2.5 2.5 0 012.5 2.5v4a2.5 2.5 0 01-2.5 2.5h-2", T) + r(7, 13.5, 10, 7.5, 0.8, H) + dot(18, 11.7, 0.9),
+  paper: PAGE + thin("M8 12h2.5M8 15h2.5M8 18h2.5"),
+  // PDF templates: a page of pattern tiles.
+  pdf: PAGE + r(8, 10.5, 8, 8, 0.8, H) + thin("M12 10.5v8M8 14.5h8"),
+  svg: PAGE + p("M8.5 18c0-7 7-.5 7-7") + r(7.2, 16.7, 2.6, 2.6, 0.5, A) + r(14.2, 9.7, 2.6, 2.6, 0.5, A),
+  laser: r(7.5, 2.5, 9, 5.5, 1.2, S) + p("M10 8h4l-1.2 3h-1.6z", S) + p("M12 11.5v7.5", B) + p("M2.5 20h7M14.5 20h7") + thin("M8.8 17l-1.3-1.2M15.2 17l1.3-1.2"),
+  // DXF: a drawing sheet with a square and a circle.
+  dxf: PAGE + r(7.8, 10.8, 5.4, 5.4, 0.4) + o(13.7, 15.8, 2.8),
+  // STL: a solid made of triangles.
+  stl: p(CUBE, T) + p(CUBE_LINES) + thin("M4 7.4l8 13.6M20 7.4L12 21M8 5.1l12 2.3M4 16.6l8-4.6 8 4.6"),
+  image: r(2.5, 4.5, 19, 15, 2, T) + p("M3 17l5-5.2a1 1 0 011.4 0l3.6 3.7 2-2a1 1 0 011.4 0l4.6 4.5") + o(16, 8.8, 1.6, A),
+  image3d: r(2.5, 3.5, 19, 17, 2) + p(SMALL_CUBE, H) + p(SMALL_LINES),
   // ---------- edit ----------
-  undo: `<path d="M5 9.5h9.5a6 6 0 010 12H9"/>` + fo(L, `<path d="M9.5 4.5L3 9.5l6.5 5z"/>`),
-  redo: `<path d="M19 9.5H9.5a6 6 0 000 12H15"/>` + fo(L, `<path d="M14.5 4.5l6.5 5-6.5 5z"/>`),
-  select: fo(T, `<path d="M6 3l12 9.5-5.2.8 3 5.6-2.6 1.4-3-5.6L6 18.5z"/>`),
-  selectall: `<rect x="2.5" y="2.5" width="19" height="19" stroke-dasharray="2.6 2"/>` + fo(T, `<path d="M8.5 7l8.5 6.5-3.6.6 2 3.8-1.9 1-2-3.8-3 2.8z"/>`),
-  cut: `<circle cx="7" cy="18" r="3"/><circle cx="17" cy="18" r="3"/><path d="M9 15.6L18.5 3M15 15.6L5.5 3"/>`,
-  copy: `<path d="M15 7V3H3v13h4"/>` + fo(T, `<rect x="8" y="7" width="13" height="14"/>`),
-  paste: fo(T, `<rect x="4.5" y="4" width="15" height="17.5"/>`) + fo(A, `<rect x="8.5" y="2.5" width="7" height="3.5"/>`) + `<path d="M8 11h8M8 15h6"/>`,
-  cancel: `<circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>`,
+  undo: p("M4 9h10.3a5.7 5.7 0 010 11.5H9M8.5 4.5L4 9l4.5 4.5"),
+  redo: p("M20 9H9.7a5.7 5.7 0 000 11.5H15M15.5 4.5L20 9l-4.5 4.5"),
+  select: p("M5.5 3.2l13 9.2-5.6.9 3 5.8-2.6 1.3-3-5.8-4 4z", T),
+  selectall: `<rect x="2.5" y="2.5" width="19" height="19" rx="2" stroke-dasharray="1.8 2.8"/>` + p("M8 6.8l9 6.4-3.9.6 2 4-1.8.9-2-4L8 17.6z", T),
+  cut: o(6.5, 17.8, 2.9) + o(17.5, 17.8, 2.9) + p("M8.3 15.5L16.8 3M15.7 15.5L7.2 3") + dot(12, 10.3, 0.7),
+  copy: p("M15.5 7.5V4.8A1.8 1.8 0 0013.7 3H4.8A1.8 1.8 0 003 4.8v8.9a1.8 1.8 0 001.8 1.8h2.7") + r(8.5, 8.5, 12.5, 12.5, 1.8, T),
+  paste: r(4.5, 4.5, 15, 17, 1.8, T) + r(8.5, 2.5, 7, 4, 1, A) + p("M8.3 11.5h7.4M8.3 15.5h5"),
+  cancel: o(12, 12, 9.2, T) + p("M8.7 8.7l6.6 6.6M15.3 8.7l-6.6 6.6"),
   // ---------- modify ----------
-  mirror: fo(T, `<path d="M3 6l7 6-7 6z"/>`) + `<path d="M21 6l-7 6 7 6z"/><path d="M12 2.5v19" stroke-dasharray="2 2"/>`,
-  flip: fo(T, `<path d="M6 3l6 7 6-7z"/>`) + `<path d="M6 21l6-7 6 7z"/><path d="M2.5 12h19" stroke-dasharray="2 2"/>`,
-  rotate: fo(T, `<rect x="7" y="10" width="10" height="10"/>`) + `<path d="M4.5 9A8 8 0 0117.5 5"/>` + fo(L, `<path d="M15.5 2l4.5 2.8-3.9 3.5z"/>`),
-  duplicate: `<rect x="3" y="3" width="12" height="12"/>` + fo(T, `<rect x="9" y="9" width="12" height="12"/>`) + `<rect x="11" y="11" width="8" height="8" ${STITCH}/>`,
-  roundcorner: fo(T, `<path d="M4 21V12a8 8 0 018-8h9v17z"/>`) + `<path class="s-a" d="M12 12L6.3 6.3"/>` + dot(12, 12),
-  dart: fo(T, `<path d="M3 4h6l3 9.5L15 4h6v16H3z"/>`) + `<path d="M12 13.5V20" stroke-dasharray="1.6 1.4"/>`,
-  merge: fo(T, `<path d="M3 4h10v6h8v10H11v-6H3z"/>`) + `<path class="s-a" d="M11 10v4h2"/>`,
-  delete: `<path d="M4 6.5h16M9 6.5V3.5h6v3"/>` + fo(T, `<path d="M6 6.5h12l-1 14.5H7z"/>`) + `<path d="M10 10.5v7M14 10.5v7"/>`,
-  // Nudge: the four arrow keys.
-  nudge: fo(T, `<rect x="8.8" y="3" width="6.4" height="6.4"/>`) + fo(T, `<rect x="1.6" y="11.5" width="6.4" height="6.4"/>`) + fo(T, `<rect x="8.8" y="11.5" width="6.4" height="6.4"/>`) + fo(T, `<rect x="16" y="11.5" width="6.4" height="6.4"/>`) +
-    fo(L, `<path d="M12 4.7l1.9 2.6h-3.8zM12 16.2l1.9-2.6h-3.8zM3.3 14.7L5.9 12.8v3.8zM20.7 14.7L18.1 12.8v3.8z"/>`) + `<path d="M1.6 21.5h20.8" ${THIN}/>`,
-  // Align: pieces moving across to meet a line.
-  align: `<path class="s-a" d="M3 2.5v19"/>` + fo(T, `<rect x="10" y="4" width="11" height="6"/>`) + fo(T, `<rect x="13" y="14" width="8" height="6"/>`) + `<path d="M10 7H6.5M13 17H6.5"/>` + fo(L, `<path d="M4 7l3-2.2v4.4zM4 17l3-2.2v4.4z"/>`),
-  alignleft: `<path d="M3.5 2.5v19"/>` + fo(T, `<rect x="6" y="5" width="13" height="5"/>`) + fo(T, `<rect x="6" y="14" width="8" height="5"/>`),
-  aligncentre: `<path d="M12 2.5v19"/>` + fo(T, `<rect x="4.5" y="5" width="15" height="5"/>`) + fo(T, `<rect x="7.5" y="14" width="9" height="5"/>`),
-  alignright: `<path d="M20.5 2.5v19"/>` + fo(T, `<rect x="5" y="5" width="13" height="5"/>`) + fo(T, `<rect x="10" y="14" width="8" height="5"/>`),
-  aligntop: `<path d="M2.5 3.5h19"/>` + fo(T, `<rect x="5" y="6" width="5" height="13"/>`) + fo(T, `<rect x="14" y="6" width="5" height="8"/>`),
-  alignmiddle: `<path d="M2.5 12h19"/>` + fo(T, `<rect x="5" y="4.5" width="5" height="15"/>`) + fo(T, `<rect x="14" y="7.5" width="5" height="9"/>`),
-  alignbottom: `<path d="M2.5 20.5h19"/>` + fo(T, `<rect x="5" y="5" width="5" height="13"/>`) + fo(T, `<rect x="14" y="10" width="5" height="8"/>`),
-  distribute: `<path d="M2.5 3v18M21.5 3v18"/>` + fo(T, `<rect x="5.5" y="7" width="3" height="10"/>`) + fo(T, `<rect x="10.5" y="7" width="3" height="10"/>`) + fo(T, `<rect x="15.5" y="7" width="3" height="10"/>`),
-  distributey: `<path d="M3 2.5h18M3 21.5h18"/>` + fo(T, `<rect x="7" y="5.5" width="10" height="3"/>`) + fo(T, `<rect x="7" y="10.5" width="10" height="3"/>`) + fo(T, `<rect x="7" y="15.5" width="10" height="3"/>`),
+  mirror: p("M9.3 5.5v13H2.8z", H) + p("M14.7 5.5v13h6.5z") + dash("M12 2.5v19"),
+  flip: p("M5.5 9.3h13V2.8z", H) + p("M5.5 14.7h13v6.5z") + dash("M2.5 12h19"),
+  rotate: r(8, 11, 10, 10, 1.4, H) + p("M4 13.5V11a7 7 0 017-7h6M14.2 1.4L17 4l-2.8 2.6"),
+  duplicate: r(2.8, 2.8, 12, 12, 1.6) + r(9.2, 9.2, 12, 12, 1.6, H) + p("M15.2 12.4v5.6M12.4 15.2H18"),
+  roundcorner: p("M3.5 20.5V13a9.5 9.5 0 019.5-9.5h7.5v17z", H) + dash("M3.5 9V3.5H9", B),
+  dart: p("M3 4.5h6l3 9.5 3-9.5h6v15.5H3z", H) + dash("M12 14v6"),
+  merge: p("M4.3 3.5h8.4A1.3 1.3 0 0114 4.8V9.5h5.7a1.3 1.3 0 011.3 1.3v8.4a1.3 1.3 0 01-1.3 1.3h-8.4a1.3 1.3 0 01-1.3-1.3v-4.7H4.3A1.3 1.3 0 013 13.2V4.8a1.3 1.3 0 011.3-1.3z", H) + `<path d="M10 14.5h4v-5h-4z" stroke-width="1.1" stroke-dasharray="1.2 1.9"/>`,
+  delete: p("M3.8 6.5h16.4M8.8 6.3V4.6a1.4 1.4 0 011.4-1.4h3.6a1.4 1.4 0 011.4 1.4v1.7") + p("M5.8 6.5h12.4l-.8 12.7a1.7 1.7 0 01-1.7 1.6H8.3a1.7 1.7 0 01-1.7-1.6z", T) + p("M10 10.5v6.3M14 10.5v6.3"),
+  // Nudge: a piece with a small step each way.
+  nudge: r(8.5, 8.5, 7, 7, 1.2, H) + p("M9.8 4.8L12 2.6l2.2 2.2M9.8 19.2l2.2 2.2 2.2-2.2M4.8 9.8L2.6 12l2.2 2.2M19.2 9.8l2.2 2.2-2.2 2.2"),
+  align: p("M3.5 2.5v19", B) + r(6.5, 5, 14, 5.5, 1.2, H) + r(6.5, 13.5, 8.5, 5.5, 1.2, H),
+  alignleft: p("M3.5 2.5v19") + r(6.5, 5, 14, 5.5, 1.2, H) + r(6.5, 13.5, 8.5, 5.5, 1.2, H),
+  aligncentre: p("M12 2.5v19") + r(4, 5, 16, 5.5, 1.2, H) + r(7, 13.5, 10, 5.5, 1.2, H),
+  alignright: p("M20.5 2.5v19") + r(3.5, 5, 14, 5.5, 1.2, H) + r(9, 13.5, 8.5, 5.5, 1.2, H),
+  aligntop: p("M2.5 3.5h19") + r(5, 6.5, 5.5, 14, 1.2, H) + r(13.5, 6.5, 5.5, 8.5, 1.2, H),
+  alignmiddle: p("M2.5 12h19") + r(5, 4, 5.5, 16, 1.2, H) + r(13.5, 7, 5.5, 10, 1.2, H),
+  alignbottom: p("M2.5 20.5h19") + r(5, 3.5, 5.5, 14, 1.2, H) + r(13.5, 9, 5.5, 8.5, 1.2, H),
+  distribute: p("M3 3v18M21 3v18") + r(6.2, 7, 4, 10, 1, H) + r(13.8, 7, 4, 10, 1, H),
+  distributey: p("M3 3h18M3 21h18") + r(7, 6.2, 10, 4, 1, H) + r(7, 13.8, 10, 4, 1, H),
   // ---------- pattern marks ----------
-  fold: fo(T, `<path d="M2 20l6-5h14l-6 5z"/>`) + `<path d="M8 15V5h14v10"/><path d="M8 15h14" stroke-dasharray="2 1.6"/>`,
-  folddir: `<path d="M3 12h18" stroke-dasharray="2.2 1.8"/>` + fo(L, `<path d="M12 2l-3 4h6zM12 22l-3-4h6z"/>`) + `<path d="M12 6v3.5M12 14.5V18"/>`,
-  measure: fo(T, `<rect x="2" y="8" width="20" height="8"/>`) + `<path d="M5 8v3.5M8 8v2M11 8v3.5M14 8v2M17 8v3.5M20 8v2"/>`,
-  snap: `<path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18" stroke-width="1.2"/>` + fo(A, `<rect x="12.6" y="6.6" width="4.8" height="4.8"/>`),
-  grid: `<path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18" stroke-width="1.2"/>`,
+  fold: p("M8.2 4.5h12.3v10H8.2z", H) + p("M8.2 14.5h12.3l-4.7 5.5H3.5z", T) + dash("M8.2 14.5h12.3", B),
+  folddir: dash("M2.5 12h19", B) + p("M12 8.5v-6M9.3 5.2L12 2.5l2.7 2.7M12 15.5v6M9.3 18.8l2.7 2.7 2.7-2.7"),
+  measure: r(1.8, 7.5, 20.4, 9, 1.2, H) + p("M5.5 7.8v3.7M12 7.8v3.7M18.5 7.8v3.7") + thin("M8.7 7.8v2.2M15.3 7.8v2.2"),
+  snap: thin("M3 9h18M3 15h18M9 3v18M15 3v18") + o(15, 9, 3, A),
+  grid: r(3, 3, 18, 18, 1.6) + thin("M3 9h18M3 15h18M9 3v18M15 3v18"),
   // Check my pattern: a stitched piece with a large tick.
-  check: fo(T, `<rect x="2.5" y="3" width="14" height="14"/>`) + `<rect x="5" y="5.5" width="9" height="9" ${STITCH}/><path class="s-a" d="M10.5 16.5l3.5 3.5 7.5-8.5" stroke-width="2.8"/>`,
+  check: r(2.8, 2.8, 15, 15, 1.6, H) + st("M5.8 5.8h9v9h-9z") + `<path class="${B}" d="M10.5 16.5l3.8 4 7.2-8.6" stroke-width="2.6"/>`,
   // ---------- sewing ----------
   // Sew: a harness needle with its thread.
-  sew: tilt(fo(T, `<path d="M10 1h4v15.5l-2 7-2-7z"/>`) + `<path d="M12 2.8v4.4" stroke-width="1.2"/><path class="s-a" d="M12 5c3.5-.5 6 1.5 6 5s-2.5 5.5-2.5 9 1.5 4.5 3 4.5"/>`),
-  // Stitch type: a pricking iron, whose teeth set the stitch.
-  prickingiron: fo(T, `<path d="M3.5 3.5h17v9h-17z"/>`) + `<path d="M3.5 6.5h17" ${THIN}/>` + fo(A, `<path d="M4.4 12.5h2.4l-.6 3.5-1.2.6zM8.6 12.5H11l-.6 3.5-1.2.6zM12.8 12.5h2.4l-.6 3.5-1.2.6zM17 12.5h2.4l-.6 3.5-1.2.6z"/>`) + fo(T, `<rect x="2" y="18" width="20" height="3.5"/>`) + `<path d="M5 18.5l1 2.5M9.2 18.5l1 2.5M13.4 18.5l1 2.5M17.6 18.5l1 2.5" stroke-width="1.3"/>`,
+  sew: tilt(p("M12 23.5l-1.7-6V2.6a1.7 1.7 0 013.4 0v14.9z", S) + thin("M12 3v3.2")) + p("M18.6 5.4c-1.5 4.6 3.6 4 2.6 7.6s-5.6 1.6-6 5c-.2 1.6.8 2.8 2.6 3", B),
+  // Stitch type: a pricking iron, whose slanted teeth set the stitch.
+  prickingiron: r(9.5, 1.8, 5, 5.7, 1.2, H) + r(4, 7.5, 16, 4, 1, S) + p("M5.2 11.5h2.2l-.5 4.2-1.2.8zM9 11.5h2.2l-.5 4.2-1.2.8zM12.8 11.5H15l-.5 4.2-1.2.8zM16.6 11.5h2.2l-.5 4.2-1.2.8z", S) + p("M5 21.8l1.3-1.7M9 21.8l1.3-1.7M13 21.8l1.3-1.7M17 21.8l1.3-1.7", B),
   // A stitching chisel: a striking cap and long flat prongs.
-  stitchingchisel: fo(T, `<rect x="8.5" y="1.5" width="7" height="3"/>`) + fo(T, `<rect x="10.5" y="4.5" width="3" height="3"/>`) + fo(T, `<rect x="4" y="7.5" width="16" height="4"/>`) + fo(A, `<path d="M5 11.5h2.4v6.5l-1.2 1.5-1.2-1.5zM9.2 11.5h2.4v6.5l-1.2 1.5-1.2-1.5zM13.4 11.5h2.4v6.5l-1.2 1.5-1.2-1.5zM17.6 11.5H20v6.5l-1.2 1.5-1.2-1.5z"/>`) + `<path d="M2 21.5h20"/>`,
-  seams: fo(T, `<path d="M2 4h7v16H2z"/>`) + fo(T, `<path d="M15 4h7v16h-7z"/>`) + `<path d="M9 8h6M9 12h6M9 16h6" stroke-dasharray="1.6 1.4"/>`,
-  edgetoedge: fo(T, `<path d="M2 7h9.2v10H2z"/>`) + fo(T, `<path d="M12.8 7H22v10h-9.2z"/>`) + `<path d="M9 9.5l6 5M15 9.5l-6 5" stroke-width="1.3"/>`,
-  turned: fo(T, `<path d="M3 6h11a6 6 0 010 12H3v-3h11a3 3 0 000-6H3z"/>`) + `<path d="M5 7.5h9M5 16.5h9" stroke-dasharray="1.6 1.4" stroke-width="1.2"/>`,
-  construction: fo(T, `<path d="M3 14h18v5H3z"/>`) + `<path d="M12 4v10" stroke-dasharray="2 2"/>`,
-  // Glue pot: a jar of cement with its brush standing in it.
-  glue: fo(T, `<path d="M4.5 10.5h12v11h-12z"/>`) + `<path d="M3.5 10.5h14M4.5 14h12" ${THIN}/><path d="M12.5 10l7.5-7.5"/>` + fo(A, `<path d="M10 9.2l2.6-2.6 2.2 2.2-1.6 3.7z"/>`),
-  stitches: `<path d="M2.5 16h19"/>` + fo(A, `<path d="M4 12.5l3.2-3 1.4 1.4-3.2 3zM10 12.5l3.2-3 1.4 1.4-3.2 3zM16 12.5l3.2-3 1.4 1.4-3.2 3z"/>`),
+  stitchingchisel: r(9.8, 1.8, 4.4, 5.2, 1, S) + r(4, 7, 16, 4, 1, A) + p("M5 11h2.4v8.5l-1.2 2-1.2-2zM10.8 11h2.4v8.5l-1.2 2-1.2-2zM16.6 11H19v8.5l-1.2 2-1.2-2z", S),
+  seams: r(2.5, 4, 7.5, 16, 1.2, H) + r(14, 4, 7.5, 16, 1.2, H) + p("M7.2 8h9.6M7.2 12h9.6M7.2 16h9.6", B),
+  edgetoedge: p("M12 5.5H4A1.5 1.5 0 002.5 7v10A1.5 1.5 0 004 18.5h8z", H) + p("M12 5.5h8A1.5 1.5 0 0121.5 7v10a1.5 1.5 0 01-1.5 1.5h-8z", H) + p("M9 9l6 6M15 9l-6 6", B),
+  turned: p("M3 5.5h11.5a6.5 6.5 0 010 13H3v-3.8h11.5a2.7 2.7 0 000-5.4H3z", H) + st("M5 16.6h9"),
+  // Construction: two layers overlapped and sewn through.
+  construction: r(2.5, 13, 13.5, 4, 1, H) + r(8, 9, 13.5, 4, 1, H) + dash("M12 4.5v17", B),
+  // Glue: a bottle of cement.
+  glue: p("M8.2 10h7.6l1.7 2.6V20a1.6 1.6 0 01-1.6 1.6H8.1A1.6 1.6 0 016.5 20v-7.4z", T) + p("M9.7 10l1.3-6.5h2l1.3 6.5z", A) + p("M6.5 14.5h11M6.5 18.2h11"),
+  stitches: r(2.5, 6, 19, 12, 1.6, H) + `<path class="${B}" d="M5.6 13.6l2.8-3.2M10.6 13.6l2.8-3.2M15.6 13.6l2.8-3.2" stroke-width="2.2"/>`,
   // ---------- hardware ----------
-  // Set hardware: a buckle on a strap end.
-  hardware: fo(T, `<path d="M9 8.5h13v7H9z"/>`) + fo(A, `<path fill-rule="evenodd" d="M12.5 4H7.5a5 5 0 00-5 5v6a5 5 0 005 5h5zM9.8 6.8H7.6a2.3 2.3 0 00-2.3 2.3v5.8a2.3 2.3 0 002.3 2.3h2.2z"/>`) + `<path d="M4 12h11"/>` + dot(18.5, 12, 1.1),
+  // Set hardware: a buckle on a strap.
+  hardware: p("M10 8h9a2.5 2.5 0 012.5 2.5v3A2.5 2.5 0 0119 16h-9z", H) + `<rect class="${B}" x="3" y="4.5" width="10" height="15" rx="3.4" stroke-width="2.4"/>` + p("M3.2 12h11.6") + dot(18.2, 12, 1),
   // A rivet, side on: cap, post and back.
-  rivet: fo(A, `<path d="M4.5 10a7.5 4.5 0 0115 0z"/>`) + `<path d="M10.5 10v7.5h3V10"/>` + fo(A, `<path d="M6 17.5h12V20H6z"/>`),
-  // Hardware metal: the same rivet cap in three finishes.
-  metal: fo(L, `<path d="M1.5 15a3.5 3.5 0 017 0z"/>`) + fo(A, `<path d="M8.5 15a3.5 3.5 0 017 0z"/>`) + fo(T, `<path d="M15.5 15a3.5 3.5 0 017 0z"/>`) + `<path d="M1.5 18.5h21"/>`,
+  rivet: p("M3.8 10.5C4.6 6.6 7.9 4.5 12 4.5s7.4 2.1 8.2 6z", A) + p("M10 10.5h4v6h-4z", S) + r(5.5, 16.5, 13, 3.2, 1.2, A),
+  // Hardware metal: one stud in three finishes.
+  metal: o(12, 7.2, 4.2, A) + o(7, 15.8, 4.2, S) + o(17, 15.8, 4.2, H),
   // ---------- leather tools ----------
-  // Round drive punch over the leather.
-  punch: fo(T, `<path d="M9 2h6v9H9z"/>`) + `<path d="M9 11l1.5 4h3l1.5-4"/>` + fo(A, `<rect x="10.5" y="15" width="3" height="3"/>`) + `<path d="M2 20.5h7.5M14.5 20.5H22"/>`,
-  // Swivel knife: yoke, knurled barrel and angled blade, cutting the leather.
-  swivelknife: `<path d="M7 6.5c0-2.6 2.2-4 5-4s5 1.4 5 4"/>` + fo(T, `<rect x="10" y="4.5" width="4" height="11"/>`) + `<path d="M10 8h4M10 10.5h4M10 13h4" stroke-width="1.1"/>` + fo(A, `<path d="M10.5 15.5h3v2.5l-3 3.5z"/>`) + `<path d="M2.5 21.5h6.5M15 21.5h6.5"/>`,
-  // Surface work: a stamp with a patterned face, struck onto the leather.
-  stamp: shaft(2, 14.5) + fo(A, `<rect x="8" y="14.5" width="8" height="4"/>`) + `<path d="M2.5 21.5h19"/>`,
+  // Round drive punch over the leather, and the hole it cuts.
+  punch: r(9.3, 1.8, 5.4, 8.2, 1.4, H) + p("M9.8 10h4.4l-.7 6.5h-3z", S) + p("M2.5 20h6.8M14.7 20h6.8") + r(10.2, 19, 3.6, 2.4, 0.6, A),
+  // Swivel knife: yoke, knurled barrel and angled blade.
+  swivelknife: p("M7.5 5.2c.4-2 2.2-3 4.5-3s4.1 1 4.5 3") + r(9.8, 4.6, 4.4, 10.4, 1, S) + thin("M9.8 7.6h4.4M9.8 9.8h4.4M9.8 12h4.4") + p("M10.2 15h3.6v3.2l-3.6 3.6z", A),
+  // Surface work: a stamp struck onto the leather.
+  stamp: shaft(10.2, 2, 10.5) + p("M10.2 12.5h3.6l2.7 3.5v2.3h-9V16z", A) + p("M3 21.5h18"),
   // Beveler: a stamp with a sloped face, walked beside a cut.
-  beveler: shaft(2, 14) + fo(A, `<path d="M9 14h6v4L9 21z"/>`) + `<path d="M2.5 21.5h5M12 21.5h9.5M16.5 21.5v-3"/>`,
+  beveler: shaft(10.2, 2, 11) + p("M8.8 13h6.4v3.4l-6.4 4z", A) + p("M3 21.5h4M12.5 21.5H21"),
   // Letter stamps: a stamp and the letter it struck.
-  letterstamp: `<g transform="translate(4 0)">${shaft(2, 12)}</g>` + fo(A, `<rect x="13" y="12" width="7.5" height="3.5"/>`) + `<path d="M2.5 21.5l3.5-10 3.5 10M4 17.5h4"/>`,
-  // Tooling (decorate): a mallet striking a stamp.
-  tooling: fo(T, `<rect x="7" y="12.2" width="3" height="6.8"/>`) + fo(A, `<rect x="6" y="19" width="5" height="1.6"/>`) + `<path d="M2.5 21.5h19"/>` +
-    `<g transform="rotate(-45 13 8.5)">${fo(T, `<rect x="11.8" y="11" width="2.4" height="8.5"/>`)}${fo(T, `<rect x="8" y="6" width="10" height="5"/>`)}${fo(L, `<rect x="8" y="6" width="1.8" height="5"/>`)}</g>`,
-  // Rawhide mallet.
-  mallet: fo(T, `<rect x="10.5" y="10" width="3" height="12"/>`) + fo(T, `<rect x="4" y="3" width="16" height="7"/>`) + fo(A, `<rect x="4" y="3" width="3" height="7"/>`) + fo(A, `<rect x="17" y="3" width="3" height="7"/>`),
+  letterstamp: r(15, 2, 4, 8, 0.8, S) + r(12.8, 10, 8.4, 4.2, 1, A) + p("M2.5 21L7 9.5 11.5 21M4.1 17h5.8M14 21h6"),
+  // Tooling: a scroll carved in leather.
+  tooling: PANEL + p("M7 18c0-6.5 2.7-11.2 7.6-11.2 3.1 0 3.6 4.2.7 4.6-2 .2-2.4-2.2-.8-2.7M8.2 12.6c3.6-.4 6.6 1.2 7.4 4.6", B),
+  mallet: r(10.4, 9.5, 3.2, 12, 1.2, H) + r(3.5, 2.5, 17, 7.5, 2, H) + p("M7.3 2.7v7.1M16.7 2.7v7.1", B),
   // Hand tools with wooden handles, turned like a pencil.
-  awl: tilt(HANDLE + `<path class="s-a" d="M12 13.6V21"/>` + fo(A, `<path d="M10.9 21h2.2L12 24z"/>`)),
-  creaser: tilt(HANDLE + `<path d="M12 13.6V19"/>` + fo(A, `<path d="M10 19h4v4.5h-1.3v-2.7h-1.4v2.7H10z"/>`)),
-  skiving: tilt(fo(T, `<path d="M9.5 0h5v10h-5z"/>`) + fo(A, `<path d="M9.5 10h5v9l-5 4.5z"/>`)),
-  edgebeveler: `<g transform="rotate(45 12 12) translate(0 -5)">${HANDLE}<path d="M12 13.6v4.5"/>${fo(A, `<path d="M10.4 18h3.2v2.2c0 1-.7 1.8-1.6 2.3-.9-.5-1.6-1.3-1.6-2.3z"/>`)}</g>` +
-    fo(T, `<path d="M2 17h5l3 3v2H2z"/>`) + `<path class="s-a" d="M7 17l3 3"/>`,
+  awl: tilt(HANDLE + p("M11 13h2l-1 10z", S)),
+  creaser: tilt(HANDLE + p("M12 13v4M9.8 23v-3.8a2.2 2.2 0 014.4 0V23")),
+  skiving: tilt(r(9.2, 0.8, 5.6, 10.2, 1.6, H) + p("M9.2 11h5.6v7.2L9.2 23z", S)),
+  edgebeveler: tilt(HANDLE + p("M12 13v4") + p("M9.6 17h4.8v3.4L12 23l-2.4-2.6z", S)),
   // Round (head) knife: a half-moon blade under a short handle.
-  roundknife: fo(T, `<rect x="10.2" y="2" width="3.6" height="8"/>`) + `<path d="M12 10v3"/>` + fo(A, `<path d="M3 13.5c4 1.6 14 1.6 18 0 0 4.6-4 8-9 8s-9-3.4-9-8z"/>`),
-  // Strap cutter: a wooden bar with a blade, cutting a strap from the side of a hide.
-  strapcutter: fo(T, `<rect x="6" y="14" width="16" height="4"/>`) + fo(T, `<rect x="2" y="4" width="20" height="4"/>`) + `<path d="M9 4v1.8M12 4v1.8M15 4v1.8M18 4v1.8" ${THIN}/>` + fo(T, `<rect x="2" y="8" width="4" height="10"/>`) + fo(A, `<path d="M15.5 8h2.5v8l-1.25 2.5-1.25-2.5z"/>`) + `<path d="M2 21.5h20"/>`,
-  // Wing divider: two legs, a hinge, and the wing with its locking screw.
-  wingdivider: `<path d="M12 5L5.5 22M12 5l6.5 17"/><path d="M7.4 16c3-1.3 6.2-1.3 9.2 0"/>` + fo(A, `<circle cx="12" cy="4" r="2.5"/>`) + dot(15.6, 15.4, 1.1),
+  roundknife: r(10.2, 1.8, 3.6, 9.4, 1.5, H) + p("M2.8 12.2c5.6 1.8 12.8 1.8 18.4 0 .5 5.4-3.9 9.4-9.2 9.4s-9.7-4-9.2-9.4z", S),
+  // Strap cutter: a wooden beam and handle with a blade.
+  strapcutter: r(2, 4.5, 20, 4.5, 1.2, H) + p("M3.8 9h4.7v9.6a2.35 2.35 0 01-4.7 0z", H) + p("M15 9h3.6v6.5L15 18.8z", S) + thin("M11 4.8v1.8M14 4.8v1.8M17 4.8v1.8"),
+  // Wing divider: two legs, a hinge, and the wing.
+  wingdivider: p("M10.9 6.4L5.5 21.5M13.1 6.4l5.4 15.1") + p("M7.6 15.4c2.9-1.6 5.9-1.6 8.8 0", B) + o(12, 4.4, 2.4, A),
   // Rivet setter: a cupped rod over a rivet cap in the leather.
-  rivetsetter: fo(T, `<path d="M10 2h4v13.5c-.6-.8-1.3-1.2-2-1.2s-1.4.4-2 1.2z"/>`) + fo(T, `<rect x="2.5" y="18.5" width="19" height="3.5"/>`) + fo(A, `<path d="M8.5 18.5a3.5 2.6 0 017 0z"/>`),
-  // Snap setter: a rod over a snap cap, the leather on a dark anvil.
-  snapsetter: fo(T, `<path d="M10 2h4v12.5c-.6-.8-1.3-1.2-2-1.2s-1.4.4-2 1.2z"/>`) + fo(A, `<path d="M7 17.5a5 3 0 0110 0z"/>`) + `<path d="M3 17.5h18"/>` + fo(L, `<rect x="5" y="19.5" width="14" height="2.5"/>`),
+  rivetsetter: p("M9.6 2h4.8v10.6c-1.4-1-3.4-1-4.8 0z", S) + p("M7.4 18c.4-2.1 2.3-3.2 4.6-3.2s4.2 1.1 4.6 3.2z", A) + r(2.8, 18, 18.4, 3.6, 1, H),
+  // Snap setter: a rod, a snap cap in the leather, and an anvil.
+  snapsetter: r(9.6, 2, 4.8, 9.5, 1, S) + r(7.8, 13, 8.4, 2.8, 1.2, A) + r(2.8, 15.8, 18.4, 2.6, 0.8, H) + p("M6.5 18.4h11v3.1h-11z", S),
   // Edge slicker (burnisher): a turned wooden spindle with grooves.
-  burnisher: tilt(fo(T, `<path d="M8.5 1h7v4l-1.5 1.5 1.5 1.5v3.5l-2 2 2 2v3L12 23l-3.5-4.5v-3l2-2-2-2V8l1.5-1.5L8.5 5z"/>`)),
+  burnisher: tilt(p("M9 1h6v4.6l-1.6 1.7L15 9v3.4l-1.6 1.7L15 15.8v3L12 23l-3-4.2v-3l1.6-1.7L9 12.4V9l1.6-1.7L9 5.6z", H)),
   // ---------- tooling designs (what the finished leather looks like) ----------
-  "design-border": fo(T, `<rect x="2.5" y="4" width="19" height="16"/>`) + `<rect x="5" y="6.5" width="14" height="11" ${THIN}/>` + `<rect class="s-a" x="7.5" y="9" width="9" height="6" stroke-dasharray="1.5 1.5"/>`,
-  "design-basketweave": fo(T, `<rect x="3" y="3" width="18" height="18"/>`) + `<path d="M5 6h5M5 9h5M14 5v5M17 5v5M6 14v5M9 14v5M14 15h5M14 18h5" ${THIN}/><path d="M12 3v18M3 12h18"/>`,
-  "design-floral": `<path d="M12 2.5c2.5 2 2.5 5.5 0 7.5-2.5-2-2.5-5.5 0-7.5zM21.5 12c-2 2.5-5.5 2.5-7.5 0 2-2.5 5.5-2.5 7.5 0zM12 21.5c-2.5-2-2.5-5.5 0-7.5 2.5 2 2.5 5.5 0 7.5zM2.5 12c2-2.5 5.5-2.5 7.5 0-2 2.5-5.5 2.5-7.5 0z"/><path d="M5.3 5.3c3 .3 5.2 2.5 5 5-2.5.2-4.7-2-5-5zM18.7 5.3c-.3 3-2.5 5.2-5 5-.2-2.5 2-4.7 5-5zM18.7 18.7c-3-.3-5.2-2.5-5-5 2.5-.2 4.7 2 5 5zM5.3 18.7c.3-3 2.5-5.2 5-5 .2 2.5-2 4.7-5 5z" ${THIN}/>` + fo(A, `<circle cx="12" cy="12" r="2"/>`),
-  "design-corner": fo(T, `<path d="M2.5 21.5v-19h19v19z"/>`) + `<path class="s-a" d="M5.5 16.5c0-6 5-11 11-11"/><path d="M5.5 21.5V5.5h16" ${THIN}/>` + fo(A, `<path d="M8.5 6l2.5 2.5-2.5 2.5L6 8.5z"/>`),
-  "design-checkerboard": `<rect x="3" y="3" width="18" height="18"/>` + fo(A, `<path d="M3 3h4.5v4.5H3zM12 3h4.5v4.5H12zM7.5 7.5H12V12H7.5zM16.5 7.5H21V12h-4.5zM3 12h4.5v4.5H3zM12 12h4.5v4.5H12zM7.5 16.5H12V21H7.5zM16.5 16.5H21V21h-4.5z"/>`),
-  "design-diamond": fo(T, `<rect x="3" y="3" width="18" height="18"/>`) + `<path d="M3 9l6-6M3 15L15 3M3 21L21 3M9 21L21 9M15 21l6-6M3 3l18 18M3 9l12 12M9 3l12 12M3 15l6 6M15 3l6 6" ${THIN}/>` + fo(A, `<path d="M9 9l3-3 3 3-3 3z"/>`),
-  "design-monogram": fo(T, `<path d="M5 3.5h14l2.5 2.5v12L19 20.5H5L2.5 18V6z"/>`) + `<path d="M5 17l3-10 3 10M6.1 13.5h3.8M14 7h3.2a2.5 2.5 0 010 5H14zM14 12h3.6a2.5 2.5 0 010 5H14z" class="s-a" stroke-width="1.8"/>`,
-  "design-heart": fo(A, `<path d="M12 20C5 15 3 11.5 3 8.5a4.5 4.5 0 019-1.5 4.5 4.5 0 019 1.5c0 3-2 6.5-9 11.5z"/>`),
-  "design-fawn": fo(T, `<path d="M7.5 9c1-2 8-2 9 0 .8 3-1 9-4.5 11.5C8.5 18 6.7 12 7.5 9z"/>`) + `<path d="M8 8.5C5 8.5 3 6.5 2.5 3.5 5.5 3.5 8.5 5 9.5 7.5M16 8.5c3 0 5-2 5.5-5-3 0-6 1.5-7 4M9.8 12.5v.8M14.2 12.5v.8"/>` + fo(A, `<path d="M12 18l-1.5-1.5a1 1 0 011.5-1.2 1 1 0 011.5 1.2z"/>`),
+  "design-border": PANEL + `<rect class="${B}" x="6.5" y="6.5" width="11" height="11" rx="1"/>` + thin("M9.5 9.5h5v5h-5z"),
+  "design-basketweave": PANEL + p("M12 3v18M3 12h18") + thin("M5.6 6.2h4M5.6 8.8h4M14.7 5.5v4M17.3 5.5v4M6.7 14.5v4M9.3 14.5v4M14.4 15.2h4M14.4 17.8h4"),
+  "design-floral": [0, 60, 120, 180, 240, 300].map((a) => `<ellipse class="${H}" cx="12" cy="6.3" rx="2.7" ry="3.9" transform="rotate(${a} 12 12)"/>`).join("") + o(12, 12, 2.4, A),
+  "design-corner": PANEL + p("M6.5 17.5c0-6.5 4.5-11 11-11M6.5 12.5c1.6-3.4 2.6-4.4 6-6", B) + o(7.6, 7.6, 1.6, A),
+  "design-checkerboard": PANEL + p("M3.8 3.8H9V9H3.8zM15 3.8h5.2V9H15zM9 9h6v6H9zM3.8 15H9v5.2H3.8zM15 15h5.2v5.2H15z", A),
+  "design-diamond": PANEL + p("M12 3l9 9-9 9-9-9z") + thin("M7.5 7.5l9 9M16.5 7.5l-9 9") + p("M12 9.6l2.4 2.4-2.4 2.4L9.6 12z", A),
+  "design-monogram": o(12, 12, 9.5, H) + p("M8.8 7.5v9M15.2 7.5v9M8.8 12h6.4M7.5 7.5h2.6M13.9 7.5h2.6M7.5 16.5h2.6M13.9 16.5h2.6", B),
+  "design-heart": p("M12 20.5C5.2 15.8 2.8 12.4 2.8 8.9A4.9 4.9 0 0112 6.6a4.9 4.9 0 019.2 2.3c0 3.5-2.4 6.9-9.2 11.6z", A),
+  "design-fawn": p("M8.4 9.6C5.2 9.8 2.8 7.4 2.4 4c3.4-.1 6.2 1.4 7.2 4.3zM15.6 9.6c3.2.2 5.6-2.2 6-5.6-3.4-.1-6.2 1.4-7.2 4.3z", H) + p("M8 9.4c1.2-2.2 6.8-2.2 8 0 1.1 3.2-1.1 9-4 11.5-2.9-2.5-5.1-8.3-4-11.5z", H) + dot(9.9, 13, 0.9) + dot(14.1, 13, 0.9) + `<ellipse class="${L}" cx="12" cy="18.6" rx="1.3" ry=".9"/>`,
   // ---------- simulate ----------
   // Simulate: the 3D piece with a play mark.
-  simulate: fo(T, `<path d="M10 2l7 3.9v7.8L10 17.6l-7-3.9V5.9z"/>`) + `<path d="M3 5.9l7 3.9 7-3.9M10 9.8v7.8"/>` + fo(A, `<path d="M14 12.5l8 5-8 5z"/>`),
-  pause: fo(L, `<rect x="6" y="4" width="4" height="16"/>`) + fo(L, `<rect x="14" y="4" width="4" height="16"/>`),
-  // See it in 3D: a solid cube.
-  see3d: fo(T, `<path d="${CUBE}"/>`) + `<path d="${CUBE_LINES}"/>`,
-  reset: `<path d="M4.5 13A7.5 7.5 0 1012 5.5H8"/>` + fo(L, `<path d="M9.5 1.5L5 5.5l4.5 4z"/>`) + fo(T, `<rect x="9.5" y="10.5" width="5" height="5"/>`),
-  // Rebuild from pattern: a flat piece, an arrow, the 3D shape.
-  rebuild: fo(T, `<rect x="2" y="13.5" width="9" height="8"/>`) + `<path d="M6.5 13.5V9a4 4 0 014-4H13"/>` + fo(L, `<path d="M12.5 2l3.5 3-3.5 3z"/>`) +
-    fo(T, `<path d="M18 9.5l4 2.2v4.6L18 18.5l-4-2.2v-4.6z"/>`) + `<path d="M14 11.7l4 2.2 4-2.2M18 13.9v4.6"/>`,
-  pull: fo(T, `<rect x="3" y="9" width="11" height="12"/>`) + `<path d="M14 9l6-6"/><path d="M15 3h5v5"/>`,
-  // Pick it up: leather lifted by one point, clear of the floor.
-  lift: fo(T, `<path d="M3 12.5l9-3 9 3-9 3z"/>`) + `<path d="M12 9.5V4"/>` + fo(L, `<path d="M12 1l-2.8 3.4h5.6z"/>`) + `<path d="M3 21.5h18"/><path d="M6.5 18.5h11" ${THIN} stroke-dasharray="1.5 1.5"/>`,
+  simulate: p("M10 2.2l7 4v3.3L12.5 12v7.2l-2.5 1.4-7-4V6.2z", H) + p("M3 6.2l7 4 7-4M10 10.2v10.2") + p("M14.5 12.6v8.2a.7.7 0 001.1.6l6-4.1a.7.7 0 000-1.2l-6-4.1a.7.7 0 00-1.1.6z", A),
+  pause: r(6, 4.5, 3.6, 15, 1.2, L) + r(14.4, 4.5, 3.6, 15, 1.2, L),
+  see3d: p(CUBE, H) + p(CUBE_LINES),
+  reset: p("M4.2 4v5.5h5.5M4.6 9.3A8.2 8.2 0 1112 20.2a8.2 8.2 0 01-7.7-5.4"),
+  // Rebuild from the pattern: round again.
+  rebuild: p("M20.2 10.5A8.4 8.4 0 005.2 7M3.8 13.5a8.4 8.4 0 0015 3.5M4.8 3v4.3h4.3M19.2 21v-4.3h-4.3") + r(9.2, 9.2, 5.6, 5.6, 1, H),
+  pull: r(2.8, 9.5, 11.7, 11.7, 1.6, H) + p("M11.5 12.5l9-9M14.5 3.3h6.2v6.2", B),
+  // Pick it up: leather lifted clear of the floor.
+  lift: p("M2.8 14.2l9.2-3.6 9.2 3.6-9.2 3.6z", H) + p("M12 10V2.8M9 5.6l3-2.8 3 2.8", B) + dash("M4 21.5h16"),
   // Put it down: leather settled flat on the floor.
-  settle: `<path d="M12 2v6"/>` + fo(L, `<path d="M12 11.5L9.2 8h5.6z"/>`) + fo(T, `<path d="M3 17.5l9-3 9 3-9 3z"/>`) + `<path d="M1.5 21.5h21"/>`,
-  pin: fo(A, `<path d="M8 2.5h8v2.2H8z"/>`) + fo(A, `<path d="M9.5 4.7h5l-.6 5.3 2.6 2.7h-9l2.6-2.7z"/>`) + `<path d="M12 12.7V22"/>`,
-  weight: `<path d="M8.5 9.5V7a3.5 3.5 0 017 0v2.5"/>` + fo(T, `<circle cx="12" cy="15" r="6.5"/>`) + `<path d="M7.5 21.5h9"/>`,
+  settle: p("M12 2.5v7M9 6.9l3 2.8 3-2.8", B) + p("M2.8 15.8l9.2-3.6 9.2 3.6-9.2 3.6z", H) + p("M2.5 21.8h19"),
+  pin: p("M8.3 2.8h7.4l-.8 1.7v4.7l2.8 3.6H6.3l2.8-3.6V4.5z", A) + p("M12 12.8v9"),
+  weight: p("M9.3 8.8L8.2 6.6A2.6 2.6 0 0110.5 3h3a2.6 2.6 0 012.3 3.6l-1.1 2.2") + p("M7.6 8.8h8.8l2.9 9.9a1.8 1.8 0 01-1.7 2.3H6.4a1.8 1.8 0 01-1.7-2.3z", S),
   // Drop object: the things it can drop (a bottle, a phone).
-  object: fo(T, `<path d="M5 2.5h3v3.5l1.8 2.2v13.3H3.2V8.2L5 6z"/>`) + `<path d="M3.2 12h6.6M3.2 17h6.6" ${THIN}/>` + fo(T, `<rect x="12.5" y="6.5" width="8.5" height="15" rx="1"/>`) + `<path d="M15 19h3.5" ${THIN}/>`,
-  drop: fo(T, `<rect x="7" y="2.5" width="10" height="6.5"/>`) + `<path d="M12 11v7"/>` + fo(L, `<path d="M8.5 15.5h7L12 19.5z"/>`) + `<path d="M2.5 21.5h19"/>`,
-  props: fo(T, `<path d="M2.5 8h19v3.5h-19z"/>`) + `<path d="M5 11.5V21M19 11.5V21"/>`,
-  stress: `<rect class="${T}" x="3" y="4" width="6" height="16" style="fill-opacity:.1"/><rect class="${T}" x="9" y="4" width="6" height="16" style="fill-opacity:.32"/><rect class="${A}" x="15" y="4" width="6" height="16"/><rect x="3" y="4" width="18" height="16"/><path d="M9 4v16M15 4v16"/>`,
-  foldangle: fo(T, `<path d="M2.5 19.5h10l6-12.5z"/>`) + `<path class="s-a" d="M7.5 19.5a5 5 0 012.4-4.3"/>`,
+  object: p("M5 2.5h3.2v3.2L10 8.4v11.4a1.7 1.7 0 01-1.7 1.7H4.9a1.7 1.7 0 01-1.7-1.7V8.4L5 5.7z", S) + p("M3.2 12.5H10") + r(13, 6.5, 8, 15, 1.8, T) + p("M16 18.6h2"),
+  drop: r(7, 2.5, 10, 7.5, 1.4, H) + p("M12 12.5v5.8M9 15.6l3 2.9 3-2.9", B) + p("M2.5 21.5h19"),
+  props: r(2.5, 6.5, 19, 4, 1.2, H) + p("M5.5 10.5V20.5M18.5 10.5V20.5"),
+  stress: `<path class="${T}" d="M3 6a2 2 0 012-2h4v16H5a2 2 0 01-2-2z"/><path class="${H}" d="M9 4h6v16H9z"/><path class="${A}" d="M15 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4z"/>`,
+  foldangle: r(3, 16.6, 18, 3.6, 1.2, H) + `<g transform="rotate(-52 4.5 16.6)">${r(4.5, 13, 15.5, 3.6, 1.2, H)}</g>` + p("M18.5 13.5a11 11 0 00-3.6-6", B),
   // Leathers: a whole hide (the shape every leatherworker buys).
-  fabric: fo(T, `<path d="${HIDE}"/>`),
+  fabric: p(HIDE, H),
   // Fabric test: a strip of leather draped over a rod.
-  fabrictest: fo(T, `<path d="M3.5 21.5c0-8.5 4-13.5 8.5-13.5s8.5 5 8.5 13.5h-3c0-6-2.5-9.5-5.5-9.5s-5.5 3.5-5.5 9.5z"/>`) + fo(A, `<circle cx="12" cy="6" r="2.6"/>`),
+  fabrictest: p("M3.2 21.5C3.2 11.5 7 7.8 12 7.8s8.8 3.7 8.8 13.7h-3.6c0-7-2.2-10-5.2-10s-5.2 3-5.2 10z", H) + o(12, 5.4, 2.6, A),
   // How many can I make: pieces laid out on a hide.
-  hidelayout: fo(T, `<path d="${HIDE}"/>`) + `<path class="s-a" d="M6.5 6.5h5v10h-5zM13.5 9h4.5v8.5h-4.5z" stroke-width="1.5"/>`,
+  hidelayout: p(HIDE, H) + p("M7.3 8h4v7.5h-4zM13.6 8h3v3.6h-3zM13.6 14h3", B),
   // ---------- view ----------
-  fit: `<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>` + fo(T, `<rect x="8" y="8" width="8" height="8"/>`),
-  home: fo(T, `<path d="M4 11l8-7 8 7v9.5H4z"/>`) + `<path d="M10 20.5V15h4v5.5"/>`,
-  orbit: `<ellipse cx="12" cy="12" rx="9.5" ry="4"/>` + fo(L, `<path d="M18 4.6l3.8 2.6-4.5 1.3z"/>`) + fo(T, `<circle cx="12" cy="12" r="2.6"/>`),
-  pan: `<path d="M12 2v20M2 12h20"/>` + fo(L, `<path d="M12 1l-2.5 3h5zM12 23l-2.5-3h5zM1 12l3-2.5v5zM23 12l-3-2.5v5z"/>`) + fo(T, `<rect x="9" y="9" width="6" height="6"/>`),
-  move: `<path d="M12 4v16M4 12h16"/>` + fo(L, `<path d="M12 1.5l-3 3.5h6zM12 22.5l-3-3.5h6zM1.5 12l3.5-3v6zM22.5 12l-3.5-3v6z"/>`),
-  zoomin: fo(T, `<circle cx="10" cy="10" r="6.5"/>`) + `<path d="M15 15l6 6" stroke-width="2.4"/><path d="M7 10h6M10 7v6"/>`,
-  zoomout: fo(T, `<circle cx="10" cy="10" r="6.5"/>`) + `<path d="M15 15l6 6" stroke-width="2.4"/><path d="M7 10h6"/>`,
-  // Views: an open cube standing in its compass ring.
-  views: `<path d="M12 2.5l6.5 3.6v7.3L12 17l-6.5-3.6V6.1z"/><path d="M5.5 6.1l6.5 3.6 6.5-3.6M12 9.7V17"/><path d="M5.5 14c-2 .8-3 1.8-3 2.8 0 2.4 4.3 4.2 9.5 4.2s9.5-1.8 9.5-4.2c0-1-1-2-3-2.8" ${THIN}/>`,
-  viewfront: `<path d="${CUBE}"/><path d="${CUBE_LINES}"/>` + fo(A, `<path d="M4 7.5L12 12v9l-8-4.5z"/>`),
-  viewside: `<path d="${CUBE}"/><path d="${CUBE_LINES}"/>` + fo(A, `<path d="M12 12l8-4.5v9L12 21z"/>`),
-  viewtop: `<path d="${CUBE}"/><path d="${CUBE_LINES}"/>` + fo(A, `<path d="M4 7.5L12 3l8 4.5-8 4.5z"/>`),
-  viewback: `<path d="${CUBE}" stroke-dasharray="2 1.6"/><path d="${CUBE_LINES}" stroke-dasharray="2 1.6"/>` + fo(T, `<path d="M4 7.5L12 12v9l-8-4.5z"/>`),
-  layout3d: `<rect x="2" y="4" width="20" height="16"/>` + fo(T, `<path d="M12 7l5 2.5v5L12 17l-5-2.5v-5z"/>`) + `<path d="M7 9.5l5 2.5 5-2.5M12 12v5"/>`,
-  layoutboth: `<rect x="2" y="4" width="20" height="16"/><path d="M12 4v16"/>` + fo(T, `<path d="M7 8.5l3 1.5v3.2l-3 1.6-3-1.6V10z"/>`) + fo(T, `<path d="M14.5 9h5v6h-5z"/>`),
-  layoutpattern: `<rect x="2" y="4" width="20" height="16"/>` + fo(T, `<path d="M6 8h12v8H6z"/>`) + `<path d="M8 10h8v4H8z" stroke-dasharray="1.4 1.2" stroke-width="1.2"/>`,
-  // Panels: the app window with the panel in question tinted.
-  panelleft: `<rect x="2" y="4" width="20" height="16"/>` + fo(T, `<rect x="2" y="4" width="6" height="16"/>`),
-  panelright: `<rect x="2" y="4" width="20" height="16"/>` + fo(T, `<rect x="16" y="4" width="6" height="16"/>`),
-  paneltop: `<rect x="2" y="4" width="20" height="16"/>` + fo(T, `<rect x="2" y="4" width="20" height="5"/>`),
-  panelfloat: `<rect x="2" y="4" width="20" height="16" ${THIN}/>` + fo(T, `<rect x="8" y="8" width="10" height="8"/>`),
-  panelmerge: `<rect x="2" y="4" width="20" height="16"/>` + fo(T, `<rect x="16" y="4" width="6" height="16"/>`) + `<path d="M16 12h6"/><path d="M5 12h7M9.5 9.5L12 12l-2.5 2.5"/>`,
-  panelcollapse: `<rect x="2" y="4" width="20" height="16"/><path d="M6 4v16M18 4v16"/><path d="M10.5 9.5L8.5 12l2 2.5M13.5 9.5l2 2.5-2 2.5"/>`,
-  units: fo(T, `<rect x="2" y="7" width="20" height="10"/>`) + `<path d="M4 7v3.5M7 7v2M10 7v3.5M13 7v2M16 7v3.5M19 7v2M5 17v-3.5M12 17v-3.5M19 17v-3.5M8.5 17v-2M15.5 17v-2" ${THIN}/>`,
+  fit: p("M3 8V4.8A1.8 1.8 0 014.8 3H8M16 3h3.2A1.8 1.8 0 0121 4.8V8M21 16v3.2a1.8 1.8 0 01-1.8 1.8H16M8 21H4.8A1.8 1.8 0 013 19.2V16") + r(7.8, 7.8, 8.4, 8.4, 1.2, H),
+  home: p("M3 11.2L12 3.5l9 7.7M5.3 9.4v9.8a1.3 1.3 0 001.3 1.3h10.8a1.3 1.3 0 001.3-1.3V9.4", T) + p("M9.8 20.3v-5.8h4.4v5.8"),
+  orbit: o(12, 12, 3.4, H) + p("M21 9.3C19.3 7.6 16 6.6 12 6.6c-5.3 0-9.5 2.4-9.5 5.4s4.2 5.4 9.5 5.4c3.4 0 6.4-1 8-2.5M20.6 18.6v-4h-4"),
+  // Pan: an open hand.
+  pan: p("M7 13V6.4a1.5 1.5 0 013 0V4.3a1.5 1.5 0 013 0v1.2a1.5 1.5 0 013 0v2a1.5 1.5 0 013 0V15a6.6 6.6 0 01-6.6 6.6h-.6a6.4 6.4 0 01-5.2-2.7l-3.4-4.7a1.6 1.6 0 012.4-2.1z", T) + p("M10 6.4v5M13 5.5v5.9M16 7.5v3.9"),
+  move: p("M12 2.8v18.4M2.8 12h18.4M9.4 5.4L12 2.8l2.6 2.6M9.4 18.6l2.6 2.6 2.6-2.6M5.4 9.4L2.8 12l2.6 2.6M18.6 9.4l2.6 2.6-2.6 2.6"),
+  zoomin: o(10.3, 10.3, 7.3, T) + `<path d="M15.8 15.8l5.2 5.2" stroke-width="2.2"/>` + p("M7.2 10.3h6.2M10.3 7.2v6.2"),
+  zoomout: o(10.3, 10.3, 7.3, T) + `<path d="M15.8 15.8l5.2 5.2" stroke-width="2.2"/>` + p("M7.2 10.3h6.2"),
+  // Views: a cube on its turntable.
+  views: p("M12 2l6 3.5v7L12 16l-6-3.5v-7z", T) + p("M6 5.5L12 9l6-3.5M12 9v7") + p("M5 15.2c-1.6.7-2.5 1.6-2.5 2.6 0 2.1 4.3 3.7 9.5 3.7s9.5-1.6 9.5-3.7c0-1-.9-1.9-2.5-2.6"),
+  viewfront: p(CUBE) + p("M4 7.4l8 4.6v9.2l-8-4.6z", A) + p(CUBE_LINES),
+  viewside: p(CUBE) + p("M12 12l8-4.6v9.2l-8 4.6z", A) + p(CUBE_LINES),
+  viewtop: p(CUBE) + p("M4 7.4l8-4.6 8 4.6-8 4.6z", A) + p(CUBE_LINES),
+  viewback: p(CUBE, T) + dash("M4 16.6l8-4.6 8 4.6M12 12V2.8"),
+  layout3d: WINDOW + p(SMALL_CUBE, H) + p(SMALL_LINES),
+  layoutboth: WINDOW + p("M12 4.5v15") + p("M7.2 8.7l2.7 1.6v3.3l-2.7 1.6-2.7-1.6v-3.3z", H) + r(14.3, 8.7, 5, 6.5, 0.8, H),
+  layoutpattern: WINDOW + r(6.5, 8, 11, 8, 1, H) + st("M9 12h6"),
+  // Panels: the app window with the panel in question filled.
+  panelleft: p("M4.5 4.5H9v15H4.5a2 2 0 01-2-2v-11a2 2 0 012-2z", A) + WINDOW,
+  panelright: p("M15 4.5h4.5a2 2 0 012 2v11a2 2 0 01-2 2H15z", A) + WINDOW,
+  paneltop: p("M4.5 4.5h15a2 2 0 012 2V10h-19V6.5a2 2 0 012-2z", A) + WINDOW,
+  panelfloat: WINDOW + r(8, 8.5, 9.5, 7.5, 1.2, A),
+  panelmerge: p("M15 4.5h4.5a2 2 0 012 2v11a2 2 0 01-2 2H15z", A) + WINDOW + p("M15 12h6.5M5.2 12h6M8.8 9.6l2.4 2.4-2.4 2.4"),
+  panelcollapse: WINDOW + p("M6.5 4.5v15M17.5 4.5v15M10.6 9.6L8.8 12l1.8 2.4M13.4 9.6l1.8 2.4-1.8 2.4"),
+  units: r(1.8, 6.5, 20.4, 11, 1.4, H) + p("M5 6.8v3.4M9.7 6.8v3.4M14.3 6.8v3.4M19 6.8v3.4M5 17.2v-3.4M12 17.2v-3.4M19 17.2v-3.4"),
   // ---------- help and settings ----------
-  help: fo(T, `<path d="M3 3.5h18v13h-9l-5 4.5v-4.5H3z"/>`) + `<path d="M9.5 8.3a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2.2"/>` + dot(12, 14.6),
+  help: o(12, 12, 9.3, T) + p("M9.2 9.3a2.9 2.9 0 115.2 1.8c-.9 1-2.4 1.4-2.4 3") + dot(12, 17.2, 1.1),
   // My steps: a checklist, the first steps done.
-  steps: fo(A, `<rect x="2.5" y="3" width="5" height="5"/>`) + fo(A, `<rect x="2.5" y="10" width="5" height="5"/>`) + fo(T, `<rect x="2.5" y="17" width="5" height="5"/>`) + `<path d="M10.5 5.5H21M10.5 12.5H21M10.5 19.5H18"/>`,
-  // What would you like to make: a pattern book open at two pictures.
-  welcome: fo(T, `<path d="M2 5c3.5-1.3 6.5-1 10 1 3.5-2 6.5-2.3 10-1v15c-3.5-1.3-6.5-1-10 1-3.5-2-6.5-2.3-10-1z"/>`) + `<path d="M12 6v15"/><path d="M5 10.5h4v4.5H5zM15 9.5l2.5 1.5v3l-2.5 1.5" ${THIN}/>`,
-  // All patterns in one list: rows of little pictures with their names.
-  catalog: fo(T, `<rect x="2.5" y="2.5" width="6" height="5"/>`) + fo(T, `<rect x="2.5" y="9.5" width="6" height="5"/>`) + fo(T, `<rect x="2.5" y="16.5" width="6" height="5"/>`) + `<path d="M11 5h10.5M11 12h10.5M11 19h8"/>`,
+  steps: p("M3 5.6l1.7 1.7L8 3.7M3 12.6l1.7 1.7L8 10.7", B) + o(5.4, 19.3, 1.9) + p("M11.5 5.5H21M11.5 12.5H21M11.5 19.3H18"),
+  // What would you like to make: an open pattern book.
+  welcome: p("M12 6.2C9.6 4.6 6.6 4 2.8 4.2v14.6c3.8-.2 6.8.4 9.2 2 2.4-1.6 5.4-2.2 9.2-2V4.2c-3.8-.2-6.8.4-9.2 2z", T) + p("M12 6.2v14.6") + r(5.2, 8.5, 4, 5, 0.8, H) + p("M15 9h3.5M15 12.5h3.5"),
+  // All patterns in one list: little pictures with their names.
+  catalog: r(2.8, 3, 5.5, 5, 1, H) + r(2.8, 9.6, 5.5, 5, 1, H) + r(2.8, 16.2, 5.5, 5, 1, H) + p("M11.5 5.5h9.7M11.5 12.1h9.7M11.5 18.7H18"),
   // Search commands: a list with a magnifier over it.
-  search: `<path d="M2.5 4.5h12M2.5 8.5h7M2.5 12.5h4M2.5 16.5h4" ${THIN}/>` + fo(T, `<circle cx="14" cy="13" r="5.5"/>`) + `<path d="M18 17l4 4" stroke-width="2.6"/>`,
-  keyboard: fo(T, `<rect x="2" y="6" width="20" height="12"/>`) + dot(6, 10) + dot(10, 10) + dot(14, 10) + dot(18, 10) + `<path d="M7 14.5h10"/>`,
-  command: fo(T, `<rect x="2" y="4" width="20" height="16"/>`) + `<path d="M6 9l3 3-3 3M11 15h6"/>`,
-  agent: fo(T, `<rect x="6" y="6" width="12" height="12"/>`) + `<path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/>` + fo(A, `<rect x="10" y="10" width="4" height="4"/>`),
-  settings: `<path d="M10.3 2.5h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z"/>` + fo(A, `<circle cx="12" cy="12" r="3"/>`),
-  textbigger: `<path d="M2.5 20l5.5-15 5.5 15M4.6 14.5h6.8"/><path d="M18.5 4v8M14.5 8h8"/>`,
-  textsmaller: `<path d="M2.5 20l5.5-15 5.5 15M4.6 14.5h6.8"/><path d="M14.5 8h8"/>`,
+  search: p("M2.8 4.5h11M2.8 9h4.4M2.8 13.5h3.6") + o(13.8, 13, 5.5, T) + `<path d="M18 17.2l3.6 3.6" stroke-width="2.2"/>`,
+  keyboard: r(2, 5.5, 20, 13, 2.2, T) + dot(6, 9.6) + dot(10, 9.6) + dot(14, 9.6) + dot(18, 9.6) + p("M7.5 14.5h9"),
+  command: r(2, 4, 20, 16, 2.2, T) + p("M6.3 9l3.2 3-3.2 3M12 15.5h5.5"),
+  agent: r(5.5, 5.5, 13, 13, 2.2, T) + p("M9 2.5v3M15 2.5v3M9 18.5v3M15 18.5v3M2.5 9h3M2.5 15h3M18.5 9h3M18.5 15h3") + r(9.5, 9.5, 5, 5, 1.2, A),
+  // Settings: sliders.
+  settings: p("M3 7h9M17 7h4M3 17h4M12 17h9") + o(14.5, 7, 2.6, A) + o(9.5, 17, 2.6, A),
+  textbigger: p("M2.5 20L8 5l5.5 15M4.5 14.8h7") + p("M18.5 4.5v7M15 8h7", B),
+  textsmaller: p("M2.5 20L8 5l5.5 15M4.5 14.8h7") + p("M15 8h7", B),
   // Text size: a large and a small letter.
-  textsize: `<path d="M1.5 20.5l5.5-16 5.5 16M3.6 15h6.8"/><path d="M13.5 20.5l4-10.5 4 10.5M15 16.5h5" ${THIN}/>`,
-  theme: `<circle cx="12" cy="12" r="9"/>` + fo(L, `<path d="M12 3a9 9 0 010 18z"/>`),
-  tools: fo(T, `<rect x="2.5" y="4" width="19" height="6"/>`) + `<path d="M5 14h3M10.5 14h3M16 14h3M5 18h3M10.5 18h3M16 18h3"/>`,
+  textsize: p("M2 20L7.8 4.5 13.6 20M4 14.8h7.6") + p("M14.8 20l3.6-9.5L22 20M16 17h4.8", B),
+  // Fit text to window: a window with its corners pulled out.
+  fitwindow: r(2.5, 4, 19, 16, 2, T) + p("M13.8 7.8h3.7v3.7M17.3 8l-4 4M10.2 16.2H6.5v-3.7M6.7 16l4-4", B),
+  theme: o(12, 12, 9.3) + `<path class="${L}" d="M12 2.7a9.3 9.3 0 010 18.6z"/>`,
+  tools: r(3, 3, 7.5, 7.5, 1.6, H) + r(13.5, 3, 7.5, 7.5, 1.6, T) + r(3, 13.5, 7.5, 7.5, 1.6, T) + r(13.5, 13.5, 7.5, 7.5, 1.6, A),
   // ---------- what to make (welcome and template categories) ----------
-  wallet: fo(T, `<path d="M3 6h18v13H3z"/>`) + `<path d="M3 10h18"/><path d="M5 17h14" ${STITCH}/>`,
-  // A card holder: leather body with two stepped card slots and a card standing in the top one.
-  cardholder: fo(A, `<path d="M7 3.5h10v6H7z"/>`) + fo(T, `<path d="M3.5 7h17v13.5h-17z"/>`) + `<path d="M3.5 11h17M3.5 15h17"/><path d="M5.5 18.5h13" ${STITCH}/>`,
-  // Change the size: a leather panel with dimension arrows along its right side and bottom.
-  resize: fo(T, `<rect x="3" y="3" width="13" height="13"/>`) + `<path d="M20 3v13M3 20h13"/>` + fo(L, `<path d="M18.2 6l1.8-3 1.8 3zM18.2 13l1.8 3 1.8-3zM6 18.2l-3 1.8 3 1.8zM13 18.2l3 1.8-3 1.8z"/>`),
-  book: fo(T, `<path d="M5 3h13v18H5z"/>`) + `<path d="M8 3v18" ${STITCH}/>`,
-  case: fo(T, `<rect x="4" y="7" width="16" height="13"/>`) + `<path d="M9 7V4.5h6V7M4 12h16"/>`,
-  smallgoods: fo(T, `<path d="M8 3h8v10l-4 4-4-4z"/>`) + `<circle cx="12" cy="7" r="1.6"/><path d="M12 17v4.5"/>`,
+  wallet: p("M4.8 5.5h13.4A1.8 1.8 0 0120 7.3v1.2h.2A1.3 1.3 0 0121.5 9.8v7.9a1.8 1.8 0 01-1.8 1.8H4.8A2.3 2.3 0 012.5 17.2V7.8a2.3 2.3 0 012.3-2.3z", H) + p("M20 8.5H5") + p("M21.5 11.8h-4.4a2.2 2.2 0 000 4.4h4.4z", A),
+  // A card holder: a leather body with cards standing in it.
+  cardholder: r(6, 2.8, 12, 9, 1.4, A) + p("M3 8.5h18v10.7a1.8 1.8 0 01-1.8 1.8H4.8A1.8 1.8 0 013 19.2z", H) + p("M3 12.8h18") + st("M5.5 17.8h13"),
+  // Change the size: a leather panel with an arrow along two sides.
+  resize: r(2.8, 2.8, 13, 13, 1.4, H) + p("M20 3v12.6M18 5l2-2.2L22 5M18 13.6l2 2.2 2-2.2M3 20h12.6M5 18l-2.2 2L5 22M13.6 18l2.2 2-2.2 2"),
+  book: p("M6.3 2.8h11.4A1.8 1.8 0 0119.5 4.6v14.8a1.8 1.8 0 01-1.8 1.8H6.3a1.8 1.8 0 01-1.8-1.8V4.6a1.8 1.8 0 011.8-1.8z", H) + p("M8.3 3v18") + p("M15.8 3v18", B),
+  case: r(2.8, 7, 18.4, 13.2, 2, H) + p("M8.8 7V5.3a1.8 1.8 0 011.8-1.8h2.8a1.8 1.8 0 011.8 1.8V7M2.8 12.5h18.4") + r(10, 11, 4, 3.4, 0.8, A),
+  // Small goods: a key fob.
+  smallgoods: `<circle class="${B}" cx="12" cy="5.2" r="3"/>` + p("M8.3 9h7.4v9.2L12 21.8l-3.7-3.6z", H) + dot(12, 11.8, 0.9),
   // For the home: a valet tray, its corners folded up and snapped.
-  homegoods: fo(T, `<rect x="2.5" y="4.5" width="19" height="15"/>`) + `<rect x="6" y="8" width="12" height="8"/><path d="M2.5 4.5L6 8M21.5 4.5L18 8M2.5 19.5L6 16M21.5 19.5L18 16" ${THIN}/>` + dot(4.5, 9.5, 1.1) + dot(19.5, 9.5, 1.1) + dot(4.5, 14.5, 1.1) + dot(19.5, 14.5, 1.1),
+  homegoods: r(2.5, 4.5, 19, 15, 1.6, H) + r(6.5, 8.5, 11, 7, 1, T) + p("M3 5l3.7 3.7M21 5l-3.7 3.7M3 19l3.7-3.7M21 19l-3.7-3.7"),
   // Other things: an assortment of shapes.
-  assorted: fo(T, `<rect x="2.5" y="2.5" width="8.5" height="8.5"/>`) + fo(T, `<circle cx="17.2" cy="6.8" r="4.5"/>`) + fo(T, `<rect x="2.5" y="14.5" width="19" height="6" rx="3"/>`),
+  assorted: r(2.8, 2.8, 8, 8, 1.4, H) + o(17.2, 6.8, 4.1, A) + r(2.8, 14, 18.4, 7, 3.5, H),
   // ---------- materials, kept for panels that may ask for them ----------
-  gusset: fo(T, `<path d="M3 6h18v4H3z"/>`) + `<path d="M3 14h18v4H3z"/><path d="M6 10v4M18 10v4" stroke-dasharray="1.5 1.5"/>`,
-  lining: `<rect x="3" y="3" width="18" height="18"/>` + fo(T, `<rect x="6" y="6" width="12" height="12"/>`),
-  laminate: fo(T, `<path d="M3 8l9-4 9 4-9 4z"/>`) + `<path d="M3 12l9 4 9-4M3 16l9 4 9-4"/>`,
-  bom: fo(T, `<rect x="4" y="3" width="16" height="18"/>`) + `<path d="M8 8h8M8 12h8M8 16h8"/>`,
+  gusset: r(3, 4.5, 18, 5, 1.2, H) + r(3, 14.5, 18, 5, 1.2, H) + dash("M6.5 9.5v5M17.5 9.5v5", B),
+  lining: r(2.8, 2.8, 18.4, 18.4, 1.8, H) + r(6.5, 6.5, 11, 11, 1, T),
+  laminate: p("M12 3.2l9.2 4.5-9.2 4.5-9.2-4.5z", H) + p("M2.8 12.2l9.2 4.5 9.2-4.5M2.8 16.5l9.2 4.5 9.2-4.5"),
+  bom: r(4, 2.8, 16, 18.4, 1.8, T) + p("M8 8h8M8 12h8M8 16h5"),
 };
 
 /** Hardware metal swatches: a rivet drawn in its metal's colour. */
@@ -293,7 +308,8 @@ export const METAL_COLORS: Record<string, string> = {
   black: "#26262a",
 };
 for (const [k, c] of Object.entries(METAL_COLORS)) {
-  ICONS[`metal-${k}`] = `<path d="M4.5 10a7.5 4.5 0 0115 0z" style="fill:${c};stroke:none"/><path d="M6 17.5h12V20H6z" style="fill:${c};stroke:none"/><path d="M4.5 10a7.5 4.5 0 0115 0zM10.5 10v7.5h3V10M6 17.5h12V20H6z"/>`;
+  const fill = `style="fill:${c};fill-opacity:1"`;
+  ICONS[`metal-${k}`] = `<path ${fill} d="M3.8 10.5C4.6 6.6 7.9 4.5 12 4.5s7.4 2.1 8.2 6z"/><path d="M10 10.5v6h4v-6"/><rect ${fill} x="5.5" y="16.5" width="13" height="3.2" rx="1.2"/>`;
 }
 
 /** Older names that still draw: kept so a panel asking for one does not show the crossed square. */

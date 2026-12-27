@@ -4,6 +4,7 @@
 
 import * as THREE from "three";
 import { icon } from "./icons";
+import { prefs } from "./prefs";
 
 /** Light grey-blue at the top to near white at the horizon, like Fusion's default canvas. */
 export function studioBackground(): THREE.Texture {
@@ -96,8 +97,7 @@ export function createViewCube(host: HTMLElement, turn: (dir: THREE.Vector3) => 
   wrap.appendChild(homeBtn);
   host.appendChild(wrap);
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.setSize(size, size);
+  let sharp = 0;
   const scene = new THREE.Scene();
   const cam = new THREE.OrthographicCamera(-1.7, 1.7, 1.7, -1.7, 0.1, 20);
   // Built y-up, then turned so its local +y is world +z (the app is z-up).
@@ -146,6 +146,13 @@ export function createViewCube(host: HTMLElement, turn: (dir: THREE.Vector3) => 
       cam.position.copy(dir).multiplyScalar(6);
       cam.up.copy(camera.up);
       cam.lookAt(0, 0, 0);
+      // CSS zooms the cube with the interface, so the picture is drawn that much finer.
+      const want = Math.min(3, (window.devicePixelRatio || 1) * prefs.scale);
+      if (want !== sharp) {
+        sharp = want;
+        renderer.setPixelRatio(want);
+        renderer.setSize(size, size, false);
+      }
       renderer.render(scene, cam);
     },
   };
