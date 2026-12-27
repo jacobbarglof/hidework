@@ -50,6 +50,8 @@ export const DESIGNS: { design: Design; name: string; says: string }[] = [
   { design: "checkerboard", name: "Checkerboard", says: "Click where the middle goes, or drag a box." },
   { design: "diamond", name: "Diamonds", says: "Click where the middle goes, or drag a box." },
   { design: "monogram", name: "Monogram", says: "Type the initials, then click where they go." },
+  { design: "fawn", name: "Fawn", says: "Click where the middle goes. The fawn's spots are hearts." },
+  { design: "heart", name: "Heart", says: "Click where the middle of the heart goes." },
 ];
 
 const HOW_NAMES: Record<How, string> = { cut: "Cut a line", line: "Along a line", stamp: "One at a time", fill: "Fill an area", letters: "Letters" };
@@ -536,6 +538,7 @@ const ALIASES: Record<string, ToolKind | `design:${Design}`> = {
   letters: "letter", alphabet: "letter", numbers: "letter", stamp: "border",
   flower: "design:floral", floral: "design:floral", corner: "design:corner", monogram: "design:monogram", initials: "design:monogram",
   checkerboard: "design:checkerboard", checker: "design:checkerboard", diamond: "design:diamond", diamonds: "design:diamond",
+  fawn: "design:fawn", deer: "design:fawn", heart: "design:heart", hearts: "design:heart",
 };
 
 /**
@@ -959,7 +962,30 @@ function designPicture(d: Design): HTMLCanvasElement {
         paintStroke(g, { id: "", kind: "letters", tool: "letter", points: [{ x: W / 2 - 10, y: H / 2 }], text: "AB", sizeMm: 24, spacingMm: 20 }, k);
         break;
       }
+      case "fawn": {
+        // The head and heart spots: enough to know it by at this size.
+        const at = (x: number, y: number): V => ({ x: W / 2 + x, y: H / 2 + y });
+        paintStroke(g, cut([at(-14, -10), at(0, -14), at(14, -10), at(15, 3), at(8, 16), at(0, 20), at(-8, 16), at(-15, 3)], true), k);
+        for (const s of [-1, 1]) {
+          paintStroke(g, cut([at(s * 9, -12), at(s * 20, -25), at(s * 33, -27), at(s * 28, -14), at(s * 15, -4)], false), k);
+          paintStroke(g, { ...cut(heartPoints(at(s * 7, 1), 6), true, false), kind: "fill", tool: "backgrounder", sizeMm: 1.5 }, k);
+        }
+        paintStroke(g, cut(heartPoints(at(0, 11), 7), true, false), k);
+        break;
+      }
+      case "heart":
+        paintStroke(g, cut(heartPoints({ x: W / 2, y: H / 2 }, 44), true, false), k);
+        break;
     }
+  });
+}
+
+/** A heart `w` wide centred on `c` (the same curve as `heart` in tooling.rs). */
+function heartPoints(c: V, w: number): V[] {
+  return Array.from({ length: 32 }, (_, i) => {
+    const t = (i * Math.PI) / 16;
+    const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 32 - 0.07;
+    return { x: c.x + (Math.sin(t) ** 3 / 2) * w, y: c.y + y * w };
   });
 }
 

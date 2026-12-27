@@ -106,7 +106,7 @@ function normalFrom(height: Float32Array, strength: number): THREE.CanvasTexture
   }, false);
 }
 
-export type Finish = "smooth" | "pebbled" | "nubuck" | "canvas";
+export type Finish = "smooth" | "pebbled" | "nubuck" | "canvas" | "hair" | "speckled";
 
 export interface SurfaceSet {
   grain: THREE.MeshPhysicalMaterial;
@@ -122,6 +122,7 @@ const cache = new Map<string, SurfaceSet>();
 export function finishFor(kind: string, name: string): Finish {
   const n = name.toLowerCase();
   if (kind === "waxedCanvas") return "canvas";
+  if (/hair.?on|cowhide rug/.test(n)) return /salt|pepper|speckl/.test(n) ? "speckled" : "hair";
   if (/deer|lamb|suede|nubuck/.test(n)) return "nubuck";
   if (/chrome|goat|pebble|kid/.test(n)) return "pebbled";
   return "smooth";
@@ -131,6 +132,7 @@ export function finishFor(kind: string, name: string): Finish {
 export function colorFor(kind: string, name: string): string {
   const n = name.toLowerCase();
   if (kind === "waxedCanvas") return /duck/.test(n) ? "#b6a684" : "#5d5f3c";
+  if (/hair.?on|cowhide rug/.test(n)) return /salt|pepper|speckl/.test(n) ? "#e6e0d6" : "#8a5a3c";
   if (/cordovan|horse/.test(n)) return "#4a1c14";
   if (/chrome/.test(n)) return "#4b2e1f";
   if (/pull|oil/.test(n)) return "#6a3d22";
@@ -147,12 +149,29 @@ function shade(hex: string, k: number): THREE.Color {
   return new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * (k < 1 ? 1.05 : 0.8)), Math.max(0, Math.min(1, hsl.l * k)));
 }
 
+/** Average `len` rows down each column, wrapping round, so the texture still tiles. */
+function smear(src: Float32Array, len: number): Float32Array {
+  const out = new Float32Array(src.length);
+  for (let x = 0; x < SIZE; x++) {
+    let sum = 0;
+    for (let k = 0; k < len; k++) sum += src[k * SIZE + x];
+    for (let y = 0; y < SIZE; y++) {
+      out[y * SIZE + x] = sum / len;
+      sum += src[((y + len) % SIZE) * SIZE + x] - src[y * SIZE + x];
+    }
+  }
+  return out;
+}
+
 export function surfaces(color: string, finish: Finish): SurfaceSet {
   const key = `${color}|${finish}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const base = new THREE.Color(color);
   const mottle = valueNoise(SIZE, 8, 11);
+  const hairy = finish === "hair" || finish === "speckled";
+  // Dark hairs among the light ones, thicker in some places than others.
+  const flecks = finish === "speckled" ? smear(valueNoise(SIZE, 150, 31), 9) : null;
   let grainHeight: Float32Array;
   let normalStrength: number;
   let roughBase: number;
@@ -173,6 +192,11 @@ export function surfaces(color: string, finish: Finish): SurfaceSet {
     }
     normalStrength = 3.5;
     roughBase = 0.62;
+  } else if (hairy) {
+    // Short hair lying one way: fine noise smeared along the nap.
+    grainHeight = smear(valueNoise(SIZE, 256, 21), 26);
+    normalStrength = 7;
+    roughBase = 0.7;
   } else {
     const cells = finish === "pebbled" ? 40 : finish === "nubuck" ? 90 : 70;
     const vor = voronoiEdges(SIZE, cells, 7);
@@ -188,9 +212,10 @@ export function surfaces(color: string, finish: Finish): SurfaceSet {
   const map = toTexture((d) => {
     for (let i = 0; i < SIZE * SIZE; i++) {
       const m = 0.88 + mottle[i] * 0.2 - (1 - Math.min(1, grainHeight[i])) * 0.06;
-      d[i * 4] = Math.min(255, base.r * 255 * m);
-      d[i * 4 + 1] = Math.min(255, base.g * 255 * m);
-      d[i * 4 + 2] = Math.min(255, base.b * 255 * m);
+      const dark = flecks ? 1 - 0.93 * Math.min(1, Math.max(0, (flecks[i] + (mottle[i] - 0.5) * 0.7 - 0.5) * 7)) : 1;
+      d[i * 4] = Math.min(255, base.r * 255 * m * dark);
+      d[i * 4 + 1] = Math.min(255, base.g * 255 * m * dark);
+      d[i * 4 + 2] = Math.min(255, base.b * 255 * m * dark);
       d[i * 4 + 3] = 255;
     }
   }, false);
@@ -212,7 +237,7 @@ export function surfaces(color: string, finish: Finish): SurfaceSet {
     normalScale: new THREE.Vector2(0.9, 0.9),
     clearcoat: finish === "smooth" ? 0.25 : finish === "canvas" ? 0.15 : 0.05,
     clearcoatRoughness: 0.45,
-    sheen: finish === "nubuck" ? 0.6 : 0,
+    sheen: finish === "nubuck" ? 0.6 : hairy ? 0.4 : 0,
     sheenRoughness: 0.8,
     sheenColor: shade(color, 1.3),
     side: THREE.BackSide,

@@ -14,7 +14,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { COMMANDS, exactCommand, runCommand } from "./commands";
 import { mirroredPiece, ovalPiece, slotPiece } from "./shapeops";
 import { alignSelected, copySelection, cutSelection, distributeSelected, mergeSelected, pasteClipboard, selectPieces, selectedPieces, setSnapGrid, toggleSnap, type AlignTo } from "./editing";
-import { setLayout, type Layout } from "./layout";
+import { ensureVisible, layout, setLayout, visible, type Layout } from "./layout";
 import type { FixAction } from "./checktypes";
 import type { Prop } from "./simtypes";
 import { edit, fixSelection, historyCounts, notify, piece, redo, setProject, state, uid, undo, whenComputed, withBatch, type Sel } from "./store";
@@ -130,10 +130,32 @@ async function shot(view?: string, maxSize = 1200, format?: string): Promise<{ i
   const v = normalizeView(view);
   const mime: "image/png" | "image/jpeg" = format === "jpeg" ? "image/jpeg" : "image/png";
   const cap = Math.min(2048, Math.max(64, Math.round(Number(maxSize) || 1200)));
+  if (v === "3d") await current3d();
   await nextFrame();
   if (v === "fabric") return { image: captureDrape(cap, mime), mime };
-  if (v === "3d") return { image: capture3d(cap, mime), mime };
-  return { image: captureCanvas(cap, mime), mime };
+  // A window that is closed has no size, so its picture would be blank: open it for the picture only.
+  const win = v === "3d" ? "3d" : "2d";
+  const before = visible(win) ? null : layout();
+  if (before) {
+    ensureVisible(win);
+    await new Promise((done) => setTimeout(done, 120));
+    if (v === "pattern") fitView();
+    else frameView();
+    await nextFrame();
+  }
+  try {
+    return { image: v === "3d" ? capture3d(cap, mime) : captureCanvas(cap, mime), mime };
+  } finally {
+    if (before) setLayout(before, true);
+  }
+}
+
+/** Bring the 3D model up to date with the pattern. The window itself waits a moment after an edit
+ * (and does not build while hidden), so a picture taken at once would show the model before it. */
+async function current3d(): Promise<void> {
+  await whenComputed();
+  await settledBuild();
+  if (state.computed && needsRebuild()) await rebuild(true, true);
 }
 
 async function ensureSim(): Promise<void> {
@@ -182,6 +204,7 @@ const handlers: Record<string, Handler> = {
   screenshot: async (p) => {
     const v = normalizeView(p.view);
     lastView = v;
+    if (v === "3d") await current3d();
     if (p.fit) {
       if (v === "3d") frameView();
       else if (v === "pattern") fitView();
@@ -1008,8 +1031,9 @@ const handlers: Record<string, Handler> = {
     const drawn = await api.pageCount(state.project, page, "asDrawn");
     return { fewestPages: fewest, asDrawn: drawn };
   },
-  look_from: (p) => {
+  look_from: async (p) => {
     lastView = "3d";
+    await current3d();
     lookFrom(new THREE.Vector3(Number(p.x ?? 0.55), Number(p.y ?? -0.75), Number(p.z ?? 0.6)));
     return { ok: true };
   },

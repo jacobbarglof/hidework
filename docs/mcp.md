@@ -143,13 +143,13 @@ Required parameters are in **bold**. All tools except `launch_app` and `screensh
 | `update_hardware` | **`pieceId`**, **`hardwareId`**, `kind?`, `x?`, `y?`, `angleDeg?`, `sizeMm?`, `label?` | 2D | Edit existing hardware (validates `kind`). |
 | `add_mark` | **`pieceId`**, **`kind`**, **`x`**, **`y`**, `width?`, `height?`, `angleDeg?`, `text?`, `pattern?` | 2D | Add surface work (`stamp`, `tooling`, `emboss`, `engrave`, `paint`, `text`, `perforate`). |
 | `update_mark` | **`pieceId`**, **`markId`**, `kind?`, `x?`, `y?`, `width?`, `height?`, `angleDeg?`, `text?`, `pattern?` | 2D | Edit an existing surface mark. |
-| `add_tooling_design` | **`pieceId`**, **`design`**, `at?`, `sizeMm?`, `insetMm?`, `text?`, `tool?` | 2D | Generate a ready-made leather tooling design (`border`, `basketweave`, `floral`, `corner`, `checkerboard`, `diamond`, `monogram`). |
+| `add_tooling_design` | **`pieceId`**, **`design`**, `at?`, `sizeMm?`, `insetMm?`, `text?`, `tool?` | 2D | Generate a ready-made leather tooling design (`border`, `basketweave`, `floral`, `corner`, `checkerboard`, `diamond`, `monogram`, `fawn`, `heart`). |
 
 ### Materials and thread (5)
 
 | Tool | Parameters | Default shot | Description |
 |---|---|---|---|
-| `list_material_presets` | *(none)* | No | Return all 11 built-in leather and canvas physics presets with computed `oz`. |
+| `list_material_presets` | *(none)* | No | Return all 12 built-in leather and canvas physics presets with computed `oz`. |
 | `add_material` | `preset?`, `name?`, `kind?`, `thicknessMm?`, `oz?`, `costPerSqft?` | 2D | Add a material from a preset ID or custom parameters. |
 | `update_material` | **`materialId`**, `name?`, `kind?`, `thicknessMm?`, `oz?`, `costPerSqft?`, `densityKgM3?`, `bendingModulusMpa?`, `tensileModulusMpa?`, `anisotropy?`, `biasStiffness?`, `friction?` | 2D | Edit material metadata, cost, thickness, or physics parameters. |
 | `calibrate_material` | **`materialId`**, **`overhangMm`** | 2D | Compute and set bending modulus from a 41.5-degree cantilever strip test overhang. |

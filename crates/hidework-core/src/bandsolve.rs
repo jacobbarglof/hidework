@@ -118,34 +118,86 @@ impl Band3 {
 
     /// Solve A x = b for three right-hand sides at once (in place, original ordering).
     pub fn solve(&self, b: &mut [[f64; 3]]) {
+        #[cfg(target_arch = "x86_64")]
+        if std::arch::is_x86_feature_detected!("avx2") && std::arch::is_x86_feature_detected!("fma") {
+            // Safety: the processor has both features.
+            unsafe { self.solve_avx2(b) };
+            return;
+        }
+        self.solve_portable(b);
+    }
+
+    /// The same solve compiled for processors with AVX2 and FMA, where one row entry updates x, y
+    /// and z in a single instruction.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,fma")]
+    unsafe fn solve_avx2(&self, b: &mut [[f64; 3]]) {
+        use std::arch::x86_64::*;
         let n = self.n;
-        let mut y: Vec<[f64; 3]> = (0..n).map(|k| b[self.perm[k] as usize]).collect();
+        // Four wide, so each point fills one register (the fourth lane is unused).
+        let mut y: Vec<[f64; 4]> = self.perm.iter().map(|&p| { let q = b[p as usize]; [q[0], q[1], q[2], 0.0] }).collect();
         for i in 0..n {
             let (f, s0) = (self.first[i] as usize, self.start[i] as usize);
             let row = &self.l[s0..s0 + (i - f)];
-            let mut s = y[i];
-            for (lv, yk) in row.iter().zip(&y[f..i]) {
-                s[0] -= lv * yk[0];
-                s[1] -= lv * yk[1];
-                s[2] -= lv * yk[2];
+            let (done, rest) = y.split_at_mut(i);
+            let ys = &done[f..];
+            // Four running sums: one alone would wait on its own result every step.
+            let mut acc = [_mm256_setzero_pd(); 4];
+            let (rc, yc) = (row.chunks_exact(4), ys.chunks_exact(4));
+            for (lv, yk) in rc.remainder().iter().zip(yc.remainder()) {
+                acc[0] = _mm256_fmadd_pd(_mm256_set1_pd(*lv), _mm256_loadu_pd(yk.as_ptr()), acc[0]);
             }
-            let d = self.inv_diag[i];
-            y[i] = [s[0] * d, s[1] * d, s[2] * d];
+            for (lv, yk) in rc.zip(yc) {
+                for k in 0..4 {
+                    acc[k] = _mm256_fmadd_pd(_mm256_set1_pd(lv[k]), _mm256_loadu_pd(yk[k].as_ptr()), acc[k]);
+                }
+            }
+            let sum = _mm256_add_pd(_mm256_add_pd(acc[0], acc[1]), _mm256_add_pd(acc[2], acc[3]));
+            let v = _mm256_mul_pd(_mm256_sub_pd(_mm256_loadu_pd(rest[0].as_ptr()), sum), _mm256_set1_pd(self.inv_diag[i]));
+            _mm256_storeu_pd(rest[0].as_mut_ptr(), v);
         }
         for i in (0..n).rev() {
-            let d = self.inv_diag[i];
-            let xi = [y[i][0] * d, y[i][1] * d, y[i][2] * d];
-            y[i] = xi;
             let (f, s0) = (self.first[i] as usize, self.start[i] as usize);
             let row = &self.l[s0..s0 + (i - f)];
-            for (lv, yk) in row.iter().zip(y[f..i].iter_mut()) {
-                yk[0] -= lv * xi[0];
-                yk[1] -= lv * xi[1];
-                yk[2] -= lv * xi[2];
+            let (before, rest) = y.split_at_mut(i);
+            let xi = _mm256_mul_pd(_mm256_loadu_pd(rest[0].as_ptr()), _mm256_set1_pd(self.inv_diag[i]));
+            _mm256_storeu_pd(rest[0].as_mut_ptr(), xi);
+            for (lv, yk) in row.iter().zip(before[f..].iter_mut()) {
+                let v = _mm256_fnmadd_pd(_mm256_set1_pd(*lv), xi, _mm256_loadu_pd(yk.as_ptr()));
+                _mm256_storeu_pd(yk.as_mut_ptr(), v);
             }
         }
-        for k in 0..n {
-            b[self.perm[k] as usize] = y[k];
+        for (&p, q) in self.perm.iter().zip(&y) {
+            b[p as usize] = [q[0], q[1], q[2]];
+        }
+    }
+
+    /// The solve for any processor.
+    fn solve_portable(&self, b: &mut [[f64; 3]]) {
+        let n = self.n;
+        let mut y: Vec<[f64; 3]> = self.perm.iter().map(|&p| b[p as usize]).collect();
+        for i in 0..n {
+            let (f, s0) = (self.first[i] as usize, self.start[i] as usize);
+            let mut s = y[i];
+            for (lv, yk) in self.l[s0..s0 + (i - f)].iter().zip(&y[f..i]) {
+                for c in 0..3 {
+                    s[c] -= lv * yk[c];
+                }
+            }
+            y[i] = s.map(|v| v * self.inv_diag[i]);
+        }
+        for i in (0..n).rev() {
+            let xi = y[i].map(|v| v * self.inv_diag[i]);
+            y[i] = xi;
+            let (f, s0) = (self.first[i] as usize, self.start[i] as usize);
+            for (lv, yk) in self.l[s0..s0 + (i - f)].iter().zip(y[f..i].iter_mut()) {
+                for c in 0..3 {
+                    yk[c] -= lv * xi[c];
+                }
+            }
+        }
+        for (&p, q) in self.perm.iter().zip(&y) {
+            b[p as usize] = *q;
         }
     }
 }
@@ -166,10 +218,13 @@ mod tests {
                 }
             }
         }
+        let mut portable = b.clone();
+        f.solve_portable(&mut portable);
         f.solve(&mut b);
         for i in 0..n {
             for c in 0..3 {
                 assert!((b[i][c] - xt[i][c]).abs() < 1e-9, "{i} {c}");
+                assert!((portable[i][c] - xt[i][c]).abs() < 1e-9, "portable {i} {c}");
             }
         }
     }

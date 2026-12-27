@@ -131,7 +131,7 @@ export interface ToolingStroke {
   /** Strokes from one ready-made design share a group and move together. */
   group?: string;
 }
-export type Design = "border" | "basketweave" | "floral" | "corner" | "checkerboard" | "diamond" | "monogram";
+export type Design = "border" | "basketweave" | "floral" | "corner" | "checkerboard" | "diamond" | "monogram" | "fawn" | "heart";
 export interface DesignRequest {
   design: Design;
   at: V;
