@@ -243,7 +243,7 @@ pub fn hardware_holes(hw: &HardwarePlacement) -> Vec<Hole> {
     let mut k = 0;
     let mut out = Vec::new();
     let mut hole = |d: Vec2, dia: f64, len: f64, ang: f64, out: &mut Vec<Hole>| {
-        out.push(Hole { id: format!("{}#{k}", hw.id), center: at(d), diameter_mm: dia, label: if k == 0 { label.clone() } else { String::new() }, length_mm: len, angle_deg: hw.angle_deg + ang });
+        out.push(Hole { id: format!("{}#{k}", hw.id), center: at(d), diameter_mm: dia, label: if k == 0 { label.clone() } else { String::new() }, length_mm: len, angle_deg: hw.angle_deg + ang, outline: vec![] });
         k += 1;
     };
     match hw.kind.as_str() {

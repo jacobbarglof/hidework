@@ -460,8 +460,8 @@ function pieceInspector(id: string): Node[] {
       h(
         "div",
         { class: "seam", onclick: select({ kind: "hole", piece: id, id: hole.id }) },
-        h("strong", {}, hole.label || (slot ? "Slot" : "Hole")),
-        h("span", {}, `${slot ? `${hole.diameterMm} × ${hole.lengthMm} mm slot` : `${hole.diameterMm.toFixed(1)} mm`} at ${fmtLen(hole.center.x, u)}, ${fmtLen(hole.center.y, u)}`),
+        h("strong", {}, hole.label || (hole.outline ? "Window" : slot ? "Slot" : "Hole")),
+        h("span", {}, `${hole.outline ? `${fmtLen(hole.lengthMm ?? 0, u)} × ${fmtLen(hole.diameterMm, u)}` : slot ? `${hole.diameterMm} × ${hole.lengthMm} mm slot` : `${hole.diameterMm.toFixed(1)} mm`} at ${fmtLen(hole.center.x, u)}, ${fmtLen(hole.center.y, u)}`),
       ),
     );
   }
@@ -651,14 +651,16 @@ function holeInspector(id: string, hid: string): Node[] {
   dia.setAttribute("list", "punch-sizes");
   return [
     back(id),
-    heading((hole.lengthMm ?? 0) > hole.diameterMm ? "Slot" : "Hole"),
-    field("Label", text("h-label", hole.label, (v) => edit(() => (hole.label = v))), "Rivet, snap or screw holes that line up when folded are fastened together in 3D."),
+    heading(hole.outline ? "Window" : (hole.lengthMm ?? 0) > hole.diameterMm ? "Slot" : "Hole"),
+    field("Label", text("h-label", hole.label, (v) => edit(() => (hole.label = v))), hole.outline ? "" : "Rivet, snap or screw holes that line up when folded are fastened together in 3D."),
     h(
       "div",
       { class: "grid3" },
-      field("Size, mm", dia),
-      field(`Slot, ${unitLabel()}`, len("h-len", hole.lengthMm ?? 0, (v) => edit(() => (hole.lengthMm = Math.max(0, v))), 0)),
-      field("Angle °", num("h-ang", hole.angleDeg ?? 0, (v) => edit(() => (hole.angleDeg = v)), { step: 15 })),
+      ...(hole.outline ? [] : [
+        field("Size, mm", dia),
+        field(`Slot, ${unitLabel()}`, len("h-len", hole.lengthMm ?? 0, (v) => edit(() => (hole.lengthMm = Math.max(0, v))), 0)),
+        field("Angle °", num("h-ang", hole.angleDeg ?? 0, (v) => edit(() => (hole.angleDeg = v)), { step: 15 })),
+      ]),
       field(`X, ${unitLabel()}`, len("h-x", hole.center.x, (x) => edit(() => (hole.center.x = x)))),
       field(`Y, ${unitLabel()}`, len("h-y", hole.center.y, (y) => edit(() => (hole.center.y = y)))),
     ),

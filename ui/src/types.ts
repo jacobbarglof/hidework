@@ -63,6 +63,8 @@ export interface Hole {
   label: string;
   lengthMm?: number;
   angleDeg?: number;
+  /** A window of any shape: its outline, measured from the centre. */
+  outline?: V[];
 }
 
 export interface Piece {

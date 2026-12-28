@@ -56,6 +56,8 @@ export interface SimInfo {
   boundary: [number, number][];
   boundaryFinish: string[];
   stitches: { pieceId: string; closed: boolean; holes: SurfacePoint[]; kind: string; lace: boolean; wrapsEdge: boolean; edge: SurfacePoint[]; hidden: number[]; row: number }[];
+  /** Hardware that swings by itself (indexes into `hardware`), in the order the positions give it. */
+  rings: number[];
   hardware: { pieceId: string; at: SurfacePoint; diameterMm: number; slotMm: number; angleDeg: number; label: string; kind: string; toward: SurfacePoint | null }[];
   /** Indices of physically linked [D-ring, swivel clasp] placements. */
   strapLinks?: [number, number][];

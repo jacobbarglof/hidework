@@ -12,7 +12,7 @@ import type { Material, Piece } from "../types";
 import { colorFor, finishFor, surfaces } from "../textures";
 import { partMaterial } from "../fittings";
 import { strapFinish, type Metal } from "./metals";
-import { barRadius, hardwareParts, PAIRED, webbingFold, type Role } from "./models";
+import { barRadius, hardwareParts, PAIRED, webbingFold, wireAt, type Role } from "./models";
 import { WindowZip } from "./windowzip";
 import { restSurface } from "./surface";
 
@@ -27,6 +27,10 @@ interface Item {
   t: number;
   role: Role;
   partner?: Hw;
+  /** A ring or clasp that swings by itself: its place in the engine's list of them. */
+  ring?: number;
+  /** The other half of a fastener through two layers. */
+  mate?: Item;
   webbing?: Material;
   /** Plain punched hole drawn as a dark disc on the grain. */
   hole: boolean;
@@ -96,8 +100,9 @@ export class HardwareLayer {
         continue;
       }
       if (hw.kind) {
+        const ring = info.rings?.indexOf(index) ?? -1;
         const webbing = hw.kind === "swivel-clasp" ? materials.find((m) => m.id === piece?.materialId) : undefined;
-        this.items.push({ hw, kind: hw.kind, size: hw.diameterMm, t, role: "single", hole: false, partner: partners.get(index), webbing });
+        this.items.push({ hw, kind: hw.kind, size: hw.diameterMm, t, role: "single", hole: false, partner: partners.get(index), webbing, ring: ring < 0 ? undefined : ring });
       } else if (/rivet|snap|screw|stud|fasten/i.test(hw.label)) {
         // A hole the user labelled as a fastener: draw a matching fastener in it.
         const kind = /snap/i.test(hw.label) ? "snap-20" : /screw/i.test(hw.label) ? "chicago-screw" : "rivet-m";
@@ -147,14 +152,18 @@ export class HardwareLayer {
       let best = -1;
       let bd = Infinity;
       this.items.forEach((o, j) => {
-        if (j === i || o.kind !== it.kind || o.hw.pieceId === it.hw.pieceId) return;
-        const d = P[i].p.distanceTo(P[j].p);
+        if (j === i || o.kind !== it.kind) return;
+        const gap = P[j].p.clone().sub(P[i].p);
+        const d = gap.length();
+        // On one piece folded back on itself, the other half is across the leather, not beside it.
+        if (o.hw.pieceId === it.hw.pieceId && Math.abs(gap.dot(P[i].n)) < 0.7 * d) return;
         if (d < bd) [best, bd] = [j, d];
       });
       if (best < 0 || bd > it.t + this.items[best].t + 4) return;
       // Grain normal is -n; the partner lies along it for the inner layer.
       const toward = P[best].p.clone().sub(P[i].p).dot(P[i].n.clone().negate());
       it.role = toward > 0 ? "inner" : "outer";
+      it.mate = this.items[best];
     });
     const groups = new Map<string, number[]>();
     this.items.forEach((it, i) => {
@@ -195,7 +204,7 @@ export class HardwareLayer {
   }
 
   /** Follow the cloth: place every instance on its surface point. */
-  update(at: At): void {
+  update(at: At, swing?: ArrayLike<number>): void {
     for (const zip of this.zips) zip.update(at);
     if (!this.ready) this.build(at);
     const frames: THREE.Matrix4[] = this.items.map((it) => {
@@ -221,8 +230,22 @@ export class HardwareLayer {
         this.scl.set(r, r, 1);
         return m.compose(this.pos, this.quat, this.scl);
       }
+      if (it.ring !== undefined && swing && swing.length >= it.ring * 7 + 7) {
+        const k = it.ring * 7;
+        this.pos.set(swing[k], swing[k + 1], swing[k + 2]);
+        this.quat.set(swing[k + 4], swing[k + 5], swing[k + 6], swing[k + 3]);
+        this.out.set(0, 0, 1).applyQuaternion(this.quat);
+        this.pos.addScaledVector(this.out, -wireAt(it.kind, it.size));
+        return m.compose(this.pos, this.quat, this.scl.set(1, 1, 1));
+      }
       // Local +z out of the grain side, +x along the hardware's angle.
       this.out.copy(n).negate();
+      if (it.mate) {
+        // One post through both layers: both halves lie along the line between them.
+        const post = p.clone().sub(at(it.mate.hw.at.tri, it.mate.hw.at.bary).p);
+        const l = post.length();
+        if (l > 0.5 && Math.abs(post.dot(n)) > 0.7 * l) this.out.copy(post).multiplyScalar(Math.sign(-post.dot(n)) / l);
+      }
       if (it.partner) {
         // Linked fittings hinge at the bars caught in the two webbing folds.
         const other = it.partner.at;

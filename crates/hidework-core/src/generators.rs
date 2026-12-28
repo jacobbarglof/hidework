@@ -238,6 +238,7 @@ pub fn strap(p: &StrapParams, material_id: &str, at: Vec2, id: &str) -> Piece {
                 label: if k == 0 { "Adjust".into() } else { String::new() },
                 length_mm: 0.0,
                 angle_deg: 0.0,
+                outline: vec![],
             });
         }
     }
@@ -251,6 +252,7 @@ pub fn strap(p: &StrapParams, material_id: &str, at: Vec2, id: &str) -> Piece {
             label: "Tongue".into(),
             length_mm: p.tongue_slot_mm,
             angle_deg: 0.0,
+                outline: vec![],
         });
         for (k, x) in [10.0, f - 10.0].into_iter().enumerate() {
             pc.holes.push(Hole {
@@ -260,6 +262,7 @@ pub fn strap(p: &StrapParams, material_id: &str, at: Vec2, id: &str) -> Piece {
                 label: "Rivet".into(),
                 length_mm: 0.0,
                 angle_deg: 0.0,
+                outline: vec![],
             });
         }
     }
@@ -305,6 +308,9 @@ pub fn lining(source: &Piece, outline: &[Vec2], inset_mm: f64, id: &str) -> Piec
 
 /// Outline points of a slot (stadium), or None for a round hole.
 pub fn slot_outline(h: &Hole) -> Option<Vec<Vec2>> {
+    if h.outline.len() >= 3 {
+        return Some(h.outline.iter().map(|&q| h.center + q).collect());
+    }
     if h.length_mm <= h.diameter_mm {
         return None;
     }
@@ -354,7 +360,7 @@ mod tests {
 
     #[test]
     fn slot_is_stadium() {
-        let h = Hole { id: "x".into(), center: v(0.0, 0.0), diameter_mm: 4.0, label: String::new(), length_mm: 20.0, angle_deg: 0.0 };
+        let h = Hole { id: "x".into(), center: v(0.0, 0.0), diameter_mm: 4.0, label: String::new(), length_mm: 20.0, angle_deg: 0.0, outline: vec![] };
         let o = slot_outline(&h).unwrap();
         let area = signed_area(&o).abs();
         let expected = 16.0 * 4.0 + std::f64::consts::PI * 4.0;

@@ -455,7 +455,14 @@ fn compute_piece(piece: &Piece, thickness: f64, material_name: String) -> Comput
             design_holes.extend(perforation(mk));
         }
     }
-    let holes = design_holes.into_iter().map(|h| Hole { center: map_all(&folds, h.center), ..h }).collect();
+    let holes = design_holes
+        .into_iter()
+        .map(|h| {
+            let center = map_all(&folds, h.center);
+            let outline = h.outline.iter().map(|&q| map_all(&folds, h.center + q) - center).collect();
+            Hole { center, outline, ..h }
+        })
+        .collect();
     let marks = piece.marks.iter().map(|mk| Mark { center: map_all(&folds, mk.center), ..mk.clone() }).collect();
 
     let mut skive = Vec::new();
@@ -557,6 +564,7 @@ fn perforation(mk: &Mark) -> Vec<Hole> {
                 label: if k == 0 { "Perforation".into() } else { String::new() },
                 length_mm: 0.0,
                 angle_deg: 0.0,
+                outline: vec![],
             });
         }
     }

@@ -3,7 +3,8 @@
 // these; the 2D canvas implements selection and snapping behind them.)
 
 import { viewCenter, viewRect } from "./canvas";
-import { deleteVertex, flattenPiece, pointInPolygon, selfIntersects, signedArea } from "./ops";
+import { combineRings, deleteVertex, flattenPiece, mapHole, pointInPolygon, selfIntersects, setWindow, signedArea, windowRing } from "./ops";
+import { fitCurves, penEdges, thin } from "./shapeops";
 import { reshapeByBoolean } from "./sketch";
 import { computedPiece, edit, isMulti, notify, piece, selectPieces, selectedPieceId, selectedPieceIds, setStatus, state, uid } from "./store";
 import type { Edge, HardwarePlacement, Hole, Join, Laminate, Mark, Material, Piece, Project, Units, V } from "./types";
@@ -542,7 +543,11 @@ function remapRefs(p: Project, a: string, b: string, mapA: (e: number) => number
 
 /** Move B's holes, hardware, marks and folds onto A through `f` (B design coordinates to A's), turned by `deg`. Returns a note about folds. */
 function carryFeatures(A: Piece, B: Piece, f: (p: V) => V, deg: number, cos: number): string | null {
-  A.holes.push(...B.holes.map((h) => ({ ...h, center: f(h.center), angleDeg: (h.angleDeg ?? 0) + deg })));
+  A.holes.push(...B.holes.map((h) => {
+    const copy: Hole = { ...h, angleDeg: h.outline ? 0 : (h.angleDeg ?? 0) + deg };
+    mapHole(copy, f);
+    return copy;
+  }));
   if (B.hardware?.length) A.hardware = [...(A.hardware ?? []), ...B.hardware.map((h) => ({ ...h, at: f(h.at), angleDeg: (h.angleDeg ?? 0) + deg }))];
   if (B.marks?.length) A.marks = [...(A.marks ?? []), ...B.marks.map((m) => ({ ...m, center: f(m.center), angleDeg: (m.angleDeg ?? 0) + deg }))];
   if (B.tooling?.length) A.tooling = [...(A.tooling ?? []), ...B.tooling.map((t) => ({ ...t, points: t.points.map(f), angleDeg: (t.angleDeg ?? 0) + deg }))];
@@ -698,6 +703,30 @@ export const SHAPE_APART = APART;
 /** combineShape: the shape changes nothing (it lies inside the piece, or outside it for a cut). */
 export const SHAPE_NO_CHANGE = "no change";
 
+/** Cut a window into `A` when `shape` lies wholly inside it, joining any window it overlaps.
+ *  Returns how many holes and fittings it took the leather from under, or -1 when it is no window. */
+function cutWindow(A: Piece, shape: Piece): number {
+  const edge = flattenPiece(A).pts;
+  let ring = flattenPiece(shape, { x: shape.position.x - A.position.x, y: shape.position.y - A.position.y }).pts;
+  const between = ring.flatMap((q, i) => {
+    const r = ring[(i + 1) % ring.length];
+    return [q, { x: (q.x + r.x) / 2, y: (q.y + r.y) / 2 }];
+  });
+  if (!between.every((q) => pointInPolygon(q, edge)) || edge.some((q) => pointInPolygon(q, ring))) return -1;
+  let label = "Window";
+  for (const h of A.holes.filter((x) => x.outline)) {
+    const w = windowRing(h)!;
+    if (!w.some((q) => pointInPolygon(q, ring)) && !ring.some((q) => pointInPolygon(q, w))) continue;
+    const both = combineRings({ pts: w, src: w.map((_, i) => i) }, { pts: ring, src: ring.map((_, i) => i) }, "union");
+    if ("error" in both) continue;
+    ring = both.pts;
+    label = h.label;
+    A.holes = A.holes.filter((x) => x !== h);
+  }
+  A.holes.push(setWindow({ id: uid("h"), center: { x: 0, y: 0 }, diameterMm: 1, label }, thin(ring, 0.03)));
+  return A.holes.filter((h) => !h.outline && pointInPolygon(h.center, ring)).length + (A.hardware ?? []).filter((h) => pointInPolygon(h.at, ring)).length;
+}
+
 /**
  * Sketch-style editing: grow piece `targetId` of `p` by `shape` ("union") or cut `shape` out of it
  * ("cut"), as one outline. `shape` is not in the project; it is placed by its own position, in the
@@ -709,6 +738,10 @@ export function combineShape(p: Project, targetId: string, shape: Piece, op: "un
   const A = p.pieces.find((x) => x.id === targetId);
   if (!A || A.vertices.length < 3 || shape.vertices.length < 3) return APART;
   if (!boxesMeet(A, shape, 0.05)) return APART;
+  if (op === "cut") {
+    const gone = cutWindow(A, shape);
+    if (gone >= 0) return gone ? [`${gone} ${gone === 1 ? "hole or fitting is" : "holes or fittings are"} inside the window: move or delete ${gone === 1 ? "it" : "them"}.`] : [];
+  }
   const res = reshapeByBoolean(A, shape, op, true, 0.05);
   if (typeof res === "string") return res === "The outlines do not overlap or touch." ? APART : res;
   if (Math.abs(res.after - res.before) < 0.01) return SHAPE_NO_CHANGE;
@@ -716,6 +749,18 @@ export function combineShape(p: Project, targetId: string, shape: Piece, op: "un
   const notes: string[] = [];
   if (res.holesFilled) notes.push("The gap it enclosed was filled in.");
   if (op === "cut") {
+    // A window the cut has run into becomes part of the edge.
+    for (const h of A.holes.filter((x) => x.outline)) {
+      const w = windowRing(h)!;
+      const edge = flattenPiece(A).pts;
+      if (w.every((q) => pointInPolygon(q, edge))) continue;
+      A.holes = A.holes.filter((x) => x !== h);
+      if (!w.some((q) => pointInPolygon(q, edge))) continue;
+      const at = fitCurves(thin(w, 0.15), true, 0.8);
+      const hole: Piece = { ...shape, position: { ...A.position }, vertices: at.map((q) => q.p), edges: penEdges(at) };
+      const more = reshapeByBoolean(A, hole, "cut", true, 0.05);
+      if (typeof more !== "string") remapRefs(p, A.id, shape.id, (e) => more.mapA.get(e) ?? [], () => []);
+    }
     // Holes and hardware the cut took away with it.
     const ring = flattenPiece(A).pts;
     const out = A.holes.filter((h) => !pointInPolygon(h.center, ring)).length + (A.hardware ?? []).filter((h) => !pointInPolygon(h.at, ring)).length;

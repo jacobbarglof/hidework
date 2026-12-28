@@ -16,7 +16,7 @@ import { UI_FONT } from "./dom";
 import { combineShape, SHAPE_APART, SHAPE_NO_CHANGE } from "./editing";
 import { roundedRectPiece, rectPiece, flattenPiece, signedArea, toDesign } from "./ops";
 import { prefs, simple } from "./prefs";
-import { mirrorOutline, ovalPiece, penEdges, penPiece, pieceFromOutline, slotPiece, type PenPoint, type SlotEnds } from "./shapeops";
+import { mirrorOutline, ovalPiece, penEdges, penPiece, pieceFromOutline, slotPiece, smoothStroke, type PenPoint, type SlotEnds } from "./shapeops";
 import { drawSnapHit, smartSnap, type SnapHit } from "./smartsnap";
 import { computedPiece, edit, notify, piece, selectedPieceId, setStatus, state } from "./store";
 import { parseLength, splitLengths } from "./units";
@@ -56,7 +56,7 @@ let box: { a: V; b: V; down: boolean; sx: number; sy: number; moved: boolean; w:
 /** Sizes typed before the first click (the shape is then placed in the middle of the view). */
 let early: number[] = [];
 /** An outline being drawn point by point; `axis` is the centre line of a mirrored half. */
-let pen: { pts: PenPoint[]; down: { sx: number; sy: number } | null; axis: number | null; start: string | null } | null = null;
+let pen: { pts: PenPoint[]; down: { sx: number; sy: number } | null; axis: number | null; start: string | null; stroke?: V[] } | null = null;
 /** Ctrl is held: a shape finished now is added to the piece it touches. */
 let ctrlHeld = false;
 /** The piece the first corner or point of the shape landed on the outline of. */
@@ -177,14 +177,16 @@ function prompt(): Prompt {
   }
   const n = pen?.pts.length ?? 0;
   const m = mode();
+  if (pen?.stroke) return { step: name, main: m === "cut" ? "Let go to cut it out." : m === "add" ? "Let go to add it." : "Let go to finish the piece.", alt: "The line closes itself. Esc stops." };
   if (m !== "new") {
     const verb = m === "add" ? "add a tab" : "cut a notch";
     const on = pen?.start ? piece(pen.start)?.name ?? "the piece" : "";
-    if (!n) return { step: `${name}: step 1`, main: "Click an edge or corner of the piece to start.", alt: `Then click the new outline${m === "cut" ? " inside the piece" : ""}, and back on its edge to ${verb}.` };
+    if (!n && m === "cut") return { step: name, main: "Hold the button and draw over the part to remove.", alt: "Or click each corner in turn. Esc stops." };
+    if (!n) return { step: name, main: "Hold the button and draw out from the edge and back.", alt: "Or click each point, starting and ending on the edge. Esc stops." };
     if (pen?.start && n >= 2) return { step: `${name}: next point`, main: `Click the next point, or click back on the edge of ${on} to ${verb}.`, alt: `Drag to curve. ${keys}` };
     if (pen?.start) return { step: `${name}: next point`, main: `Click the next point, away from the edge of ${on}.`, alt: `Or type a length (${u}) and press Enter. ${keys}` };
   }
-  if (!n) return { step: `${name}: step 1`, main: "Click where the first point goes.", alt: "Then click each corner in turn. Esc stops." };
+  if (!n) return { step: name, main: "Hold the button and draw the shape.", alt: "Or click each corner in turn. Esc stops." };
   if (n < 3) return { step: `${name}: next point`, main: "Click the next point.", alt: `Drag while clicking to make a curve. Or type a length (${u}) and press Enter. ${keys}` };
   return { step: `${name}: next point`, main: "Click the next point. Enter finishes.", alt: `Drag to curve. ${keys}` };
 }
@@ -355,6 +357,19 @@ function snapOpts(e: Mods): Parameters<typeof smartSnap>[1] {
 export function drawMove(w: V, e: MouseEvent): void {
   mouse = w;
   if (typeof e.ctrlKey === "boolean") ctrlHeld = e.ctrlKey;
+  if (pen?.down && pen.pts.length === 1 && draw.shape === "pen" && !e.altKey) {
+    // Held down from the first point: a line drawn by hand (Alt pulls a curve handle instead).
+    const from = pen.stroke?.[pen.stroke.length - 1] ?? pen.pts[0].p;
+    const px = Math.hypot(w.x - from.x, w.y - from.y) * host.scale();
+    if (px > (pen.stroke ? 2 : 5)) {
+      const fresh = !pen.stroke;
+      (pen.stroke ??= [pen.pts[0].p]).push(w);
+      if (fresh) renderPrompt();
+    }
+    hit = null;
+    host.redraw();
+    return;
+  }
   if (pen?.down && pen.pts.length) {
     // Dragging out of the point just placed: pull a curve handle.
     const last = pen.pts[pen.pts.length - 1];
@@ -451,7 +466,10 @@ export function drawUp(): void {
     if (box.moved) finishBox();
     else sayPrompt();
   }
-  if (pen?.down) pen.down = null;
+  if (pen?.down) {
+    pen.down = null;
+    if (pen.stroke) return finishStroke();
+  }
   host.redraw();
 }
 
@@ -469,6 +487,35 @@ export function drawDouble(): void {
 }
 
 // ---------- finishing ----------
+
+/** The button came up after drawing by hand: smooth the line, close it and use it. */
+function finishStroke(): void {
+  const p = pen!;
+  const raw = p.stroke!;
+  p.stroke = undefined;
+  const k = host.scale();
+  const end = raw[raw.length - 1];
+  // Cutting or adding from edge to edge: the outline between the two ends closes it.
+  // (A line that comes back near its start is a closed shape in its own right.)
+  const reach = Math.max(...raw.map((q) => Math.hypot(q.x - raw[0].x, q.y - raw[0].y)));
+  const back = p.start && mode() !== "new" ? outlineHit(end) : null;
+  const lobe = !!back && back.id === p.start && Math.hypot(back.p.x - raw[0].x, back.p.y - raw[0].y) > 0.3 * reach;
+  if (lobe) raw[raw.length - 1] = back!.p;
+  p.pts = smoothStroke(raw, 2 / k, !lobe);
+  if (p.pts.length < 3) {
+    p.pts = p.pts.slice(0, 1);
+    sayPrompt();
+    host.redraw();
+    return;
+  }
+  if (lobe) finishLobe();
+  else finishPen();
+  // It could not be used: nothing half drawn is left behind.
+  if (pen) {
+    pen = null;
+    host.redraw();
+  }
+}
 
 /** The piece the box would make, in world mm (null while too small). */
 function boxPiece(a: V, b: V): Piece | null {
@@ -1056,10 +1103,41 @@ function paintAxis(ctx: CanvasRenderingContext2D, x: number, faint = false): voi
   }
 }
 
+/** Points along the sides drawn so far. */
+function flatPen(pts: PenPoint[]): V[] {
+  if (pts.length < 2) return pts.map((q) => q.p);
+  const out = [pts[0].p];
+  penEdges(pts, false).forEach((e, i) => {
+    const [a, b] = [pts[i].p, pts[i + 1].p];
+    if (e.type === "cubic") for (let k = 1; k < 12; k++) {
+      const t = k / 12, u = 1 - t;
+      const f = (c: "x" | "y") => u * u * u * a[c] + 3 * u * u * t * e.c1[c] + 3 * u * t * t * e.c2[c] + t * t * t * b[c];
+      out.push({ x: f("x"), y: f("y") });
+    }
+    out.push(b);
+  });
+  return out;
+}
+
 function paintPen(ctx: CanvasRenderingContext2D): void {
   const p = pen!;
   const S = host.toScreen;
   const pts = p.pts;
+  if (mode() !== "new" || p.stroke) {
+    // What is drawn so far, filled the way it will be used.
+    const area = p.stroke ?? [...flatPen(pts), ...(hit && !p.down ? [hit.p] : [])];
+    ctx.beginPath();
+    area.map(S).forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+    ctx.closePath();
+    ctx.fillStyle = mode() === "cut" ? "rgba(160,40,30,0.28)" : mode() === "add" ? "rgba(70,120,50,0.22)" : "rgba(168,104,52,0.18)";
+    ctx.fill();
+    if (p.stroke) {
+      ctx.strokeStyle = OXBLOOD;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      return;
+    }
+  }
   const tail = !p.down && hit ? hit.p : null;
   // The mirrored half, faint, so the whole piece shows as it is drawn.
   if (draw.shape === "mirror" && p.axis !== null && pts.length >= 1) {

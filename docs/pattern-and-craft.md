@@ -19,7 +19,7 @@ Hidework provides 8 drawing tools:
 2. **Rounded rectangle** (`U`)
 3. **Circle** (`C`)
 4. **Oval** (`Shift+E`)
-5. **Draw freely / Pen** (`P`): click for corners, drag while clicking for cubic Bezier curves.
+5. **Draw freely / Pen** (`P`): hold the button and draw the shape by hand; it is smoothed and closed when you let go. Or click for corners, dragging while clicking for cubic Bezier curves (after the first point; hold Alt to pull a curve from the first).
 6. **Mirror half** (`Shift+M`): draw one half beside a vertical centre line; the opposite side mirrors automatically.
 7. **Slot shape** (`Shift+U`): stadium/pill outline with rounded ends.
 8. **Strap end** (`Shift+N`): straight strap tip with a round or pointed end.
@@ -28,7 +28,7 @@ Every drawing tool supports three Fusion-style sketch modes (press `Tab` while d
 
 - **New piece**: creates a separate pattern piece.
 - **Add to a piece**: merges the new shape into the piece it overlaps or touches as one clean outline, carrying stitching around the joined perimeter.
-- **Cut from a piece**: subtracts the shape from an overlapping piece (for thumb notches, cutouts, and recessed tabs).
+- **Cut from a piece** (**Draw > Cut from piece**): removes the shape from the piece it overlaps. Over the edge it takes a bite out of the outline; wholly inside, it cuts a window. A window can be selected and deleted like a hole, prints and exports as a cut line, and is open in 3D.
 
 With the Pen tool, you can also start on an existing piece's edge and finish back on an edge to add a tab or cut a notch while preserving cubic Bezier curves.
 

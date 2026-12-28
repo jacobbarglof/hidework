@@ -50,6 +50,7 @@ use crate::physics::{flexural_rigidity, physics_of, G};
 mod carry;
 mod layup;
 mod posing;
+mod rings;
 use posing::Obj;
 pub use posing::{Fit, Sit};
 mod suspended;
@@ -279,6 +280,8 @@ pub struct SimInfo {
     pub boundary_finish: Vec<EdgeFinish>,
     pub stitches: Vec<StitchLine>,
     pub hardware: Vec<HardwareInfo>,
+    /// The hardware that swings on its own (rings, clasps), in the order `positions` gives them.
+    pub rings: Vec<usize>,
     pub decor: Vec<SeamDecor>,
     pub seams: usize,
     pub fasteners: usize,
@@ -494,6 +497,7 @@ pub struct Sim {
     /// Where the leather is held to keep a pose.
     holds: Vec<(String, Grab)>,
     objects: Vec<Obj>,
+    rings: Vec<rings::Ring>,
     weights: Vec<(String, f64, Vec<(usize, f64)>)>,
     /// Every mesh edge, and its pattern midpoint.
     edge_list: Vec<[u32; 2]>,
@@ -943,6 +947,7 @@ impl Sim {
             boundary_finish: vec![],
             stitches: vec![],
             hardware: vec![],
+            rings: vec![],
             decor: vec![],
             seams: 0,
             fasteners: 0,
@@ -967,6 +972,7 @@ impl Sim {
         let many = areas.len() > 1;
         let mut stitch_rest: Vec<Vec<Vec2>> = Vec::new();
         let mut hw_vertex: Vec<(String, Pt, crate::model::HardwarePlacement, P3)> = Vec::new();
+        let mut hw_info: Vec<usize> = Vec::new();
         let mut placed: HashMap<String, bool> = HashMap::new();
         let mut folded: HashMap<String, bool> = HashMap::new();
         let mut x: Vec<P3> = Vec::new();
@@ -1003,8 +1009,9 @@ impl Sim {
             let target = if suspended_panels.is_some_and(|ps| ps.iter().any(|p| p.id == cp.id)) {
                 target.max((area_mm2 / 20.).min(1050.) as usize)
             } else { target };
+            let windows: Vec<Vec<Vec2>> = cp.holes.iter().filter(|h| h.outline.len() >= 3).filter_map(crate::generators::slot_outline).collect();
             let bands: Vec<FoldBand> = cp.folds.iter().map(|f| FoldBand { horizontal: f.orientation == crate::model::Orientation::Horizontal, from: f.at, to: f.at + f.shift_mm, least: 1.3 * t_mm }).collect();
-            let mesh = triangulate_folded(&cp.outline, target.clamp(80, 4000), &bands);
+            let mesh = triangulate_folded(&cp.outline, target.clamp(80, 4000), &bands, &windows);
             if mesh.triangles.is_empty() {
                 info.warnings.push(format!("{}: could not mesh", pc.name));
                 continue;
@@ -1140,7 +1147,7 @@ impl Sim {
                 !matches!(hw.kind.as_str(), "zipper" | "grommet-10" | "eyelet-5" | "turnlock-eyelet" | "buckle" | "sam-browne")
             };
             for hd in &cp.holes {
-                if covered(&hd.id) {
+                if covered(&hd.id) || !hd.outline.is_empty() {
                     continue;
                 }
                 if let Some(at) = locate(hd.center, &rest2d, &tris, trange.clone()) {
@@ -1162,6 +1169,7 @@ impl Sim {
                 let t = tris[at.tri as usize];
                 let w = (0..3).fold([0.0; 3], |acc, k| add(acc, scale(x[t[k]], at.bary[k] as f64)));
                 hw_vertex.push((cp.id.clone(), Pt::on(&at, &tris), hw.clone(), w));
+                hw_info.push(info.hardware.len() - 1);
             }
             piece_ranges.insert(cp.id.clone(), (range, trange, cp));
         }
@@ -1724,7 +1732,21 @@ impl Sim {
                     welds.push(Weld { a, b, rest: half_t[a.main()] + half_t[b.main()], w: cap, allow: ia.hold_n.min(ib.hold_n), seam: false, base: 0.0, f: 0.0, kind: WeldKind::Fastener, group: g, over: None });
                     // A rivet or snap clamps the layers face to face under its cap, so they cannot
                     // swing about it: hold three more points round the centre.
-                    if pa != pb {
+                    if pa == pb {
+                        // Folded back on itself: the same three places, mirrored in the fold.
+                        let (_, tr, _) = &piece_ranges[pa];
+                        let across = hb.at - ha.at;
+                        let along = across * (1.0 / across.dot(across).max(1e-9).sqrt());
+                        let r = 0.45 * ha.size_mm.max(ia.default_size_mm);
+                        for k in 0..3 {
+                            let ang = std::f64::consts::TAU * k as f64 / 3.0;
+                            let d = v(ang.cos(), ang.sin()) * r;
+                            let e = d - along * (2.0 * d.dot(along));
+                            let (Some(p), Some(q)) = (locate(ha.at + d, &rest2d, &tris, tr.clone()), locate(hb.at + e, &rest2d, &tris, tr.clone())) else { continue };
+                            let (p, q) = (Pt::on(&p, &tris), Pt::on(&q, &tris));
+                            welds.push(Weld { a: p, b: q, rest: half_t[p.main()] + half_t[q.main()], w: cap, allow: ia.hold_n.min(ib.hold_n), seam: false, base: 0.0, f: 0.0, kind: WeldKind::Fastener, group: g, over: None });
+                        }
+                    } else {
                         let r = 4.0f64.max(ha.size_mm.max(ia.default_size_mm) * 0.45);
                         let (ta, tb) = (&piece_ranges[pa].1, &piece_ranges[pb].1);
                         for k in 0..3 {
@@ -1743,6 +1765,14 @@ impl Sim {
                 }
             }
         }
+        // Rings and clasps swing on what holds them.
+        let mut rings: Vec<rings::Ring> = Vec::new();
+        for ((pid, at, hw, _), &index) in hw_vertex.iter().zip(&hw_info) {
+            let (_, tr, cp) = &piece_ranges[pid];
+            let seed = rings::Seed { hw: index, place: hw, size_mm: info.hardware[index].diameter_mm, cp, half_t: half_t[at.main()] };
+            rings.extend(rings::Ring::new(&seed, |p| locate(p, &rest2d, &tris, tr.clone()).map(|s| Pt::on(&s, &tris)), &x));
+        }
+        info.rings = rings.iter().map(|r| r.hw).collect();
         // Fastening hardware with nothing to fasten to (a rivet on one layer only).
         let lone_hw: Vec<(String, String, P3)> = hw_vertex
             .iter()
@@ -1848,6 +1878,7 @@ impl Sim {
             grip_ease: 1.0,
             holds: vec![],
             objects: vec![],
+            rings,
             weights: vec![],
             edge_list: vec![],
             edge_mid: vec![],
@@ -3057,6 +3088,7 @@ impl Sim {
             self.unruly = 0;
         }
         self.feel_objects();
+        self.swing_rings();
         if finite && stretch <= GOOD_STRETCH {
             self.good = Some((self.x.clone(), self.objects.iter().map(|o| (o.pos, o.rot)).collect()));
             self.calm += 1;
@@ -3076,13 +3108,15 @@ impl Sim {
         // At rest: nothing has gone anywhere for a third of a second. Judged by where the leather
         // is, not by its speed, so a stitch trembling in place by a few hundredths of a millimetre
         // does not keep the whole piece awake.
-        if self.anchor.len() != n || self.objects.len() != self.anchor_obj.len() {
+        let free = |s: &Sim| s.objects.iter().map(|o| o.pos).chain(s.rings.iter().map(|r| r.pos)).collect::<Vec<P3>>();
+        let loose = free(self);
+        if self.anchor.len() != n || loose.len() != self.anchor_obj.len() {
             self.anchor = self.x.clone();
-            self.anchor_obj = self.objects.iter().map(|o| o.pos).collect();
+            self.anchor_obj = loose.clone();
             self.quiet = 0;
         }
         let (mut most, mut sum) = (0.0f64, 0.0);
-        for (p, q) in self.x.iter().zip(&self.anchor).chain(self.objects.iter().map(|o| &o.pos).zip(&self.anchor_obj)) {
+        for (p, q) in self.x.iter().zip(&self.anchor).chain(loose.iter().zip(&self.anchor_obj)) {
             let d = sub(*p, *q);
             let d2 = dot(d, d);
             most = most.max(d2);
@@ -3103,6 +3137,7 @@ impl Sim {
         if self.settled {
             self.vel.iter_mut().for_each(|v| *v = [0.0; 3]);
             self.objects.iter_mut().for_each(Obj::still);
+            self.rings.iter_mut().for_each(rings::Ring::still);
         }
         // Include velocity updates, force smoothing and guards without counting contact search twice.
         self.timing[8] += frame_start.elapsed().as_secs_f64() - (self.timing[..8].iter().sum::<f64>() - measured);
@@ -3126,16 +3161,25 @@ impl Sim {
         t
     }
 
-    /// Positions (mm, f32, x y z per vertex) followed by object centres.
+    fn swing_rings(&mut self) {
+        let mut rings = std::mem::take(&mut self.rings);
+        for r in rings.iter_mut() {
+            let n = r.normal(&self.x);
+            r.step(&self.x, n, &self.spec.props);
+        }
+        self.rings = rings;
+    }
+
+    /// Positions (mm, f32, x y z per vertex), then seven numbers for each ring in `SimInfo::rings`
+    /// and for each object: its place, and how it is turned (w, x, y, z).
     pub fn positions(&self) -> Vec<f32> {
-        let mut out = Vec::with_capacity(self.x.len() * 3 + self.objects.len() * 7);
+        let mut out = Vec::with_capacity(self.x.len() * 3 + (self.rings.len() + self.objects.len()) * 7);
         for p in &self.x {
             out.extend([(p[0] * 1000.0) as f32, (p[1] * 1000.0) as f32, (p[2] * 1000.0) as f32]);
         }
-        // Each object: its place, then how it is turned (w, x, y, z).
-        for o in &self.objects {
-            out.extend([(o.pos[0] * 1000.0) as f32, (o.pos[1] * 1000.0) as f32, (o.pos[2] * 1000.0) as f32]);
-            out.extend(o.rot.map(|q| q as f32));
+        for (p, q) in self.rings.iter().map(rings::Ring::place).chain(self.objects.iter().map(|o| (o.pos, o.rot))) {
+            out.extend(p.map(|c| (c * 1000.0) as f32));
+            out.extend(q.map(|c| c as f32));
         }
         out
     }

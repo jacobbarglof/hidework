@@ -84,6 +84,16 @@ impl Sim {
             for (k, w) in self.welds.iter().enumerate() {
                 self.weld_start[k] = norm(sub(w.b.pos(x), w.a.pos(x)));
             }
+            // It stays held where it was held.
+            for (id, g) in &old.holds {
+                let Some(op) = old.info.pieces.get(old.piece_of[g.vertex] as usize) else { continue };
+                let Some(np) = pieces.iter().find(|p| p.id == op.id) else { continue };
+                let at = old.rest2d[g.vertex];
+                let near = (np.vertex_start as usize..(np.vertex_start + np.vertex_count) as usize).min_by(|&a, &b| self.rest2d[a].dist(at).total_cmp(&self.rest2d[b].dist(at)));
+                if let Some(v) = near {
+                    let _ = self.hold(id, v, g.radius_mm);
+                }
+            }
         }
         carried
     }
@@ -92,6 +102,29 @@ impl Sim {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_held_item_stays_held_when_its_detail_changes() {
+        let p = crate::templates::by_id("key-fob").unwrap();
+        let spec = |resolution| SimSpec { resolution, interactive: true, ..Default::default() };
+        let mut old = Sim::new(&p, spec(300)).unwrap();
+        old.step(60);
+        let v = (0..old.x.len()).max_by(|&a, &b| old.rest2d[a].y.total_cmp(&old.rest2d[b].y)).unwrap();
+        let from = old.x[v];
+        for k in 1..=30 {
+            old.drag(Some(v), [from[0] * 1000.0, from[1] * 1000.0, from[2] * 1000.0 + 2.0 * k as f64], 12.0).unwrap();
+            old.step(3);
+        }
+        old.hold("h", v, 12.0).unwrap();
+        old.drag(None, [0.0; 3], 12.0).unwrap();
+        old.step(90);
+        let mut sim = Sim::carry_over(&p, spec(550), &old).unwrap();
+        sim.step(180);
+        let holds = sim.holds();
+        assert_eq!(holds.len(), 1);
+        assert!((holds[0].1[2] - old.holds()[0].1[2]).abs() < 4.0, "{:?} {:?}", holds, old.holds());
+        assert!(holds[0].1[2] > 30.0);
+    }
 
     #[test]
     fn an_edited_tote_keeps_its_shape() {

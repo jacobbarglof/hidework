@@ -17,7 +17,7 @@ import { markTextures, stitchMeshes, updateDecor, updateStitches, type Metal, ty
 import { HardwareLayer } from "./hardware/instances";
 import { edgeMaterial as rimMaterial, makeRim, writeRim } from "./hardware/edges";
 import { visible } from "./layout";
-import { PlaybackClock, noteFrame, noteSim, onQualityChange, quality, qualityPref, type Quality } from "./quality";
+import { PlaybackClock, noteFrame, noteRest, noteSim, onQualityChange, quality, qualityPref, qualitySubject, type Quality } from "./quality";
 
 /** "orbit" is the default: left-drag on the leather pulls it, on empty space orbits. "pan" makes
  * left-drag pan everywhere (the navigation bar's Pan). */
@@ -150,6 +150,7 @@ export function initView3d(el: HTMLElement): void {
   composer.addPass(new RenderPass(scene, camera));
   gtao = new GTAOPass(scene, camera, 1, 1);
   gtao.updateGtaoMaterial({ radius: 6, distanceExponent: 1, thickness: 3, scale: 1.2 });
+  contactOnTheSurface(gtao);
   composer.addPass(gtao);
   composer.addPass(new OutputPass());
   smaa = new SMAAPass(1, 1);
@@ -160,7 +161,10 @@ export function initView3d(el: HTMLElement): void {
   onQualityChange((q, remesh) => {
     applyQuality(q);
     resize();
-    if (remesh && sim3d.info && !sim3d.building) void rebuild(true, true);
+    if (!remesh || !sim3d.info || sim3d.building) return;
+    // Never under the hand: a change that comes while the leather is being bent waits for it.
+    if (dragging) remeshAfterDrag = true;
+    else void remeshNow();
   });
   new ResizeObserver(resize).observe(el);
   resize();
@@ -216,6 +220,15 @@ function resize(): void {
 
 // ---------- building the scene ----------
 
+let remeshAfterDrag = false;
+
+/** The same item at another leather detail: it keeps its pose and settles again. */
+async function remeshNow(): Promise<void> {
+  remeshAfterDrag = false;
+  await rebuild(true, true);
+  if (sim3d.info && !sim3d.error) sim3d.running = true;
+}
+
 /** (Re)start the simulation from the current pattern. */
 export async function rebuild(keepRunning = false, carry = false): Promise<void> {
   if (sim3d.building) return;
@@ -256,6 +269,7 @@ export async function rebuild(keepRunning = false, carry = false): Promise<void>
       carry,
     });
     sim3d.info = info;
+    qualitySubject(state.project.pieces.map((p) => p.id).join() + state.project.name);
     sim3d.builtVersion = startVersion;
     sim3d.frames = 0;
     build(info);
@@ -330,6 +344,11 @@ function build(info: SimInfo): void {
     const grain = new THREE.Mesh(geo, offsetMaterial(surf.grain, -halfT));
     const flesh = new THREE.Mesh(geo, offsetMaterial(surf.flesh, halfT));
     const heat = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }));
+    // Shadows start from the leather's faces too, not from the middle of its thickness.
+    grain.userData.offset = -halfT;
+    flesh.userData.offset = halfT;
+    grain.customDepthMaterial = offsetMaterial(DEPTH, -halfT);
+    flesh.customDepthMaterial = offsetMaterial(DEPTH, halfT);
     heat.visible = sim3d.heat;
     grain.visible = flesh.visible = !sim3d.heat;
     for (const m of [grain, flesh, heat]) {
@@ -387,10 +406,52 @@ function build(info: SimInfo): void {
 }
 
 /** Push a surface material out along its normal by `offset` mm (gives the leather thickness). */
+const DEPTH = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+
+/** The contact shading draws everything once with one plain material, which leaves the leather without
+ *  its thickness: fittings and wire buried in it then showed as dents. Give each leather face its own. */
+function contactOnTheSurface(pass: GTAOPass): void {
+  const p = pass as unknown as { normalMaterial: THREE.Material; renderOverride: (r: THREE.WebGLRenderer, m: THREE.Material, t: THREE.WebGLRenderTarget, c: number, a: number) => void };
+  const plain = new Map<string, THREE.Material>();
+  p.renderOverride = (r, mat, target, color, alpha) => {
+    const swapped: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
+    scene.traverseVisible((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      swapped.push([mesh, mesh.material]);
+      const off = mesh.userData.offset as number | undefined;
+      if (off === undefined) {
+        mesh.material = mat;
+        return;
+      }
+      const side = (mesh.material as THREE.Material).side;
+      const key = `${off.toFixed(4)}|${side}`;
+      let own = plain.get(key);
+      if (!own) {
+        const base = mat.clone();
+        base.side = side;
+        plain.set(key, (own = offsetMaterial(base, off)));
+      }
+      mesh.material = own;
+    });
+    const before = r.getClearColor(new THREE.Color());
+    const beforeAlpha = r.getClearAlpha();
+    const auto = r.autoClear;
+    r.setRenderTarget(target);
+    r.autoClear = false;
+    r.setClearColor(color, alpha);
+    r.clear();
+    r.render(scene, camera);
+    r.autoClear = auto;
+    r.setClearColor(before, beforeAlpha);
+    for (const [mesh, m] of swapped) mesh.material = m;
+  };
+}
+
 function offsetMaterial(base: THREE.Material, offset: number): THREE.Material {
   const m = base.clone();
   m.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n transformed += normalize(objectNormal) * ${offset.toFixed(4)};`);
+    shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n transformed += normalize(normal) * ${offset.toFixed(4)};`);
   };
   m.customProgramCacheKey = () => `offset${offset.toFixed(4)}${base.uuid}`;
   return m;
@@ -419,6 +480,8 @@ const BRASS = new THREE.MeshStandardMaterial({ color: "#c9a24a", metalness: 1, r
 
 /** Set hardware, labelled fasteners and punched holes, instanced by kind (hardware/instances.ts). */
 let hwLayer: HardwareLayer | null = null;
+/** Where the rings hang: seven numbers each, after the leather's positions. */
+let swing: Float32Array = new Float32Array(0);
 let metalPicked = false;
 
 function buildHardware(info: SimInfo): void {
@@ -509,6 +572,8 @@ function applyPositions(buf: Float32Array): void {
   // A frame from the simulation before a rebuild has a different number of points: skip it.
   if (buf.length < n) return;
   positions.set(buf.subarray(0, n));
+  const rings = sim3d.info.rings?.length ?? 0;
+  swing = buf.slice(n, n + rings * 7);
   computeNormals();
   invalidate();
   shared!.needsUpdate = true;
@@ -532,7 +597,7 @@ function applyPositions(buf: Float32Array): void {
   objs.forEach((o, k) => {
     const m = objectMeshes.get(o.id);
     // Seven numbers each: its place, then how it is turned (w, x, y, z).
-    const i = n + k * 7;
+    const i = n + (rings + k) * 7;
     if (!m || buf.length < i + 7) return;
     m.position.set(buf[i], buf[i + 1], buf[i + 2]);
     m.quaternion.set(buf[i + 4], buf[i + 5], buf[i + 6], buf[i + 3]);
@@ -578,7 +643,7 @@ const surfaceAccess = {
 };
 
 function updateHardware(): void {
-  if (sim3d.info && hwLayer) hwLayer.update(surfacePoint);
+  if (sim3d.info && hwLayer) hwLayer.update(surfacePoint, swing);
 }
 
 const PIN_MAT = new THREE.MeshStandardMaterial({ color: "#b3261e", roughness: 0.3 });
@@ -729,9 +794,10 @@ async function step(frames = 1): Promise<void> {
   try {
     const started = performance.now();
     const buf = await invoke<ArrayBuffer>("sim_step", { frames });
-    clock.recordBatch(frames, performance.now() - started);
+    const took = performance.now() - started;
+    clock.recordBatch(frames, took);
     applyPositions(new Float32Array(buf));
-    noteSim(frames);
+    noteSim(frames, took);
     const before = sim3d.frames;
     sim3d.frames += frames;
     if (Math.floor(sim3d.frames / 20) !== Math.floor(before / 20)) {
@@ -739,7 +805,9 @@ async function step(frames = 1): Promise<void> {
       notify();
       if (sim3d.status?.metrics.settled && !dragging) {
         sim3d.running = false;
-        setStatus(poseNote() || "Settled.");
+        const st = sim3d.status;
+        const free = !sim3d.info?.suspended && !st.holds?.length && !st.objects.length && !st.pins.length && !st.weights.length;
+        setStatus(noteRest(free) ?? (poseNote() || "Settled."));
         notify();
       }
     }
@@ -800,6 +868,8 @@ export function frameView(preview = false): void {
   sun.target.position.copy(c);
   const s = r * 1.8;
   Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: r * 8 });
+  // A small gap in mm, whatever the size of the item, so a shadow starts right at a fitting's edge.
+  sun.shadow.bias = -0.08 / (r * 8);
   sun.shadow.camera.updateProjectionMatrix();
   gtao.updateGtaoMaterial({ radius: r * 0.05 });
   invalidate();
@@ -879,7 +949,7 @@ function bindPointer(): void {
   el.addEventListener("contextmenu", (e) => e.preventDefault());
   // Capture phase, so a grab on the leather can stop the orbit control before it starts.
   el.addEventListener("pointerdown", async (ev) => {
-    if (ev.button !== 0 || !sim3d.info || sim3d.tool === "pan") return;
+    if (ev.button !== 0 || !sim3d.info || sim3d.building || sim3d.tool === "pan") return;
     const hit = pick(ev);
     try {
       if (sim3d.tool === "orbit" || sim3d.tool === "move") {
@@ -958,6 +1028,7 @@ function bindPointer(): void {
     // A bend stays where it was left, until Let go. (A sling swings, and a whole piece is put down.)
     if (moved && radius < 1e6 && !sim3d.info?.suspended) await invoke("sim_hold", { id: uid("hold"), target: { vertex }, radiusMm: radius }).catch(() => {});
     await invoke("sim_drag", { vertex: null, target: [0, 0, 0] }).catch(() => {});
+    if (remeshAfterDrag) await remeshNow();
     await refreshStatus();
     notify();
   };

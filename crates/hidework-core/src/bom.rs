@@ -150,7 +150,8 @@ pub fn bom(project: &Project, computed: &ComputedProject, waste_pct: f64) -> Bom
                 cost: None,
             }),
         }
-        for h in &pc.holes {
+        // (Windows are cut with a knife, not punched.)
+        for h in pc.holes.iter().filter(|h| h.outline.is_empty()) {
             let label = if h.label.is_empty() { "Punched hole".to_string() } else { h.label.clone() };
             match hardware.iter_mut().find(|x| x.kind.is_empty() && x.label == label && (x.diameter_mm - h.diameter_mm).abs() < 1e-6 && (x.slot_mm - h.length_mm).abs() < 1e-6) {
                 Some(x) => x.count += n,
