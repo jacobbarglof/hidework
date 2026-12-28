@@ -12,6 +12,7 @@
 //   buckle end, the tip and the holes stay put.
 // - Just one piece: its flat width and height.
 
+import { mapHole } from "./ops";
 import { icon } from "./icons";
 import { cachedTemplates } from "./actions";
 import { h } from "./dom";
@@ -111,7 +112,7 @@ function mapAxes(pc: Piece, fx: (x: number) => number, fy: (y: number) => number
   const f = (p: V): V => ({ x: fx(p.x), y: fy(p.y) });
   pc.vertices = pc.vertices.map(f);
   pc.edges = pc.edges.map((e) => (e.type === "cubic" ? { ...e, c1: f(e.c1), c2: f(e.c2) } : e));
-  pc.holes.forEach((x) => (x.center = f(x.center)));
+  pc.holes.forEach((x) => mapHole(x, f));
   pc.hardware?.forEach((x) => (x.at = f(x.at)));
   pc.marks?.forEach((m) => (m.center = f(m.center)));
   pc.tooling?.forEach((s) => (s.points = s.points.map(f)));

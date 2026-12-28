@@ -262,11 +262,11 @@ function addButton(): HTMLButtonElement {
 function drawButton(): HTMLButtonElement {
   const b = h("button", { class: "rb rb-simple sb-draw", type: "button", "aria-label": "Draw", "aria-haspopup": "menu" }, icon("freehand", SIZE.simple), h("span", { class: "rb-label" }, "Draw", h("span", { class: "caret" }, icon("c-down", 11))));
   b.dataset.simple = "1";
-  b.title = "Draw a new piece.";
+  b.title = "Draw a new piece, or cut a shape out of one.";
   b.addEventListener("mousedown", (e) => e.preventDefault());
   b.addEventListener("click", () => {
     hideTip();
-    openMenu(b, ids("rect", "roundrect", "circle", "polygon", "-", "mirrorhalf", "roundgusset", "-", "addtopiece"));
+    openMenu(b, ids("rect", "roundrect", "circle", "polygon", "-", "mirrorhalf", "roundgusset", "-", "addtopiece", "cutfrompiece"));
   });
   return b;
 }

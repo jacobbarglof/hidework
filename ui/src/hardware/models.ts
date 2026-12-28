@@ -77,8 +77,8 @@ function screwHead(r: number, h: number, slot: number, dome = 0.25): Part[] {
 function rivet(s: number, t: number): Model {
   const r = s / 2;
   // Spun caps: a low crown over a short skirt with a rolled edge.
-  const front = lathe(domeProfile(r, -0.15, 0.06 * s, 0.34 * s, 2.7, 0.4), { segments: segs(s) });
-  const rear = lathe(domeProfile(r * 0.96, -0.15, 0.05 * s, 0.28 * s, 3.0, 0.35), { segments: segs(s) });
+  const front = lathe(domeProfile(r, -0.35, 0.05 * s, 0.24 * s, 2.5, 0.35), { segments: segs(s) });
+  const rear = lathe(domeProfile(r * 0.96, -0.35, 0.05 * s, 0.21 * s, 2.7, 0.35), { segments: segs(s) });
   return { front: [{ geo: front, finish: "polished" }], back: back([{ geo: rear, finish: "polished" }], t) };
 }
 
@@ -279,6 +279,16 @@ function weld(at: THREE.Vector3, along: THREE.Vector3, w: number): THREE.BufferG
 /** Distance to the bar centre on the heavier cast fittings for webbing. */
 export function barRadius(kind: string, s: number): number {
   return Math.max(1.5, (kind === "d-ring" ? 0.105 : 0.09) * s);
+}
+
+/** Distance from the origin of a ring's model to the middle of the wire the leather holds. */
+export function wireAt(kind: string, s: number): number {
+  switch (kind) {
+    case "key-ring": return 1;
+    case "square-ring": return Math.max(1.3, 0.08 * s);
+    case "swivel-clasp": return Math.max(1.3, 0.07 * s);
+    default: return Math.max(1.2, 0.075 * s);
+  }
 }
 
 // The sweep advances along the path before going around the section, so

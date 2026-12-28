@@ -2,7 +2,7 @@
 // back through fold allowances.
 
 import { state, uid } from "./store";
-import type { ComputedPiece, Edge, Piece, Project, V } from "./types";
+import type { ComputedPiece, Edge, Hole, Piece, Project, V } from "./types";
 
 const K = 0.55228475;
 const add = (a: V, b: V): V => ({ x: a.x + b.x, y: a.y + b.y });
@@ -216,11 +216,35 @@ function pieceBounds(pc: Piece): { minX: number; maxX: number; minY: number; max
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
 }
 
+/** A window's outline where it lies on the piece (null for a punched hole or slot). */
+export function windowRing(h: Hole): V[] | null {
+  return h.outline && h.outline.length >= 3 ? h.outline.map((q) => ({ x: q.x + h.center.x, y: q.y + h.center.y })) : null;
+}
+
+/** Shape `h` as a window with this outline. */
+export function setWindow(h: Hole, ring: V[]): Hole {
+  const xs = ring.map((q) => q.x), ys = ring.map((q) => q.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  h.center = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+  h.outline = ring.map((q) => ({ x: +(q.x - h.center.x).toFixed(3), y: +(q.y - h.center.y).toFixed(3) }));
+  h.diameterMm = +Math.min(x1 - x0, y1 - y0).toFixed(2);
+  h.lengthMm = +Math.max(x1 - x0, y1 - y0).toFixed(2);
+  h.angleDeg = 0;
+  return h;
+}
+
+/** Move a hole, slot or window through a point map. */
+export function mapHole(h: Hole, f: (p: V) => V): void {
+  const ring = windowRing(h);
+  if (ring) setWindow(h, ring.map(f));
+  else h.center = f(h.center);
+}
+
 /** Apply a point map to everything in a piece (vertices, curve handles, holes, hardware, marks). */
 function mapPiece(pc: Piece, f: (p: V) => V): void {
   pc.vertices = pc.vertices.map(f);
   pc.edges = pc.edges.map((e) => (e.type === "cubic" ? { ...e, c1: f(e.c1), c2: f(e.c2) } : e));
-  pc.holes.forEach((h) => (h.center = f(h.center)));
+  pc.holes.forEach((h) => mapHole(h, f));
   pc.hardware?.forEach((x) => (x.at = f(x.at)));
   pc.marks?.forEach((m) => (m.center = f(m.center)));
   pc.tooling?.forEach((t) => (t.points = t.points.map(f)));
@@ -233,7 +257,7 @@ function flipToolingSides(pc: Piece): void {
 
 /** Change the angle of every hole, hardware item, mark and tooling stroke on a piece. */
 function mapAngles(pc: Piece, g: (deg: number) => number): void {
-  pc.holes.forEach((h) => (h.angleDeg = g(h.angleDeg ?? 0)));
+  pc.holes.forEach((h) => h.outline || (h.angleDeg = g(h.angleDeg ?? 0)));
   pc.hardware?.forEach((x) => (x.angleDeg = g(x.angleDeg ?? 0)));
   pc.marks?.forEach((m) => (m.angleDeg = g(m.angleDeg ?? 0)));
   pc.tooling?.forEach((t) => (t.angleDeg = g(t.angleDeg ?? 0)));

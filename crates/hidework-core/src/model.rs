@@ -452,6 +452,10 @@ pub struct Hole {
     /// Slot direction in degrees (0 = along +x).
     #[serde(default)]
     pub angle_deg: f64,
+    /// A window of any shape: its outline, measured from the centre. Empty for a hole or slot.
+    /// The diameter is then its smaller side, and the length its larger one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outline: Vec<Vec2>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -28,6 +28,7 @@ When the 3D window is visible, Hidework meshes each pattern piece into a triangu
   - Arched straps: `handleFront`, `handleBack`, `strapSides`
   - Each placement also supports `offset` (x/y shift), `layerMm` (positive outside the form, negative inside for linings), `spanMm`, and `tabMm`.
 - **Seams and fasteners**: joined edges pull together along their stitch lines during a 0.6 s sewing ramp; matching rivets, screws, snaps, magnets, and turn locks clamp rings around their caps; laminates bond faces together.
+- **Rings, D-rings and clasps** (`sim/rings.rs`): each hangs on the part of its wire the leather holds (a fold, two layers, a hole near an edge) and swings from it. It stops on the table, on objects, and where its wire would have to pass through the leather.
 - **Live editing**: Full cloth carries existing 3D positions to the new mesh by barycentric lookup. A suspended sling rebuilds in its starting pose.
 
 ### Interacting in 3D
@@ -72,7 +73,7 @@ The full cloth solver (`crates/hidework-core/src/sim.rs`) uses **XPBD** (Extende
 | **Balanced** | 550 | 1.25x | 1024 px | Off | On |
 | **Detailed** | 900 | 2.0x | 2048 px | On | On |
 
-Auto picks an initial level from CPU thread count, device memory, and WebGL renderer (software graphics starts on Fast), monitors simulation speed and FPS in 2-second windows, and steps down automatically if the computer falls behind. Auto can use Detailed graphics while keeping suspended physics.
+Auto starts from what this computer managed last time, or from its processor, memory and graphics chip the first time. Then it measures: when the simulation runs below 0.7x real time or drawing falls under 24 frames per second it steps down, and when an item comes to rest with plenty of speed to spare it rebuilds it in finer leather, keeping its pose and anything you hold. Leather and drawing are adjusted separately. A leather level that was too slow for one pattern is not tried on it again, and Auto never uses Detailed leather. What it learned is kept per computer. Fast, Balanced and Detailed stay available as fixed choices.
 
 ### Benchmark the Pine 17 sling
 

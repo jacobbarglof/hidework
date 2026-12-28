@@ -3,7 +3,7 @@
 import { computedPiece, edit, isMulti, notify, piece, placing, selectPieces, selectedPieceId, selectedPieceIds, setStatus, snapshot, changed, state, subscribe, uid, whenComputed } from "./store";
 import { UI_FONT, canvasPng } from "./dom";
 import { snap as grid } from "./editing";
-import { dist, edgePoints, insertVertex, midpoint, polygonTouchesBox, toDesign } from "./ops";
+import { dist, edgePoints, insertVertex, midpoint, polygonTouchesBox, toDesign, windowRing } from "./ops";
 import { offerUndo } from "./commandline";
 import { fmtLen, snapStep } from "./units";
 import { cancelShape, drawDouble, drawDown, drawing, drawMove, drawUp, fmt, initDraw, paintDraw } from "./drawtools";
@@ -551,6 +551,21 @@ function path(pts: V[], off: V, closed: boolean): void {
   if (closed) ctx.closePath();
 }
 
+/** The cut outline with its windows left open (fill and clip with "evenodd"). */
+function cutPath(cp: ComputedPiece, off: V): void {
+  path(cp.cut, off, true);
+  for (const h of cp.holes) {
+    const ring = windowRing(h);
+    if (!ring) continue;
+    ring.forEach((p, i) => {
+      const s = toScreen(addV(p, off));
+      if (i === 0) ctx.moveTo(s.x, s.y);
+      else ctx.lineTo(s.x, s.y);
+    });
+    ctx.closePath();
+  }
+}
+
 let paperFill: CanvasPattern | null = null;
 /** Faint fibres, so the sheet reads as pattern paper. */
 function paper(): CanvasPattern | string {
@@ -691,16 +706,16 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
   ctx.shadowColor = "rgba(50,28,10,0.5)";
   ctx.shadowBlur = selected ? 18 : 11;
   ctx.shadowOffsetY = selected ? 5 : 3;
-  path(cp.cut, off, true);
+  cutPath(cp, off);
   ctx.fillStyle = color;
-  ctx.fill();
+  ctx.fill("evenodd");
   ctx.restore();
   ctx.save();
-  path(cp.cut, off, true);
-  ctx.clip();
+  cutPath(cp, off);
+  ctx.clip("evenodd");
   if (grain) {
     ctx.fillStyle = grain;
-    ctx.fill();
+    ctx.fill("evenodd");
   }
   const rim = Math.max(1.5, Math.min(6, 0.9 * s));
   ctx.strokeStyle = "rgba(255,240,214,0.28)";
@@ -710,7 +725,7 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
   ctx.lineWidth = rim * 2;
   ctx.stroke();
   ctx.restore();
-  path(cp.cut, off, true);
+  cutPath(cp, off);
   ctx.setLineDash([]);
   if (selected) {
     ctx.strokeStyle = CREAM;
@@ -818,6 +833,15 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
     const r = Math.max(3, (h.diameterMm / 2) * s);
     ctx.strokeStyle = sel ? (onDark ? "#ffc9a8" : OXBLOOD) : ink(0.9);
     ctx.lineWidth = sel ? 2 : 1.2;
+    const ring = windowRing(h);
+    if (ring) {
+      if (sel) {
+        path(ring, off, true);
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      continue;
+    }
     if ((h.lengthMm ?? 0) > h.diameterMm) {
       const half = (((h.lengthMm ?? 0) - h.diameterMm) / 2) * s;
       ctx.save();
@@ -1524,6 +1548,11 @@ function hitHole(w: V): { piece: string; id: string } | null {
     for (const h of cp.holes) {
       // Holes that hardware or perforation make are edited through their owner.
       if (h.id.includes("#")) continue;
+      const ring = windowRing(h);
+      if (ring) {
+        if (pointInPolygon({ x: w.x - pc.position.x, y: w.y - pc.position.y }, ring)) return { piece: pc.id, id: h.id };
+        continue;
+      }
       if (dist(w, addV(h.center, pc.position)) < Math.max(h.diameterMm / 2, 7 / view.scale)) return { piece: pc.id, id: h.id };
     }
   }

@@ -72,7 +72,7 @@ pub fn parts(project: &Project, computed: &ComputedProject, o: &FabOptions) -> V
                     let n = run.holes.len();
                     for k in 0..n {
                         let dir = run.holes[(k + 1).min(n - 1)] - run.holes[k.saturating_sub(1)];
-                        let slot = crate::model::Hole { id: String::new(), center: run.holes[k], diameter_mm: o.stitch_hole_mm.max(0.8), label: String::new(), length_mm: piece.stitch.hole_mm.max(o.stitch_hole_mm + 0.5), angle_deg: dir.y.atan2(dir.x).to_degrees() };
+                        let slot = crate::model::Hole { id: String::new(), center: run.holes[k], diameter_mm: o.stitch_hole_mm.max(0.8), label: String::new(), length_mm: piece.stitch.hole_mm.max(o.stitch_hole_mm + 0.5), angle_deg: dir.y.atan2(dir.x).to_degrees(), outline: vec![] };
                         if let Some(s) = crate::generators::slot_outline(&slot) {
                             slots.push(s.into_iter().map(|p| p + off).collect());
                         }
@@ -413,6 +413,27 @@ pub fn stl(project: &Project, o: &FabOptions) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_prints_and_stays_open_in_3d() {
+        let mut p = crate::templates::by_id("card-sleeve").unwrap();
+        let ring = [v(-10.0, -8.0), v(12.0, -8.0), v(10.0, 9.0), v(-9.0, 7.0)];
+        let id = p.pieces[0].id.clone();
+        let mid = crate::compute::compute(&p).pieces[0].bounds.center();
+        p.pieces[0].holes.push(crate::model::Hole { id: "w".into(), center: mid, diameter_mm: 17.0, label: "Window".into(), length_mm: 22.0, angle_deg: 0.0, outline: ring.to_vec() });
+        // It survives saving.
+        let p: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        let computed = crate::compute::compute(&p);
+        let part = &parts(&p, &computed, &FabOptions { pieces: vec![id.clone()], ..Default::default() })[0];
+        assert!(part.slots.iter().any(|s| s.len() == 4), "cut out by a laser or plotter");
+        let mut s = crate::sim::Sim::new(&p, crate::sim::SimSpec { resolution: 300, ..Default::default() }).unwrap();
+        s.step(200);
+        let k = s.info.pieces.iter().position(|x| x.id == id).unwrap();
+        let (from, n) = (s.info.pieces[k].vertex_start as usize, s.info.pieces[k].vertex_count as usize);
+        let deep = (from..from + n).filter(|&i| (s.info.rest[2 * i] as f64 - mid.x).abs() < 5.0 && (s.info.rest[2 * i + 1] as f64 - mid.y).abs() < 4.0).count();
+        assert_eq!(deep, 0, "no leather in the window");
+        assert_eq!(s.recoveries(), 0);
+    }
     use crate::templates::card_wallet;
 
     #[test]

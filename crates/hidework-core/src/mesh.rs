@@ -138,12 +138,12 @@ pub struct FoldBand {
 
 /// Triangulate a closed outline with roughly `target` vertices.
 pub fn triangulate(outline: &[Vec2], target: usize) -> Mesh {
-    triangulate_folded(outline, target, &[])
+    triangulate_folded(outline, target, &[], &[])
 }
 
 /// Triangulate with rows of vertices running straight along each fold, so it bends in a clean
-/// line and not in a zigzag across the triangles.
-pub fn triangulate_folded(outline: &[Vec2], target: usize, folds: &[FoldBand]) -> Mesh {
+/// line and not in a zigzag across the triangles. `windows` are left open.
+pub fn triangulate_folded(outline: &[Vec2], target: usize, folds: &[FoldBand], windows: &[Vec<Vec2>]) -> Mesh {
     let area = signed_area(outline).abs().max(1.0);
     // Equilateral lattice: about 0.866 h^2 per vertex.
     let h = (area / (target.max(30) as f64 * 0.866)).sqrt();
@@ -196,7 +196,15 @@ pub fn triangulate_folded(outline: &[Vec2], target: usize, folds: &[FoldBand]) -
             }
         }
     }
-    let clear = |q: Vec2| rows.iter().all(|&(hz, at)| (across(hz, q) - at).abs() > 0.6 * h);
+    let open = |q: Vec2| windows.iter().any(|w| point_in_poly(q, w));
+    for w in windows {
+        // Fine enough to keep the window's shape.
+        let around: f64 = (0..w.len()).map(|i| w[i].dist(w[(i + 1) % w.len()])).sum();
+        let ring = resample(w, h.min(around / 12.0));
+        points.retain(|p| boundary_dist(*p, outline) < 1e-6 || !point_in_poly(*p, w) && ring.iter().all(|q| q.dist(*p) > 0.45 * h));
+        points.extend(ring);
+    }
+    let clear = |q: Vec2| !open(q) && windows.iter().all(|w| boundary_dist(q, w) > 0.55 * h) && rows.iter().all(|&(hz, at)| (across(hz, q) - at).abs() > 0.6 * h);
     let dy = h * 0.866;
     let mut row = 0;
     let mut y = lo.y + dy * 0.5;
@@ -217,7 +225,7 @@ pub fn triangulate_folded(outline: &[Vec2], target: usize, folds: &[FoldBand]) -
         .into_iter()
         .filter(|t| {
             let c = (points[t[0]] + points[t[1]] + points[t[2]]) * (1.0 / 3.0);
-            point_in_poly(c, outline)
+            point_in_poly(c, outline) && !open(c)
         })
         .map(|t| {
             // Consistent winding: counter-clockwise in a y-up frame.
@@ -238,6 +246,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_window_is_left_open() {
+        let rect = vec![v(0.0, 0.0), v(100.0, 0.0), v(100.0, 60.0), v(0.0, 60.0)];
+        let window = vec![v(30.0, 20.0), v(70.0, 20.0), v(70.0, 40.0), v(30.0, 40.0)];
+        for target in [150, 400, 900] {
+            let m = triangulate_folded(&rect, target, &[], &[window.clone()]);
+            let area: f64 = m.triangles.iter().map(|t| signed_area(&t.map(|i| m.points[i])).abs()).sum();
+            assert!((area - 5200.0).abs() < 60.0, "{target}: {area:.0} mm2");
+        }
+    }
+
+    #[test]
     fn rectangle_mesh_covers_its_area() {
         let rect = vec![v(0.0, 0.0), v(100.0, 0.0), v(100.0, 60.0), v(0.0, 60.0)];
         let m = triangulate(&rect, 400);
@@ -256,7 +275,7 @@ mod tests {
     #[test]
     fn mesh_edges_follow_a_fold() {
         let rect = vec![v(0.0, 0.0), v(200.0, 0.0), v(200.0, 90.0), v(0.0, 90.0)];
-        let m = triangulate_folded(&rect, 300, &[FoldBand { horizontal: false, from: 97.0, to: 103.0, least: 1.5 }]);
+        let m = triangulate_folded(&rect, 300, &[FoldBand { horizontal: false, from: 97.0, to: 103.0, least: 1.5 }], &[]);
         let area: f64 = m.triangles.iter().map(|t| {
             let (a, b, c) = (m.points[t[0]], m.points[t[1]], m.points[t[2]]);
             ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / 2.0

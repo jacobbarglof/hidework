@@ -55,6 +55,9 @@
 
 .draw-prompt .dp-modes {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
   border: 1px solid var(--line);
   border-radius: 6px;
   overflow: hidden;

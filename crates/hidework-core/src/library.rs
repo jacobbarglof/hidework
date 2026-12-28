@@ -168,11 +168,11 @@ fn notch(pc: &mut Piece, e: usize, width: f64, depth: f64) {
 }
 
 fn hole(pc: &mut Piece, id: &str, at: Vec2, d: f64, label: &str) {
-    pc.holes.push(Hole { id: id.into(), center: at, diameter_mm: d, label: label.into(), length_mm: 0.0, angle_deg: 0.0 });
+    pc.holes.push(Hole { id: id.into(), center: at, diameter_mm: d, label: label.into(), length_mm: 0.0, angle_deg: 0.0, outline: vec![] });
 }
 
 fn slot(pc: &mut Piece, id: &str, at: Vec2, d: f64, len: f64, angle: f64, label: &str) {
-    pc.holes.push(Hole { id: id.into(), center: at, diameter_mm: d, label: label.into(), length_mm: len, angle_deg: angle });
+    pc.holes.push(Hole { id: id.into(), center: at, diameter_mm: d, label: label.into(), length_mm: len, angle_deg: angle, outline: vec![] });
 }
 
 fn hardware(pc: &mut Piece, id: &str, kind: &str, at: Vec2, label: &str) {
@@ -810,6 +810,7 @@ fn key_fob() -> Project {
     hardware(&mut pc, "rivet-a", "rivet-m", v(11.0, 20.0), "Rivet");
     hardware(&mut pc, "rivet-b", "rivet-m", v(11.0, 110.0), "Rivet");
     hardware(&mut pc, "ring", "key-ring", v(11.0, 65.0), "Key ring");
+    pc.hardware.last_mut().unwrap().size_mm = 32.0;
     pc.notes = "Thread the key ring, then\nrivet both ends together.".into();
     p.pieces.push(pc);
     lay_out(p)
@@ -1123,7 +1124,9 @@ fn dog_collar() -> Project {
     // A second pair of rivets between the buckle and the D-ring, mirrored about the fold at 55.
     hardware(&mut pc, "rivet-c", "rivet-m", v(35.0, 12.5), "");
     hardware(&mut pc, "rivet-d", "rivet-m", v(75.0, 12.5), "");
-    hardware(&mut pc, "d-ring", "d-ring", v(22.5, 12.5), "D-ring");
+    // Its bar lies across the strap between the layers; the D stands round the outer one.
+    hardware(&mut pc, "d-ring", "d-ring", v(87.5, 12.5), "D-ring");
+    pc.hardware.last_mut().unwrap().angle_deg = 90.0;
     pc.notes = "Buckle in the fold, then the D-ring between the two rivet pairs. Fits necks of 330 to 450 mm.".into();
     let mut keeper = panel("keeper", "Keeper", "m1", 70.0, 12.0);
     keeper.grain_deg = 0.0;
@@ -1156,6 +1159,7 @@ fn camera_strap() -> Project {
     for (k, x) in [end, total - end].into_iter().enumerate() {
         fold(&mut pc, &format!("ring{k}"), Orientation::Vertical, x, 3.0);
         hardware(&mut pc, &format!("ring{k}"), "key-ring", v(x, 15.0), "Split ring");
+        pc.hardware.last_mut().unwrap().size_mm = 38.0;
     }
     pc.notes = "Fold each end round a split ring; the edge stitching holds the folds.".into();
     p.pieces.push(pc);

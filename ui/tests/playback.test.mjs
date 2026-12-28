@@ -65,13 +65,33 @@ test("a slow solver yields the native lock after one tick and recovers", () => {
   assert.equal(clock.advance(125, true, false), 5);
 });
 
-test("explicit Detailed switches physics even when Auto chooses the same resolution", () => {
+test("explicit Detailed switches physics from Auto and back", () => {
   setQualityPref("auto");
-  assert.equal(quality().id, "detailed");
+  assert.equal(quality().id, "balanced");
   const changes = [];
   onQualityChange((_q, rebuild) => changes.push(rebuild));
   setQualityPref("detailed");
   setQualityPref("detailed");
   setQualityPref("auto");
   assert.deepEqual(changes, [true, true]);
+});
+
+test("Auto follows the speed it measures, both ways, and does not swing back and forth", async () => {
+  const q = await import("../src/quality.ts");
+  q.setQualityPref("auto");
+  assert.equal(q.quality().resolution, 550, "a strong computer starts at Balanced, not Detailed");
+  const run = (msPerFrame) => { for (let i = 0; i < 40; ++i) { q.noteSim(5, 5 * msPerFrame); q.noteFrame(0, true); } };
+  q.qualitySubject("bag");
+  run(6);
+  assert.equal(q.quality().resolution, 550);
+  run(30);
+  assert.equal(q.quality().resolution, 300);
+  q.noteSim(90, 90 * 2);
+  assert.equal(q.noteRest(true), null, "too slow for this bag once: not tried again");
+  q.qualitySubject("fob");
+  q.noteSim(90, 90 * 2);
+  assert.equal(q.noteRest(false), null, "not while something is held or tried inside");
+  q.noteSim(90, 90 * 2);
+  assert.ok(q.noteRest(true));
+  assert.equal(q.quality().resolution, 550);
 });

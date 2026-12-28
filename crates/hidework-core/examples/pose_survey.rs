@@ -4,7 +4,7 @@ use hidework_core::{sim::{Sim, SimSpec}, templates};
 use std::{sync::Mutex, time::Instant};
 
 type P = Vec<[f64; 3]>;
-fn pts(s: &Sim) -> P { s.positions().chunks_exact(3).map(|p| [p[0] as f64, p[1] as f64, p[2] as f64]).collect() }
+fn pts(s: &Sim) -> P { s.positions()[..s.info.rest.len() / 2 * 3].chunks_exact(3).map(|p| [p[0] as f64, p[1] as f64, p[2] as f64]).collect() }
 /// Root mean square movement between two poses, their sideways drift taken out (mm).
 fn moved(a: &P, b: &P) -> f64 {
     let n = a.len() as f64;

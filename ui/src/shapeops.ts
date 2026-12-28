@@ -386,3 +386,53 @@ export function setEdgeAngle(pc: Piece, i: number, deg: number): boolean {
   if (next?.type === "cubic") next.c1 = vadd(next.c1, d);
   return true;
 }
+
+/** Drop points that stay within `eps` of the line. */
+export function thin(pts: V[], eps: number): V[] {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Set([0, pts.length - 1]);
+  const stack: [number, number][] = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [i, j] = stack.pop()!;
+    const a = pts[i];
+    const d = vsub(pts[j], a);
+    const l2 = d.x * d.x + d.y * d.y;
+    let far = eps;
+    let at = -1;
+    for (let k = i + 1; k < j; k++) {
+      const w = vsub(pts[k], a);
+      const t = l2 ? Math.max(0, Math.min(1, (w.x * d.x + w.y * d.y) / l2)) : 0;
+      const off = Math.hypot(w.x - t * d.x, w.y - t * d.y);
+      if (off > far) [far, at] = [off, k];
+    }
+    if (at < 0) continue;
+    keep.add(at);
+    stack.push([i, at], [at, j]);
+  }
+  return pts.filter((_, i) => keep.has(i));
+}
+
+/** Points with curve handles through a line; sharp turns stay corners. */
+export function fitCurves(pts: V[], closed: boolean, corner = 0.5): PenPoint[] {
+  const m = pts.length;
+  return pts.map((q, i) => {
+    if (!closed && (i === 0 || i === m - 1)) return { p: q };
+    const [a, b] = [pts[(i + m - 1) % m], pts[(i + 1) % m]];
+    const [u, w] = [vsub(q, a), vsub(b, q)];
+    const [la, lb] = [Math.hypot(u.x, u.y), Math.hypot(w.x, w.y)];
+    if (!la || !lb || (u.x * w.x + u.y * w.y) / (la * lb) < corner) return { p: q };
+    const d = vsub(b, a);
+    const k = Math.min(la, lb) / 3 / (Math.hypot(d.x, d.y) || 1);
+    return { p: q, out: { x: d.x * k, y: d.y * k } };
+  });
+}
+
+/** Corner points and curve handles for a hand-drawn line, within about `eps` mm of it. */
+export function smoothStroke(raw: V[], eps: number, closed: boolean): PenPoint[] {
+  const n = raw.length;
+  // Take the shake out of the hand first.
+  const calm = raw.map((q, i) => (i === 0 || i === n - 1 ? q : { x: (raw[i - 1].x + 2 * q.x + raw[i + 1].x) / 4, y: (raw[i - 1].y + 2 * q.y + raw[i + 1].y) / 4 }));
+  const pts = thin(calm, eps);
+  if (closed && pts.length > 3 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 6 * eps) pts.pop();
+  return fitCurves(pts, closed);
+}

@@ -246,6 +246,7 @@ pub fn pieces_from_paths(paths: Vec<Path>, opts: &ImportOptions, warnings: &mut 
                 label: String::new(),
                 length_mm: r4(h.length),
                 angle_deg: r4(h.angle),
+                outline: vec![],
             });
             if h.length > 0.0 {
                 out.slots += 1;
@@ -703,6 +704,7 @@ fn apply_stitching(pc: &mut Piece, path: &Path, b: &PieceBuild, warnings: &mut V
                 label: String::new(),
                 length_mm: 0.0,
                 angle_deg: 0.0,
+                outline: vec![],
             });
         }
     }

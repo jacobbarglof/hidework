@@ -455,6 +455,8 @@ impl Rig {
         for (index, hw) in mounts {
             s.info.hardware[index] = hw;
         }
+        s.rings.clear();
+        s.info.rings.clear();
         s.info.strap_links = vec![[rings[0], hooks[0]], [rings[1], hooks[1]]];
         s.info.suspended = true;
         for (i, binding) in skin.iter().enumerate() {

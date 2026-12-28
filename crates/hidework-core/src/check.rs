@@ -333,6 +333,14 @@ struct Cap {
 }
 
 fn hole_cap(h: &Hole) -> Cap {
+    if h.outline.len() >= 3 {
+        // A window: the slot that covers it.
+        let (lo, hi) = h.outline.iter().fold((h.outline[0], h.outline[0]), |(l, u), q| (v(l.x.min(q.x), l.y.min(q.y)), v(u.x.max(q.x), u.y.max(q.y))));
+        let (mid, w, t) = (h.center + (lo + hi) * 0.5, hi.x - lo.x, hi.y - lo.y);
+        let r = w.min(t) / 2.0;
+        let d = if w > t { v(w / 2.0 - r, 0.0) } else { v(0.0, t / 2.0 - r) };
+        return Cap { a: mid - d, b: mid + d, r };
+    }
     let r = h.diameter_mm.max(0.1) / 2.0;
     if h.length_mm > h.diameter_mm {
         let half = (h.length_mm - h.diameter_mm) / 2.0;
@@ -1654,7 +1662,7 @@ impl<'a> Ctx<'a> {
                 let slot_len = (wid * 0.5).max(12.0).min(len * 0.1);
                 let mid = if along_x { b.center().y } else { b.center().x };
                 let center = if along_x { v(f.position, mid) } else { v(mid, f.position) };
-                let hole = Hole { id: format!("{}-tongue", pc.id), center, diameter_mm: dia, label: "Tongue".into(), length_mm: slot_len, angle_deg: if along_x { 0.0 } else { 90.0 } };
+                let hole = Hole { id: format!("{}-tongue", pc.id), center, diameter_mm: dia, label: "Tongue".into(), length_mm: slot_len, angle_deg: if along_x { 0.0 } else { 90.0 }, outline: vec![] };
                 let mut i = Issue::new("buckleSlot", Severity::Warning, &format!("{}:{}", pc.id, f.id)).piece(&pc.id).text(
                     format!("{name} has a buckle end but no slot for the tongue"),
                     format!("{name} folds round a buckle at one end and has holes to fasten at the other, but there is no slot at the fold for the buckle's tongue to come through. Without it the buckle can't be fitted."),
@@ -2259,7 +2267,7 @@ mod tests {
     }
 
     fn hole(id: &str, at: Vec2, d: f64) -> Hole {
-        Hole { id: id.into(), center: at, diameter_mm: d, label: String::new(), length_mm: 0.0, angle_deg: 0.0 }
+        Hole { id: id.into(), center: at, diameter_mm: d, label: String::new(), length_mm: 0.0, angle_deg: 0.0, outline: vec![] }
     }
 
     #[test]

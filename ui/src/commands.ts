@@ -177,7 +177,7 @@ export const COMMANDS: Command[] = [
   },
   {
     id: "polygon", name: "Draw freely", short: "Draw freely", simpleLabel: "Draw freely", word: "Pen", aliases: ["p", "poly", "polygon", "polyline", "outline", "freehand"], icon: "pen", keys: ["P"], tab: "pattern", group: "Create", args: "[sides size]",
-    help: "Click each corner; drag to curve. Click the first point or press Enter to finish.",
+    help: "Hold the button and draw, or click each corner. Tab switches between a new piece, adding and cutting out.",
     run: (a) => { const n = num(a[0]); const s = parseLen(a[1]); if (n && s) addRegularPolygon(n, s); else startShape("pen"); },
     active: shapeOn("pen"),
   },
@@ -345,7 +345,7 @@ export const COMMANDS: Command[] = [
   },
   {
     id: "cutfrompiece", name: "Cut from piece", short: "Cut from piece", simpleLabel: "Cut from piece", word: "CutFromPiece", aliases: ["notch", "subtract", "cutshape"], icon: "cut", tab: "pattern", group: "Create", ribbon: "small",
-    help: "Draw an outline from the edge of a piece to cut it away.",
+    help: "Draw over the part to remove: a window in the middle, or a bite out of the edge.",
     run: () => { startShape("pen"); setCombine("cut"); },
     active: () => state.tool === "polygon" && draw.combine === "cut",
   },
