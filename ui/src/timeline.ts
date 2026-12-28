@@ -58,10 +58,10 @@ export function renderTimeline(): void {
   const done = history.undo.map((l, i) => chip(l, i + 1, i === history.undo.length - 1 ? "now" : ""));
   // Redo steps come back in reverse order of the stack.
   const ahead = [...history.redo].reverse().map((l, i) => chip(l, history.undo.length + i + 1, "ahead"));
-  const start = h("button", { type: "button", class: `tl-start${history.undo.length ? "" : " now"}`, title: "The start: before every change since this project was opened." }, "▕◀");
+  const start = h("button", { type: "button", class: `tl-start${history.undo.length ? "" : " now"}`, title: "The start: before every change since this project was opened." }, icon("start", 13));
   start.addEventListener("mousedown", (e) => e.preventDefault());
   start.addEventListener("click", () => goTo(0));
-  const empty = !done.length && !ahead.length ? [h("span", { class: "tl-empty" }, "Your changes show here. Click one to go back to it.")] : [];
+  const empty = !done.length && !ahead.length ? [h("span", { class: "tl-empty" }, "No changes yet")] : [];
   const track = h("div", { class: "tl-track" }, start, ...done, h("span", { class: "tl-marker", title: "You are here" }), ...ahead, ...empty);
   el.replaceChildren(h("span", { class: "tl-label" }, "History"), track);
   // Keep the newest step in view.

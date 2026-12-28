@@ -129,7 +129,7 @@ export function initView3d(el: HTMLElement): void {
   // Left drag on the leather grabs and pulls it; left drag on empty space, or right drag, orbits;
   // middle drag pans; the wheel zooms.
   controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
-  sun = new THREE.DirectionalLight("#ffffff", 2.3);
+  sun = new THREE.DirectionalLight("#fff4e2", 2.4);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0004;
@@ -266,13 +266,16 @@ export async function rebuild(keepRunning = false, carry = false): Promise<void>
     }
     const buf = await invoke<ArrayBuffer>("sim_step", { frames: 0 });
     applyPositions(new Float32Array(buf));
-    // An edit keeps the camera where the user put it.
-    if (!carry || wasSuspended !== info.suspended) frameView(true);
+    // An edit keeps the camera where the user put it, unless the work has changed size so much
+    // (a back or a flap added) that it no longer suits.
+    const grown = span() / Math.max(1, framedSpan);
+    if (!carry || wasSuspended !== info.suspended || grown > 1.25 || grown < 0.6) frameView(true);
     sim3d.running = keepRunning && was;
     await refreshStatus();
   } catch (e) {
     sim3d.error = String(e);
-    setStatus(`3D: ${e}`);
+    // An empty sheet has nothing to show yet; that is not worth a message.
+    if (state.project.pieces.length) setStatus(`3D: ${e}`);
   } finally {
     sim3d.building = false;
     notify();
@@ -711,8 +714,13 @@ const suspendedAngle = new THREE.Vector3(-0.47, 1, 0.3).normalize();
 
 /** On opening a sling the carrying strap would dwarf the pouch. Frame the
  * panels and leave room for both clips. An explicit Fit includes the strap. */
+/** The model's size corner to corner, and what it was when the camera was last fitted to it. */
+const span = (): number => (positions?.length ? new THREE.Box3().setFromArray(positions).getSize(new THREE.Vector3()).length() : 0);
+let framedSpan = 0;
+
 export function frameView(preview = false): void {
   if (!positions || positions.length === 0) return;
+  framedSpan = span();
   const box = new THREE.Box3();
   if (preview && sim3d.info?.suspended) {
     for (const mesh of pieces) {
@@ -845,7 +853,7 @@ function bindPointer(): void {
         await invoke("sim_drag", { vertex, target: hit.point.toArray(), radiusMm: radius });
         if (!sim3d.running) {
           sim3d.running = true;
-          setStatus(ev.shiftKey ? "Moving the piece. Let go to drop it." : "Pulling the leather. Shift+drag moves a whole piece.");
+          setStatus(ev.shiftKey ? "Moving the piece." : "Pulling. Shift+drag moves the whole piece.");
         }
         notify();
       } else if (sim3d.tool === "pin" && hit) {

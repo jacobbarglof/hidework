@@ -1,10 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import "@fontsource/cinzel/500.css";
+import { icon } from "./icons";
 import "@fontsource/cinzel/700.css";
-import "@fontsource/cinzel-decorative/700.css";
 import "@fontsource/eb-garamond/400.css";
-import "@fontsource/eb-garamond/400-italic.css";
-import "@fontsource/eb-garamond/600.css";
 import "./style.css";
 import "./easy.css";
 
@@ -24,6 +21,7 @@ import { h } from "./dom";
 import { initDrapeView, loadPresets, setDrapeVisible } from "./drape";
 import { gridWords, snap } from "./editing";
 import { initLayout, visible } from "./layout";
+import { leatherCss } from "./textures";
 import { initDocks } from "./docks";
 import { initContextMenus } from "./context";
 import { closeFabricTest, fabricTestOpen, renderFabricTest, renderInspector } from "./panels";
@@ -38,22 +36,22 @@ function renderHud(): void {
   const m = sim3d.status?.metrics;
   const hud = $("hud3d");
   if (!m || !sim3d.info) {
-    hud.textContent = sim3d.error ? (simple() ? "The 3D view could not be made. Click Start over, or Check my pattern to find out why." : sim3d.error) : "";
+    hud.textContent = sim3d.error ? (simple() ? "The 3D view could not be built. Try Reset, or Check pattern to find the cause." : sim3d.error) : "";
     return;
   }
   if (sim3d.info.suspended) {
     // The reduced model predicts motion, not safe working loads or local stress.
-    hud.replaceChildren(h("span", {}, "Suspended preview · Drag to swing · Fit shows the full strap · Detailed enables stress analysis"));
+    hud.replaceChildren(h("span", {}, "Suspended preview · Drag to swing"));
     return;
   }
   if (simple()) {
     // Plain words, no forces: how to move it, and later how much it carries.
     const kg = m.capacityKg;
-    hud.replaceChildren(h("span", {}, m.loadG > 0 && kg !== null ? `Strong enough for about ${kg.toFixed(1)} kg.` : "Drag the leather to pull it. Drag the background to turn round it. Roll the mouse wheel to come closer."));
+    hud.replaceChildren(h("span", {}, m.loadG > 0 && kg !== null ? `Strong enough for about ${kg.toFixed(1)} kg.` : "Drag the leather to pull it. Drag the background to turn. Scroll to zoom."));
     return;
   }
   if (m.loadG === 0 && m.pins === 0) {
-    hud.replaceChildren(h("span", {}, "Space simulates · drag the leather to pull it · I pin · W weight · O drop an object"));
+    hud.replaceChildren(h("span", {}, sim3d.running ? "Drag the leather to pull it" : "Space to simulate"));
     return;
   }
   const parts = [`Load ${(m.loadG / 1000).toFixed(2)} kg`, `stitch ${m.maxStitchN.toFixed(1)}/${m.stitchCapacityN.toFixed(0)} N`];
@@ -96,6 +94,7 @@ function refreshChrome(): void {
 }
 
 function wire(): void {
+  $("fabric-close").replaceChildren(icon("close", 14));
   $("fabric-close").addEventListener("click", () => { closeFabricTest(); setDrapeVisible(false); });
   // Clicking the dimmed backdrop closes a dialog.
   $("modal").addEventListener("mousedown", (e) => { if (e.target === $("modal")) $("modal").classList.add("hidden"); });
@@ -124,6 +123,10 @@ async function main(): Promise<void> {
     else if (c.id === "see3d" || c.id === "simulate") markStep("see3d");
     else if (c.id === "print" || c.id === "pdf") markStep("print");
   });
+  // The grain on the bars, drawn once.
+  const grain = () => document.documentElement.style.setProperty("--grain", prefs.theme === "light" ? `linear-gradient(rgba(248,243,235,.78),rgba(248,243,235,.78)), ${leatherCss("#efe6d8", "smooth")}` : leatherCss("#33271f", "smooth"));
+  grain();
+  new MutationObserver(grain).observe(document.documentElement, { attributeFilter: ["data-theme"] });
   await initAutosave();
   void loadTemplates().then(notify).catch(() => {});
   // Opened by double-clicking a .hidework file: show it; otherwise start with the wallet.
@@ -141,7 +144,7 @@ async function main(): Promise<void> {
   // Signal control readiness only after the initial project is loaded so early MCP calls never race on null state.
   await initControl();
   void loadPresets().then(notify);
-  setStatus(prefs.mode === "simple" ? "Welcome. Click New project to choose what to make. Help is at the top right." : "Welcome. Space simulates in 3D. Type a command (F1 for help), or pick a tool in the ribbon.");
+  setStatus(prefs.mode === "simple" ? "Ready." : "Ready. F1 for help.");
   if (!file && prefs.welcome) void showWelcome();
 }
 

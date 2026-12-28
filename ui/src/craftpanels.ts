@@ -2,6 +2,7 @@
 // and glue, edge finishes, hardware, surface work (stamps, tooling, perforation), where a piece
 // sits in 3D, and the bag builder.
 
+import { icon } from "./icons";
 import { api } from "./api";
 import { button, check, choose, field, h, num, text } from "./dom";
 import { edit, notify, piece, placing, setProject, setStatus, state } from "./store";
@@ -87,7 +88,7 @@ export function stitchSection(pc: Piece): Node[] {
       field("Rows", num("st-rows", pc.stitch.rows ?? 1, (v) => edit(() => (pc.stitch.rows = Math.max(1, Math.min(4, Math.round(v))))), { step: 1, min: 1, max: 4 })),
       field(`Row gap, ${unitLabel()}`, lenBox("st-gap", pc.stitch.rowGapMm || 4, (v) => edit(() => (pc.stitch.rowGapMm = Math.max(1, v))), 1)),
     ),
-    info ? h("p", { class: "hint" }, `${info.description} About ${info.threadFactor}× the seam length in ${info.lace ? "lace" : "thread"}.`) : null,
+    info ? h("p", { class: "hint" }, `Uses about ${info.threadFactor}× the seam length in ${info.lace ? "lace" : "thread"}.`) : null,
   ].filter(Boolean) as Node[];
 }
 
@@ -117,7 +118,7 @@ export function arrangeSection(pc: Piece): Node[] {
         handle ? field("Span", num("pl-span", pl.spanMm ?? 0, (v) => set((p) => (p.spanMm = Math.max(0, v))), { step: 5, min: 0 })) : null,
         handle ? field("End tab", num("pl-tab", pl.tabMm ?? 0, (v) => set((p) => (p.tabMm = Math.max(0, v))), { step: 5, min: 0 })) : null,
       ),
-      h("p", { class: "hint" }, "Pieces start on the form (Project › Bag form) the way CLO places them on an avatar, then the seams pull them together. Negative 'out from form' puts a piece inside (linings)."),
+      h("p", { class: "hint" }, "Use a negative distance to place a lining inside the form."),
     );
   }
   return out;
@@ -180,7 +181,7 @@ export function joinCraftSection(j: Join): Node[] {
       field("Glue", glues.length ? choose("j-glue", glues, glue, (v) => edit(() => (j.glue = v))) : h("span", {}, "…")),
       glue !== "none" ? field(`Glue band, ${unitLabel()}`, lenBox("j-gw", j.glueWidthMm ?? 0, (v) => edit(() => (j.glueWidthMm = Math.max(0, v))), 0)) : null,
     ),
-    gInfo && glue !== "none" ? h("p", { class: "hint" }, `${gInfo.description} About ${gInfo.shearMpa} MPa in shear (estimate). The template shows the band to glue.`) : null,
+    gInfo && glue !== "none" ? h("p", { class: "hint" }, `About ${gInfo.shearMpa} MPa in shear (estimate).`) : null,
   ].filter(Boolean) as Node[];
 }
 
@@ -206,7 +207,7 @@ export function hardwareInspector(pid: string, id: string, back: Node): Node[] {
     back,
     head(info?.name ?? "Hardware"),
     field("Type", kinds.length ? choose("hw-kind", kinds, hw.kind, (v) => edit(() => (hw.kind = v))) : h("span", {}, hw.kind)),
-    info ? h("p", { class: "hint" }, `${info.description} ${info.grams} g.${info.fastens ? " Fastens to matching hardware on a piece it touches in 3D." : ""}`) : null,
+    info ? h("p", { class: "hint" }, `${info.grams} g`) : null,
     h(
       "div",
       { class: "grid3" },
@@ -220,7 +221,7 @@ export function hardwareInspector(pid: string, id: string, back: Node): Node[] {
       "div",
       { class: "btn-row" },
       button("Through the piece below", () => void throughBelow(pid, id), "quiet"),
-      button("Delete", () => {
+      button([icon("delete", 16), "Delete"], () => {
         edit(() => (pc.hardware = (pc.hardware ?? []).filter((x) => x.id !== id)));
         state.sel = { kind: "piece", piece: pid };
         notify();
@@ -314,10 +315,10 @@ export function markInspector(pid: string, id: string, back: Node): Node[] {
     c.addEventListener("change", () => edit(() => (mk.pattern = c.value)));
     out.push(field("Colour", c));
   }
-  if (mk.kind === "perforate") out.push(field("Spacing / hole, mm", text("mk-perf", mk.pattern || "6/2", (v) => edit(() => (mk.pattern = v))), "For example 6/2: holes of 2 mm every 6 mm, staggered."));
+  if (mk.kind === "perforate") out.push(field("Spacing / hole, mm", text("mk-perf", mk.pattern || "6/2", (v) => edit(() => (mk.pattern = v))), "6/2 is a 2 mm hole every 6 mm."));
   if (mk.kind !== "perforate" && mk.kind !== "paint") out.push(field("Text or stamp name", text("mk-text", mk.text ?? "", (v) => edit(() => (mk.text = v)))));
   out.push(
-    h("div", { class: "btn-row" }, button("Delete", () => {
+    h("div", { class: "btn-row" }, button([icon("delete", 16), "Delete"], () => {
       edit(() => (pc.marks = (pc.marks ?? []).filter((x) => x.id !== id)));
       state.sel = { kind: "piece", piece: pid };
       notify();
@@ -341,7 +342,7 @@ export function projectCraftSection(): Node[] {
     });
   const pcs = p.pieces.map((x) => [x.id, x.name] as [string, string]);
   const out: Node[] = [
-    field("Thread or lace", threads.length ? choose("proj-thread", threads, p.thread ?? "poly-0.6", (v) => edit((x) => (x.thread = v))) : h("span", {}, "…"), "Strengths are rough estimates for planning; laced seams use the lace."),
+    field("Thread or lace", threads.length ? choose("proj-thread", threads, p.thread ?? "poly-0.6", (v) => edit((x) => (x.thread = v))) : h("span", {}, "…"), "Strengths are estimates."),
     head("Bag form (3D)"),
     h(
       "div",
@@ -352,22 +353,22 @@ export function projectCraftSection(): Node[] {
       field("Corner radius", num("form-r", f.cornerMm ?? 0, (v) => setForm((x) => (x.cornerMm = Math.max(0, v))), { step: 5, min: 0 })),
       field("Oval", check("form-round", !!f.round, (v) => setForm((x) => (x.round = v)))),
     ),
-    h("p", { class: "hint" }, "The size of the finished bag along its stitch lines. Arranged pieces start on it."),
+    h("p", { class: "hint" }, "Finished size, stitch line to stitch line."),
     head("Glued layers"),
   ];
   for (const lam of p.laminates ?? []) {
-    out.push(h("div", { class: "seam" }, h("strong", {}, `${piece(lam.a)?.name ?? "?"} + ${piece(lam.b)?.name ?? "?"}`), h("span", {}, cat?.adhesives.find((a) => a.adhesive === (lam.glue ?? "contactCement"))?.name ?? ""), button("✕", () => edit((x) => (x.laminates = (x.laminates ?? []).filter((l) => l.id !== lam.id))), "quiet icon")));
+    out.push(h("div", { class: "seam" }, h("strong", {}, `${piece(lam.a)?.name ?? "?"} + ${piece(lam.b)?.name ?? "?"}`), h("span", {}, cat?.adhesives.find((a) => a.adhesive === (lam.glue ?? "contactCement"))?.name ?? ""), button(icon("close", 14), () => edit((x) => (x.laminates = (x.laminates ?? []).filter((l) => l.id !== lam.id))), "quiet icon")));
   }
   if (pcs.length >= 2) {
     const a = choose("lam-a", pcs, pcs[0][0], () => {});
     const b = choose("lam-b", pcs, pcs[1][0], () => {});
     out.push(
       h("div", { class: "grid2" }, field("Piece", a), field("Glued to", b)),
-      h("div", { class: "btn-row" }, button("Glue face to face", () => {
+      h("div", { class: "btn-row" }, button([icon("glue", 16), "Glue face to face"], () => {
         if (a.value === b.value) return setStatus("Pick two different pieces.");
         edit((x) => (x.laminates = [...(x.laminates ?? []), { id: `lam${Date.now().toString(36)}`, a: a.value, b: b.value, glue: "contactCement" }]));
       }, "quiet")),
-      h("p", { class: "hint" }, "Linings, stiffeners and doubled straps: arrange both on the same face (the inner one with a negative offset) so they meet in 3D."),
+      h("p", { class: "hint" }, "Place both pieces on the same face, the inner one with a negative offset."),
     );
   }
   return out;
@@ -415,7 +416,7 @@ export function bagBuilder(close: () => void, presets: { id: string; name: strin
   const cat = loadCatalogue();
   const n = (key: keyof BagParams, label: string, step = 5) => field(label, num(`bag-${key}`, Number(p[key]), (v) => ((p as unknown as Record<string, number>)[key] = Math.max(0, v)), { step, min: 0 }));
   return [
-    h("a", { class: "back", href: "#", onclick: (e: Event) => { e.preventDefault(); close(); } }, "‹ Back"),
+    h("a", { class: "back", href: "#", onclick: (e: Event) => { e.preventDefault(); close(); } }, icon("c-left", 13), "Back"),
     head("Bag builder"),
     field("Style", choose("bag-style", STYLES, bagForm.style, (v) => void setBagStyle(v))),
     field("Name", text("bag-name", p.name, (v) => (p.name = v))),
@@ -438,8 +439,8 @@ export function bagBuilder(close: () => void, presets: { id: string; name: strin
       c.addEventListener("change", () => (p.threadColor = c.value));
       return c;
     })())),
-    h("p", { class: "hint" }, "Builds every piece with matching seams, rivets through both layers, closure and feet, arranged in 3D. Replaces the open project."),
-    h("div", { class: "btn-row" }, button("Build bag", async () => {
+    h("p", { class: "hint" }, "Replaces the open project."),
+    h("div", { class: "btn-row" }, button([icon("bag", 16), "Build bag"], async () => {
       if (state.dirty && !confirm("Replace the open project with a new bag?")) return;
       setProject(await api.makeBag({ ...p }), null);
       close();

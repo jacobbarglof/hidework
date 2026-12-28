@@ -12,6 +12,7 @@
 // edge or corner and finish back on it, adding a tab (or cutting a notch) between the two points.
 
 import "./draw.css";
+import { UI_FONT } from "./dom";
 import { combineShape, SHAPE_APART, SHAPE_NO_CHANGE } from "./editing";
 import { roundedRectPiece, rectPiece, flattenPiece, signedArea, toDesign } from "./ops";
 import { prefs, simple } from "./prefs";
@@ -151,41 +152,41 @@ interface Prompt {
 
 function prompt(): Prompt {
   const u = unitWord();
-  const keys = "Esc stops. Backspace takes back the last step.";
+  const keys = "Backspace steps back. Esc stops.";
   const shape = draw.shape;
   const name = NAMES[shape] + (mode() !== "new" && shape !== "mirror" ? `, ${COMBINE_WORDS[mode()].toLowerCase()}` : "");
   if (shape === "circle") {
     if (!box) return { step: `${name}: step 1 of 2`, main: "Click where the middle of the circle goes.", alt: `Or type how wide it is across (${u}) and press Enter.` };
-    return { step: `${name}: step 2 of 2`, main: "Move out and click to make it the size you want.", alt: `Or type how wide it is across (${u}) and press Enter. ${keys}` };
+    return { step: `${name}: step 2 of 2`, main: "Click to set the size.", alt: `Or type the diameter (${u}). ${keys}` };
   }
   if (isBox()) {
     const extra = shape === "roundrect" ? ` Corners: ${fmt(draw.radiusMm)} round (type r10 and Enter to change).` : "";
     if (!box) {
-      if (early.length === 1) return { step: `${name}: size`, main: `Width ${fmt(early[0])}. Now type the height and press Enter.`, alt: `Or click where the first corner goes. ${keys}` };
-      return { step: `${name}: step 1 of 2`, main: "Click where the first corner goes.", alt: `Or type the width (${u}) and press Enter, then the height.${extra}` };
+      if (early.length === 1) return { step: `${name}: size`, main: `Width ${fmt(early[0])}. Type the height, then Enter.`, alt: `Or click where the first corner goes. ${keys}` };
+      return { step: `${name}: step 1 of 2`, main: "Click the first corner.", alt: `Or type the width (${u}), Enter, then the height.${extra}` };
     }
     if (box.w !== null && box.h === null) return { step: `${name}: step 2 of 2`, main: `Width ${fmt(box.w)}. Now type the height and press Enter, or click.`, alt: keys };
     if (box.h !== null && box.w === null) return { step: `${name}: step 2 of 2`, main: `Height ${fmt(box.h)}. Now type the width and press Enter, or click.`, alt: keys };
-    return { step: `${name}: step 2 of 2`, main: "Click where the opposite corner goes (or drag to it).", alt: `Or type the width (${u}) and press Enter, then the height.${extra} ${keys}` };
+    return { step: `${name}: step 2 of 2`, main: "Click the opposite corner.", alt: `Or type the width (${u}), Enter, then the height.${extra} ${keys}` };
   }
   if (shape === "mirror") {
     const n = pen?.pts.length ?? 0;
-    if (!n) return { step: `${name}: step 1`, main: "Click on the centre line, where the piece starts.", alt: "Draw one half; the other half is copied across the centre line. Esc stops." };
+    if (!n) return { step: `${name}: step 1`, main: "Click the centre line to start.", alt: "The other half is mirrored. Esc stops." };
     if (n === 1) return { step: `${name}: next point`, main: "Click the next point down one side.", alt: `Drag while clicking to make a curve. Or type a length (${u}) and press Enter. ${keys}` };
-    return { step: `${name}: next point`, main: "Click the next point, or click back on the centre line to finish.", alt: `Enter finishes. Drag while clicking to make a curve. ${keys}` };
+    return { step: `${name}: next point`, main: "Click the next point, or the centre line to finish.", alt: `Drag to curve. ${keys}` };
   }
   const n = pen?.pts.length ?? 0;
   const m = mode();
   if (m !== "new") {
     const verb = m === "add" ? "add a tab" : "cut a notch";
     const on = pen?.start ? piece(pen.start)?.name ?? "the piece" : "";
-    if (!n) return { step: `${name}: step 1`, main: "Click on the edge or a corner of the piece to start from.", alt: `Then click the new outline${m === "cut" ? " inside the piece" : ""}, and click back on the piece's edge to ${verb}. Or draw a closed shape that overlaps it.` };
-    if (pen?.start && n >= 2) return { step: `${name}: next point`, main: `Click the next point, or click back on the edge of ${on} to ${verb}.`, alt: `Drag while clicking to make a curve. ${keys}` };
+    if (!n) return { step: `${name}: step 1`, main: "Click an edge or corner of the piece to start.", alt: `Then click the new outline${m === "cut" ? " inside the piece" : ""}, and back on its edge to ${verb}.` };
+    if (pen?.start && n >= 2) return { step: `${name}: next point`, main: `Click the next point, or click back on the edge of ${on} to ${verb}.`, alt: `Drag to curve. ${keys}` };
     if (pen?.start) return { step: `${name}: next point`, main: `Click the next point, away from the edge of ${on}.`, alt: `Or type a length (${u}) and press Enter. ${keys}` };
   }
   if (!n) return { step: `${name}: step 1`, main: "Click where the first point goes.", alt: "Then click each corner in turn. Esc stops." };
   if (n < 3) return { step: `${name}: next point`, main: "Click the next point.", alt: `Drag while clicking to make a curve. Or type a length (${u}) and press Enter. ${keys}` };
-  return { step: `${name}: next point`, main: "Click the next point. Click the first point, or press Enter, to finish.", alt: `Drag while clicking to make a curve. ${keys}` };
+  return { step: `${name}: next point`, main: "Click the next point. Enter finishes.", alt: `Drag to curve. ${keys}` };
 }
 
 function sayPrompt(): void {
@@ -228,8 +229,8 @@ function renderPrompt(): void {
 }
 
 const MODE_HINT: Record<Combine, string> = {
-  new: "Makes a separate piece. Tab (or Ctrl as you finish) adds it to a piece instead.",
-  add: "Joins onto the piece it overlaps or touches, as one outline.",
+  new: "A separate piece. Tab switches.",
+  add: "Joins the piece it touches.",
   cut: "Cuts this shape out of the piece it overlaps.",
 };
 
@@ -513,7 +514,7 @@ function add(pc: Piece, what: string): void {
       if (pen && draw.shape === "pen") pen.down = null;
       renderPrompt();
       host.redraw();
-      setStatus(done === "apart" ? "Nothing was cut: the shape does not overlap a piece. Draw it over the piece you want to cut." : done);
+      setStatus(done === "apart" ? "Nothing was cut: the shape does not overlap a piece." : done);
       return;
     }
     what = `${what} It does not touch a piece, so it is a new piece.`;
@@ -523,7 +524,7 @@ function add(pc: Piece, what: string): void {
   state.tool = "select";
   reset();
   renderPrompt();
-  setStatus(`${what} Drag its corners or edges to change it, or click an edge to type its exact length. Ctrl+Z takes it back.`);
+  setStatus(`${what} Click an edge to type its length.`);
   notify();
 }
 
@@ -590,7 +591,7 @@ function finishBox(): void {
   if (!pc) {
     box = null;
     startPiece = null;
-    setStatus("That was too small to make a piece. Click where the first corner goes and try again.");
+    setStatus("Too small. Click the first corner again.");
     renderPrompt();
     host.redraw();
     return;
@@ -629,7 +630,7 @@ function finishPen(): void {
     add(penPiece(pts, PIECE_NAMES.mirror), `Added a mirrored piece with ${pts.length} points; both halves match.`);
     return;
   }
-  if (p.pts.length < 3) return setStatus("An outline needs at least three points. Click some more.");
+  if (p.pts.length < 3) return setStatus("An outline needs at least three points.");
   add(penPiece(p.pts, PIECE_NAMES.pen), `Added a piece with ${p.pts.length} points.`);
 }
 
@@ -895,8 +896,8 @@ const GOLD = "#b08a3e";
 const INK = "#2b1d0e";
 
 function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, strong = false): void {
-  const size = (simple() ? 16 : 14) * prefs.scale;
-  ctx.font = `${strong ? 700 : 600} ${size}px 'EB Garamond', serif`;
+  const size = (simple() ? 14 : 13) * prefs.scale;
+  ctx.font = `${strong ? 700 : 600} ${size}px ${UI_FONT}`;
   const w = ctx.measureText(text).width;
   ctx.fillStyle = "rgba(255,248,230,0.94)";
   ctx.strokeStyle = strong ? OXBLOOD : "rgba(122,31,26,0.6)";
@@ -1016,7 +1017,7 @@ function bounds(pts: V[]): { x0: number; x1: number; y0: number; y1: number } {
 }
 
 function measureHalf(ctx: CanvasRenderingContext2D, t: string): number {
-  ctx.font = `600 ${(simple() ? 16 : 14) * prefs.scale}px 'EB Garamond', serif`;
+  ctx.font = `600 ${(simple() ? 14 : 13) * prefs.scale}px ${UI_FONT}`;
   return ctx.measureText(t).width / 2 + 6;
 }
 
@@ -1049,7 +1050,7 @@ function paintAxis(ctx: CanvasRenderingContext2D, x: number, faint = false): voi
   if (!faint) {
     ctx.save();
     ctx.fillStyle = OXBLOOD;
-    ctx.font = `italic ${(simple() ? 16 : 14) * prefs.scale}px 'EB Garamond', serif`;
+    ctx.font = `${(simple() ? 14 : 13) * prefs.scale}px ${UI_FONT}`;
     ctx.fillText("centre line", s + 6, 20);
     ctx.restore();
   }

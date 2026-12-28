@@ -3,13 +3,14 @@
 // Hardware (hardware, punches, surface work, stitches and edges) and Scene (what is in the 3D
 // scene, objects to drop and props).
 
-import { byCategory, cachedTemplates, loadTemplates, newFrom, setTool } from "./actions";
+import { byCategory, cachedTemplates, loadTemplates, newFrom, setTool, thumbnail, thumbnailNow } from "./actions";
 import { h, rerender } from "./dom";
 import { drape, loadPresets } from "./drape";
 import { panel, reports, seamName, select } from "./panels";
 import { edit, notify, placing, selectedPieceId, selectedPieceIds, setStatus, state, uid } from "./store";
 import { toggleInSelection } from "./editing";
-import { colorFor } from "./textures";
+import { icon } from "./icons";
+import { colorFor, finishFor, leatherCss } from "./textures";
 import { OZ_MM } from "./units";
 import { OBJECT_PRESETS, bounds, dropObject, removeSceneItem, setProps, sim3d } from "./view3d";
 import type { Prop } from "./simtypes";
@@ -46,8 +47,8 @@ function toggleSection(key: string): void {
   notify();
 }
 
-/** A collapsible library section with a heading, an optional count and an optional button. */
-function section(key: string, title: string, body: Node[], opts: { count?: number; extra?: Node } = {}): HTMLElement {
+/** A collapsible library section with a heading, and an optional button. */
+function section(key: string, title: string, body: Node[], opts: { extra?: Node } = {}): HTMLElement {
   const closed = collapsed.has(key) && !ui.filter;
   return h(
     "div",
@@ -58,9 +59,8 @@ function section(key: string, title: string, body: Node[], opts: { count?: numbe
       h(
         "button",
         { type: "button", class: "lib-sec-toggle", onclick: () => toggleSection(key), title: closed ? "Show" : "Hide" },
-        h("span", { class: "chev" }, closed ? "▸" : "▾"),
+        h("span", { class: "chev" }, closed ? icon("c-right", 12) : icon("c-down", 12)),
         h("span", { class: "lib-sec-title" }, title),
-        opts.count !== undefined ? h("span", { class: "lib-sec-count" }, String(opts.count)) : null,
       ),
       opts.extra ?? null,
     ),
@@ -99,7 +99,14 @@ export function renderBrowser(el: HTMLElement): void {
     ? [["pieces", "Pieces", "The pieces of this project"], ["seams", "Seams", "Every seam and whether its two sides match"]]
     : [["pieces", "Pieces", "Pattern pieces"], ["fabrics", "Fabrics", "Leathers and linings in this project"], ["seams", "Seams", "Every seam and whether it matches"]];
   rerender(el, () => [tabs<BrowserTab>(items, ui.browser, (t) => (ui.browser = t)), h("div", { class: "tab-body" }, ...browserBody())]);
+  // A piece just picked or added shows in the list.
+  const now = selectedPieceIds().join();
+  if (now !== shownPick) {
+    shownPick = now;
+    if (now) el.querySelector(".list li.selected")?.scrollIntoView({ block: "nearest" });
+  }
 }
+let shownPick = "";
 
 function browserBody(): Node[] {
   const p = state.project;
@@ -123,7 +130,7 @@ function browserBody(): Node[] {
         ),
       );
     }
-    if (!p.pieces.length) list.append(h("li", { class: "empty" }, simple() ? "No pieces yet. Click New project to choose what to make." : "No pieces. Draw one in the 2D window (R or P)."));
+    if (!p.pieces.length) list.append(h("li", { class: "empty" }, simple() ? "No pieces yet." : "No pieces. Press R or P to draw one."));
     return [list];
   }
   if (ui.browser === "fabrics") {
@@ -140,7 +147,7 @@ function browserBody(): Node[] {
         ),
       );
     }
-    return [list, h("p", { class: "hint" }, "Add fabrics from Library › Fabrics. Select one to edit its physics or run a fabric test.")];
+    return [list, h("p", { class: "hint" }, "Add more from Library › Fabrics.")];
   }
   const out: Node[] = [];
   for (const j of p.joins) {
@@ -149,9 +156,9 @@ function browserBody(): Node[] {
     const glue = j.glue && j.glue !== "none" ? " · glued" : "";
     const other = j.b.edges.length ? seamName(j.b) : `face of ${state.project.pieces.find((x) => x.id === j.b.pieceId)?.name ?? "?"}`;
     const sel = state.sel.kind === "join" && state.sel.id === j.id;
-    out.push(h("div", { class: `seam ${rep?.ok ? "ok" : "bad"}${sel ? " selected" : ""}`, onclick: select({ kind: "join", id: j.id }), "data-join": j.id }, h("strong", {}, `${seamName(j.a)} ↔ ${other}`), h("span", {}, `${con}${glue} · ${rep?.message ?? "…"}`)));
+    out.push(h("div", { class: `seam ${rep?.ok ? "ok" : "bad"}${sel ? " selected" : ""}`, onclick: select({ kind: "join", id: j.id }), "data-join": j.id }, h("strong", {}, icon(rep?.ok ? "ok" : "warn", 16), `${seamName(j.a)} ↔ ${other}`), h("span", {}, `${con}${glue} · ${rep?.message ?? "…"}`)));
   }
-  if (!p.joins.length) out.push(h("p", { class: "hint" }, simple() ? "No seams yet. To sew two edges together, click Show all tools, then Sew." : "Sew (J): click an edge, then the edge it sews to."));
+  if (!p.joins.length) out.push(h("p", { class: "hint" }, simple() ? "No seams yet." : "No seams. Press J to sew two edges."));
   return out;
 }
 
@@ -181,11 +188,12 @@ export function renderLibrary(el: HTMLElement): void {
   }
 }
 
-function item(title: string, desc: string, onclick: () => void, extra?: { active?: boolean; color?: string }): HTMLElement {
+function item(title: string, desc: string, onclick: () => void, extra?: { active?: boolean; swatch?: string; icon?: string }): HTMLElement {
   return h(
     "button",
-    { class: `lib-item${extra?.active ? " active" : ""}`, type: "button", onclick, title: `${title}: ${desc}` },
-    extra?.color ? h("div", { class: "swatch", style: `background:${extra.color}` }) : null,
+    { class: `lib-item${extra?.active ? " active" : ""}${extra?.icon ? " pic" : ""}`, type: "button", onclick, title: `${title}: ${desc}` },
+    extra?.swatch ? h("div", { class: "swatch", style: `background-image:${extra.swatch}` }) : null,
+    extra?.icon ? h("span", { class: "lib-pic" }, icon(extra.icon, 40)) : null,
     h("strong", {}, title),
     h("span", {}, desc),
   );
@@ -201,6 +209,35 @@ function libraryBody(): Node[] {
 
 function builderButton(label: string, title: string, special: "bag" | "strap"): HTMLElement {
   return h("button", { class: "btn quiet tiny", type: "button", title, onclick: () => { panel.special = special; notify(); } }, label);
+}
+
+const HARDWARE_ICON: Record<string, string> = { "rivet-m": "rivet", "snap-20": "hw-snap", "magnet-18": "hw-magnet", buckle: "strap", "d-ring": "hw-dring", "key-ring": "hw-keyring" };
+
+/** A pattern's own pieces in miniature. They are drawn one at a time, once, after the list shows. */
+const picQueue: string[] = [];
+let drawing = false;
+function tplPic(id: string): HTMLElement {
+  const el = h("span", { class: "tpl-pic", "data-pic": id });
+  const now = thumbnailNow(id);
+  if (now) el.innerHTML = now;
+  else if (!picQueue.includes(id)) {
+    picQueue.push(id);
+    if (!drawing) void drawPics();
+  }
+  return el;
+}
+
+async function drawPics(): Promise<void> {
+  drawing = true;
+  // Let the first project and the 3D view come up first.
+  await new Promise((r) => setTimeout(r, 600));
+  while (picQueue.length) {
+    const id = picQueue[0];
+    const svg = await thumbnail(id);
+    picQueue.shift();
+    if (svg) document.querySelectorAll<HTMLElement>(`[data-pic="${id}"]`).forEach((el) => (el.innerHTML = svg));
+  }
+  drawing = false;
 }
 
 function patternsBody(): Node[] {
@@ -228,8 +265,8 @@ function patternsBody(): Node[] {
       section(
         `cat-${cat}`,
         cat,
-        ts.map((t) => h("button", { class: "tpl-item", type: "button", title: t.description, onclick: () => void newFrom(t.id), "data-tpl": t.id }, h("strong", {}, t.name), h("span", {}, t.description))),
-        { count: ts.length, extra },
+        ts.map((t) => h("button", { class: "tpl-item", type: "button", title: t.description, onclick: () => void newFrom(t.id), "data-tpl": t.id }, tplPic(t.id), h("strong", {}, t.name))),
+        { extra },
       ),
     );
   }
@@ -243,7 +280,7 @@ function commonHardware(): Node[] {
   const cat = loadCatalogue();
   const items = COMMON_HARDWARE.map((id) => cat?.hardware.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x);
   return [
-    h("p", { class: "hint plain" }, "Click one, then click the pattern where it goes. The holes it needs are made for you."),
+    h("p", { class: "hint plain" }, "Choose one, then click the pattern."),
     h(
       "div",
       { class: "lib-grid one" },
@@ -251,12 +288,11 @@ function commonHardware(): Node[] {
         item(x.name, x.description, () => {
           placing.kind = x.id;
           setTool("hardware");
-          setStatus(`Now click the pattern where the ${x.name.toLowerCase()} goes. Press Esc to stop.`);
-        }, { active: placing.kind === x.id && state.tool === "hardware" }),
+          setStatus(`Click the pattern to place the ${x.name.toLowerCase()}. Esc stops.`);
+        }, { active: placing.kind === x.id && state.tool === "hardware", icon: HARDWARE_ICON[x.id] ?? "rivet" }),
       ),
     ),
-    !cat ? h("p", { class: "hint" }, "Getting the hardware ready…") : null,
-    h("p", { class: "hint" }, "Every other kind of hardware is under Show all tools."),
+    !cat ? h("p", { class: "hint" }, "Loading hardware…") : null,
   ].filter((n) => !!n) as Node[];
 }
 
@@ -264,7 +300,7 @@ function fabricsBody(): Node[] {
   if (!drape.presets.length) void loadPresets().then(notify);
   const target = selectedPieceId();
   return [
-    h("p", { class: "hint" }, target ? "Click a fabric to apply it to the selected piece." : "Click a fabric to add it to the project."),
+    h("p", { class: "hint" }, target ? "Click to apply to the selected piece." : "Click to add to the project."),
     h(
       "div",
       { class: "lib-grid" },
@@ -279,8 +315,8 @@ function fabricsBody(): Node[] {
             const pc = target ? proj.pieces.find((x) => x.id === target) : undefined;
             if (pc) pc.materialId = id;
           });
-          setStatus(`${p.name}${target ? " applied" : " added"}. Physics are starting estimates; calibrate in the fabric's properties.`);
-        }, { color: colorFor(p.kind, p.name) }),
+          setStatus(`${p.name}${target ? " applied" : " added"}.`);
+        }, { swatch: leatherCss(colorFor(p.kind, p.name), finishFor(p.kind, p.name)) }),
       ),
     ),
   ];
@@ -306,7 +342,7 @@ function hardwareBody(): Node[] {
     perforate: "Grid of punched holes",
   };
   const groups = [...new Set((cat?.hardware ?? []).map((x) => x.group))];
-  const out: Node[] = [h("p", { class: "hint" }, "Pick one, then click the pattern to place it. Hardware adds the holes it needs and its weight, and fastens in 3D.")];
+  const out: Node[] = [h("p", { class: "hint" }, "Choose one, then click the pattern.")];
   groups.forEach((g, i) => {
     const items = (cat?.hardware ?? []).filter((x) => x.group === g);
     const sec = section(
@@ -325,7 +361,6 @@ function hardwareBody(): Node[] {
           ),
         ),
       ],
-      { count: items.length },
     );
     if (i === 0) sec.setAttribute("data-anchor", "hardware");
     out.push(sec);
@@ -437,7 +472,7 @@ function sceneBody(): Node[] {
   for (const [id, g] of st?.weights ?? []) list.append(row("Weight", `${g} g`, id));
   for (const [id] of st?.pins ?? []) list.append(row("Pin", "", id));
   for (const pr of sim3d.props) list.append(h("li", {}, h("span", { class: "name" }, pr.type === "box" ? "Table" : pr.type === "pedestal" ? "Pedestal" : "Hook bar"), h("span", { class: "meta" }, "prop")));
-  if (!list.children.length) list.append(h("li", { class: "empty" }, "Empty. Drop objects, pin (I) or hang weights (W) in 3D."));
+  if (!list.children.length) list.append(h("li", { class: "empty" }, "Nothing in the scene."));
   const props: [PropKind, string, string][] = [
     ["floor", "Floor only", "Lie flat on the floor"],
     ["table", "Table edge", "Half on a table, half hanging off"],
@@ -449,7 +484,7 @@ function sceneBody(): Node[] {
   return [
     section("scene-now", "In the scene", now),
     section("objects", "Objects", [
-      h("p", { class: "hint" }, "Choose one, then click in the 3D window to drop it there."),
+      h("p", { class: "hint" }, "Choose one, then click in 3D."),
       h(
         "div",
         { class: "lib-grid" },
@@ -458,13 +493,13 @@ function sceneBody(): Node[] {
             sim3d.objectPreset = k;
             sim3d.tool = "object";
             setStatus(`Click in the 3D window to drop: ${o.name}.`);
-          }, { active: sim3d.tool === "object" && sim3d.objectPreset === k, color: o.color }),
+          }, { active: sim3d.tool === "object" && sim3d.objectPreset === k, swatch: `linear-gradient(${o.color},${o.color})` }),
         ),
       ),
       h("div", { class: "btn-row" }, h("button", { class: "btn primary", type: "button", onclick: () => void dropObject(sim3d.objectPreset, null).catch((e) => setStatus(String(e))) }, "Drop in the middle")),
     ]),
     section("props", "Props", [
-      h("p", { class: "hint" }, "Props stay put; the piece rests on them. Changing props restarts the simulation."),
+      h("p", { class: "hint" }, "Changing props restarts the simulation."),
       h("div", { class: "lib-grid" }, ...props.map(([k, t, d]) => item(t, d, () => void applyProp(k)))),
     ]),
   ];

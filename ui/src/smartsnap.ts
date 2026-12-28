@@ -6,6 +6,7 @@
 // always places freely. Grid snap (F9) still applies when nothing else catches.
 
 import { snap as grid } from "./editing";
+import { UI_FONT } from "./dom";
 import { dist, edgePoints, midpoint } from "./ops";
 import { prefs } from "./prefs";
 import { computedPiece, state } from "./store";
@@ -318,7 +319,7 @@ export function drawSnapHit(ctx: CanvasRenderingContext2D, hit: SnapHit | null, 
   // Word.
   if (hit.word) {
     const size = (big ? 16 : 13) * prefs.scale;
-    ctx.font = `600 ${size}px 'EB Garamond', serif`;
+    ctx.font = `600 ${size}px ${UI_FONT}`;
     const w = ctx.measureText(hit.word).width;
     const x = s.x + 12;
     const y = s.y + 14;

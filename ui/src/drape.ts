@@ -1,6 +1,7 @@
 // The 3D drape bench: runs the Rust simulator and shows each material side by side.
 
 import * as THREE from "three";
+import { UI_FONT } from "./dom";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { api } from "./api";
 
@@ -395,9 +396,9 @@ export function captureDrape(maxSize = 1200, mime: "image/png" | "image/jpeg" = 
     const y = parseFloat(m.label.style.top) * s;
     const title = m.label.querySelector("strong")?.textContent ?? "";
     const sub = m.label.querySelector("span")?.textContent ?? "";
-    c.font = `600 ${Math.round(12 * s)}px Cinzel, serif`;
+    c.font = `600 ${Math.round(12 * s)}px ${UI_FONT}`;
     const w1 = c.measureText(title).width;
-    c.font = `italic ${Math.round(14 * s)}px 'EB Garamond', serif`;
+    c.font = `${Math.round(14 * s)}px ${UI_FONT}`;
     const w = Math.max(w1, c.measureText(sub).width) + 20 * s;
     const hgt = 40 * s;
     c.fillStyle = "rgba(246,236,211,0.94)";
@@ -407,10 +408,10 @@ export function captureDrape(maxSize = 1200, mime: "image/png" | "image/jpeg" = 
     c.strokeRect(x - w / 2, y - hgt, w, hgt);
     c.textAlign = "center";
     c.fillStyle = "#7a1f1a";
-    c.font = `600 ${Math.round(12 * s)}px Cinzel, serif`;
+    c.font = `600 ${Math.round(12 * s)}px ${UI_FONT}`;
     c.fillText(title, x, y - hgt + 16 * s);
     c.fillStyle = "#2b1d0e";
-    c.font = `italic ${Math.round(14 * s)}px 'EB Garamond', serif`;
+    c.font = `${Math.round(14 * s)}px ${UI_FONT}`;
     c.fillText(sub, x, y - 8 * s);
   }
   return (mime === "image/jpeg" ? out.toDataURL("image/jpeg", jpegQuality) : out.toDataURL("image/png")).split(",")[1] ?? "";

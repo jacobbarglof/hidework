@@ -104,7 +104,7 @@ export function setMode(m: Mode): void {
   prefs.mode = m;
   save();
   apply();
-  setStatus(m === "simple" ? "Simple tools. Click \"Show all tools\" for the full ribbon." : "All tools are showing. Click \"Simple tools\" for the short row of big buttons.");
+  setStatus(m === "simple" ? "Simple toolbar." : "Full toolbar.");
 }
 
 export function setScale(s: number): void {
@@ -121,7 +121,7 @@ export function setFit(on: boolean): void {
   save();
   apply();
   notify();
-  setStatus(on ? "Text and buttons follow the size of the window." : "Text and buttons stay the same size in any window.");
+  setStatus(on ? "Text scales with the window." : "Text size fixed.");
 }
 
 /** Whether "What would you like to make?" opens when Hidework starts. */

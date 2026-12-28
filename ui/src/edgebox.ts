@@ -103,7 +103,7 @@ export function place(): void {
   }
   unitEl.textContent = unitWord(state.project.units);
   const curved = pc.edges[cur.index].type === "cubic";
-  curveEl.textContent = curved ? "Curved: the length is measured along the curve." : "Enter sets it.";
+  curveEl.textContent = curved ? "Measured along the curve." : "";
   // Beside the middle of the edge, on the outside of the piece.
   const n = pc.vertices.length;
   const a = pc.vertices[cur.index];

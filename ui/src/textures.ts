@@ -309,3 +309,71 @@ export function surfaces(color: string, finish: Finish): SurfaceSet {
   cache.set(key, set);
   return set;
 }
+
+/** Millimetres covered by one `leatherTile`. */
+export const TILE_MM = 40;
+const tiles = new Map<string, HTMLCanvasElement>();
+const tileHeights = new Map<string, { height: Float32Array; tone: Float32Array }>();
+
+/** A flat picture of a leather: its colour with the grain lit from the top left. For the pattern
+ * window, swatches and thumbnails; it tiles. */
+export function leatherTile(color: string, finish: Finish): HTMLCanvasElement {
+  const key = `${color}|${finish}`;
+  const hit = tiles.get(key);
+  if (hit) return hit;
+  const n = 256;
+  let base = tileHeights.get(finish);
+  if (!base) {
+    const tone = valueNoise(n, 5, 11);
+    let height: Float32Array;
+    if (finish === "canvas" || finish === "woven") {
+      height = new Float32Array(n * n);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const over = ((x >> 3) + (y >> 3)) % 2 === 0;
+        height[y * n + x] = Math.sin((((over ? y : x) % 8) / 8) * Math.PI) * 0.8;
+      }
+    } else if (finish === "hair" || finish === "speckled") {
+      const src = valueNoise(n, 128, 21);
+      height = new Float32Array(n * n);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        let sum = 0;
+        for (let k = 0; k < 14; k++) sum += src[((y + k) % n) * n + x];
+        height[y * n + x] = (sum / 14) * 3;
+      }
+    } else {
+      const vor = voronoiEdges(n, finish === "pebbled" ? 26 : 40, 7);
+      const fine = valueNoise(n, 96, 3);
+      const k = finish === "pebbled" ? 1 : finish === "nubuck" ? 0.25 : 0.5;
+      height = vor.map((v, i) => Math.min(1, v * 2) * k + fine[i] * 0.35);
+    }
+    tileHeights.set(finish, (base = { height, tone }));
+  }
+  const rgb = parseInt(color.replace("#", ""), 16);
+  const [r, g, b] = [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255];
+  const c = document.createElement("canvas");
+  c.width = c.height = n;
+  const ctx = c.getContext("2d")!;
+  const img = ctx.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = y * n + x;
+    const lit = base.height[i] - base.height[((y + n - 1) % n) * n + ((x + n - 1) % n)];
+    let k = 1.06 + (base.tone[i] - 0.5) * 0.06 + lit * 0.3;
+    if (finish === "speckled" && base.height[i] + (base.tone[i] - 0.5) * 1.6 > 1.62) k *= 0.3;
+    img.data[i * 4] = r * k;
+    img.data[i * 4 + 1] = g * k;
+    img.data[i * 4 + 2] = b * k;
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  tiles.set(key, c);
+  return c;
+}
+
+const tileUrls = new Map<string, string>();
+/** The same picture as a CSS background. */
+export function leatherCss(color: string, finish: Finish): string {
+  const key = `${color}|${finish}`;
+  let url = tileUrls.get(key);
+  if (!url) tileUrls.set(key, (url = `url(${leatherTile(color, finish).toDataURL("image/jpeg", 0.85)})`));
+  return url;
+}

@@ -9,6 +9,7 @@
 // computer. Simple mode always uses the plain arrangement (library left, browser right, no
 // headers), so nothing can get lost there.
 
+import { icon } from "./icons";
 import "./docks.css";
 import { h } from "./dom";
 import { relayout } from "./layout";
@@ -40,7 +41,7 @@ const KEY = "hidework.panels";
 const ORDER: PanelId[] = ["library", "browser"];
 const META: Record<PanelId, { title: string; help: string; home: Side }> = {
   library: { title: "Library", help: "Patterns, fabrics, hardware and the 3D scene", home: "left" },
-  browser: { title: "Browser", help: "The pieces, fabrics and seams of this project, and the properties of what is selected", home: "right" },
+  browser: { title: "Browser", help: "Pieces, fabrics, seams and properties", home: "right" },
 };
 const SIDES: Side[] = ["left", "right", "top"];
 const TOP_DEFAULT = 210;
@@ -147,7 +148,7 @@ function change(fn: (a: Arrangement) => void, status?: string): void {
   fn(arr);
   save();
   render();
-  if (simple()) setStatus("Panels stay where they are in Simple mode. Your change is used when all tools are showing.");
+  if (simple()) setStatus("Panels can be moved in the full toolbar.");
   else if (status) setStatus(status);
 }
 
@@ -242,7 +243,7 @@ export function togglePanelsTop(): void {
       a.panels[id].closed = false;
       a.panels[id].collapsed = false;
     }
-  }, on ? "Panels back at the sides." : "Panels along the top. The 3D and pattern windows get the full width.");
+  }, on ? "Panels at the sides." : "Panels at the top.");
 }
 
 /** Collapse every docked panel to a strip (most room for the windows), or open them again. */
@@ -250,7 +251,7 @@ export function toggleCollapseAll(): void {
   const collapse = !allCollapsed();
   change((a) => {
     for (const id of ORDER) if (!a.panels[id].closed) a.panels[id].collapsed = collapse;
-  }, collapse ? "Panels collapsed. F6 or a click on a strip opens them." : "Panels open.");
+  }, collapse ? "Panels collapsed. F6 opens them." : "Panels open.");
 }
 
 export function resetPanels(): void {
@@ -270,16 +271,16 @@ export function panelMenu(id: PanelId): MenuItem[] {
     { heading: META[id].title },
     at("left", "Dock on the left", "panelleft", "Dock this panel along the left side."),
     at("right", "Dock on the right", "panelright", "Dock this panel along the right side."),
-    at("top", "Dock at the top", "paneltop", "A wide strip above the 3D and pattern windows."),
-    at("float", "Float", "panelfloat", "A small window over the work area. Drag its header to move it, its corner to size it."),
+    at("top", "Dock at the top", "paneltop", "Above the windows."),
+    at("float", "Float", "panelfloat", "A movable window."),
     "-",
     panelsMerged()
       ? { label: `Split from ${o}`, icon: "panelmerge", help: `Give the ${o.toLowerCase()} its own side again.`, run: () => mergePanel(id) }
       : { label: `Merge with ${o}`, icon: "panelmerge", help: `Put both panels in one dock, ${where(live().panels[other(id)].place === "float" ? s.place : live().panels[other(id)].place)}.`, run: () => mergePanel(id) },
-    { label: s.collapsed ? "Expand" : "Collapse", icon: "panelcollapse", help: s.collapsed ? "Open the panel again." : "Fold the panel to a thin strip. Click the strip to open it.", run: () => toggleCollapsed(id) },
+    { label: s.collapsed ? "Expand" : "Collapse", icon: "panelcollapse", help: s.collapsed ? "Open the panel." : "Collapse to a strip.", run: () => toggleCollapsed(id) },
     { label: "Close", icon: "cancel", help: "Hide this panel. View, Panels brings it back.", run: () => closePanel(id) },
     "-",
-    { label: "Reset panel layout", icon: "reset", help: "Library on the left as a strip, Browser open on the right, standard sizes.", run: resetPanels },
+    { label: "Reset panel layout", icon: "reset", help: "Return panels to their default places.", run: resetPanels },
   ];
   return items;
 }
@@ -304,7 +305,7 @@ function grip(): HTMLElement {
 function buildHead(id: PanelId): void {
   const head = panelEl(id).querySelector<HTMLElement>(".panel-head")!;
   const collapse = h("button", { type: "button", class: "ph-btn ph-collapse" });
-  const menu = h("button", { type: "button", class: "ph-btn ph-menu", title: "Panel options: dock, float, merge, collapse, close", "aria-haspopup": "menu", "aria-label": `${META[id].title} panel options` }, "⋯");
+  const menu = h("button", { type: "button", class: "ph-btn ph-menu", title: "Panel options", "aria-haspopup": "menu", "aria-label": `${META[id].title} panel options` }, icon("dots", 14));
   for (const b of [collapse, menu]) b.addEventListener("mousedown", (e) => e.preventDefault());
   collapse.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -320,9 +321,9 @@ function buildHead(id: PanelId): void {
 }
 
 function collapseGlyph(place: Place, collapsed: boolean): [string, string] {
-  if (place === "left") return collapsed ? ["›", "Open the panel"] : ["‹", "Collapse to a strip"];
-  if (place === "right") return collapsed ? ["‹", "Open the panel"] : ["›", "Collapse to a strip"];
-  return collapsed ? ["▾", "Open the panel"] : ["▴", "Collapse to its header"];
+  if (place === "left") return collapsed ? ["c-right", "Open the panel"] : ["c-left", "Collapse to a strip"];
+  if (place === "right") return collapsed ? ["c-left", "Open the panel"] : ["c-right", "Collapse to a strip"];
+  return collapsed ? ["c-down", "Open the panel"] : ["c-up", "Collapse to its header"];
 }
 
 function dockEl(side: Side): HTMLElement {
@@ -391,7 +392,7 @@ export function render(): void {
     const [g, t] = collapseGlyph(st.place, st.collapsed);
     const b = el.querySelector<HTMLElement>(".ph-collapse");
     if (b) {
-      b.textContent = g;
+      b.replaceChildren(icon(g, 13));
       b.title = t;
       b.setAttribute("aria-label", `${t}: ${META[id].title}`);
       b.setAttribute("aria-expanded", String(!st.collapsed));
@@ -409,7 +410,7 @@ const sashes: Partial<Record<Side, HTMLElement>> = {};
 
 function edgeHandle(side: Side): HTMLElement {
   if (edges[side]) return edges[side]!;
-  const el = h("div", { class: `dock-edge ${side}`, title: "Drag to resize the panel. Double-click for the standard size.", role: "separator", "aria-orientation": side === "top" ? "horizontal" : "vertical" });
+  const el = h("div", { class: `dock-edge ${side}`, title: "Drag to resize. Double-click resets.", role: "separator", "aria-orientation": side === "top" ? "horizontal" : "vertical" });
   el.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || simple()) return;
     e.preventDefault();
@@ -455,7 +456,7 @@ function edgeHandle(side: Side): HTMLElement {
 function sash(side: Side): HTMLElement {
   if (sashes[side]) return sashes[side]!;
   const across = side === "top";
-  const el = h("div", { class: `dock-sash${across ? " across" : ""}`, title: "Drag to share the room between the two panels. Double-click to even out.", role: "separator" });
+  const el = h("div", { class: `dock-sash${across ? " across" : ""}`, title: "Drag to resize. Double-click evens out.", role: "separator" });
   el.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     e.preventDefault();

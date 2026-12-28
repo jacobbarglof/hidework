@@ -29,6 +29,10 @@ Hidework is free, open-source desktop software for wallets, bags, covers, belts,
 
 52 templates, a blank page, a drawing you already have, or a photo of a paper pattern. Simple mode keeps one row of labelled buttons; All tools opens the full workbench.
 
+**Add parts that come ready sewn**
+
+Pockets, handles, flaps, linings and backs drop into place already cut and stitched. Drag a pocket's outline to move it.
+
 </td>
 <td width="50%"><img src="docs/images/welcome.jpg" alt="The welcome screen, with patterns sorted by what they make"></td>
 </tr>
@@ -134,4 +138,4 @@ Bug reports, patterns and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.m
 
 ## Licence
 
-[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), whichever you prefer. The bundled fonts (Cinzel, Cinzel Decorative and EB Garamond) are under the SIL Open Font License, and Three.js is MIT.
+[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), whichever you prefer. The bundled fonts (Cinzel and EB Garamond, used for lettering on the leather) are under the SIL Open Font License, and Three.js is MIT. Interface icons come from [Phosphor](https://phosphoricons.com) and [Tabler](https://tabler.io/icons), both MIT ([licences](ui/public/licenses)); leather tools they do not have are drawn for Hidework.

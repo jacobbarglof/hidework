@@ -57,8 +57,8 @@ export function check(key: string, value: boolean, commit: (v: boolean) => void)
   return h("input", { type: "checkbox", checked: value, "data-key": key, onchange: (e: Event) => commit((e.target as HTMLInputElement).checked) });
 }
 
-export function button(label: string, onclick: () => void, cls = ""): HTMLButtonElement {
-  return h("button", { class: `btn ${cls}`, onclick, type: "button" }, label);
+export function button(label: string | Node | (string | Node)[], onclick: () => void, cls = ""): HTMLButtonElement {
+  return h("button", { class: `btn ${cls}`, onclick, type: "button" }, ...(Array.isArray(label) ? label : [label]));
 }
 
 /** Child-index path from `root` down to `el`. */
@@ -130,3 +130,6 @@ export function canvasPng(src: HTMLCanvasElement, max = 1200): string {
   c.drawImage(src, 0, 0, out.width, out.height);
   return out.toDataURL("image/png").split(",")[1] ?? "";
 }
+
+/** The interface typeface, for text drawn on a canvas (the same as --ui in style.css). */
+export const UI_FONT = "'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif";

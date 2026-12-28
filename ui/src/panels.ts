@@ -1,6 +1,7 @@
 // Property editor (right dock, lower half): edits whatever is selected in the browser, the 2D
 // window or the 3D window. Also the strap builder and the fabric-test bench controls.
 
+import { icon } from "./icons";
 import { api } from "./api";
 import { viewCenter } from "./canvas";
 import { button, check, choose, field, h, num, rerender, text } from "./dom";
@@ -153,26 +154,26 @@ const opened = new Set<string>();
 function more(key: string, nodes: (Node | null | undefined)[], label = "More options"): Node[] {
   const list = nodes.filter((n): n is Node => !!n);
   if (!simple() || !list.length) return list;
-  const d = h("details", { class: "more", open: opened.has(key) }, h("summary", { "data-key": `more-${key}` }, label), h("div", { class: "more-body" }, ...list));
+  const d = h("details", { class: "more", open: opened.has(key) }, h("summary", { "data-key": `more-${key}` }, icon("c-right", 13), label), h("div", { class: "more-body" }, ...list));
   d.addEventListener("toggle", () => (d.open ? opened.add(key) : opened.delete(key)));
   return [d];
 }
 
 function back(pieceId: string): HTMLElement {
-  return h("a", { class: "back", href: "#", onclick: (e: Event) => { e.preventDefault(); select({ kind: "piece", piece: pieceId })(); } }, "‹ Back to the piece");
+  return h("a", { class: "back", href: "#", onclick: (e: Event) => { e.preventDefault(); select({ kind: "piece", piece: pieceId })(); } }, icon("c-left", 13), "Back to the piece");
 }
 
 /** The simulation readout, shown with the project. */
 export function simReadout(): Node[] {
   const st = sim3d.status;
-  if (!st || !sim3d.info) return [h("p", { class: "hint" }, "Press Simulate (Space) to see how the piece holds up. Pin it, hang weights or drop objects in from the library.")];
+  if (!st || !sim3d.info) return [h("p", { class: "hint" }, "Press Space to simulate.")];
   const m = st.metrics;
   if (m.suspended || sim3d.info.suspended) {
     return [
       metric("Material mass", `${m.clothG.toFixed(0)} g`),
       metric("Pins", String(m.pins)),
       h("p", { class: "stat-line" }, `Suspended preview · ${m.timeS.toFixed(1)} s${m.settled ? " · settled" : ""}`),
-      h("p", { class: "hint" }, "Choose View > Simulation quality > Detailed for stress and strength estimates."),
+      h("p", { class: "hint" }, "For stress and strength, set View › Simulation quality to Detailed."),
       ...sim3d.info.warnings.map(w => h("p", { class: "warn" }, w)),
     ];
   }
@@ -185,7 +186,7 @@ export function simReadout(): Node[] {
     metric("Largest movement", `${m.sagMm.toFixed(1)} mm`),
     metric("Estimated capacity", m.capacityKg !== null ? `${m.capacityKg.toFixed(1)} kg` : "—", true),
   ];
-  out.push(h("p", { class: "hint" }, m.capacityKg !== null ? `Limited by ${m.limitedBy}, with a safety factor of 2. Strengths are estimates until calibrated.` : `Capacity: ${m.limitedBy}.`));
+  out.push(h("p", { class: "hint" }, m.capacityKg !== null ? `Limited by ${m.limitedBy}. Estimate, safety factor 2.` : `Capacity: ${m.limitedBy}.`));
   out.push(h("p", { class: "stat-line" }, `${sim3d.info.seams} seam${sim3d.info.seams === 1 ? "" : "s"} sewn · ${sim3d.info.fasteners} rivet/snap fastening${sim3d.info.fasteners === 1 ? "" : "s"} · ${m.settled ? "settled" : `t = ${m.timeS.toFixed(1)} s`}`));
   for (const w of sim3d.info.warnings) out.push(h("p", { class: "warn" }, w));
   return out;
@@ -222,13 +223,13 @@ function simpleProjectInspector(units: Node, rest: Node[]): Node[] {
   const bom = reports.bom;
   const area = bom?.materials.reduce((s, m) => s + m.sqftWithWaste, 0) ?? 0;
   return [
-    heading("Your project"),
+    heading("Project"),
     field("Name", text("proj-name", p.name, (v) => edit((x) => (x.name = v)))),
-    h("p", { class: "hint plain" }, p.pieces.length ? "Click a piece in the pattern to change it, or use the big buttons at the top." : "There are no pieces yet. Click New project to choose what to make."),
-    p.pieces.length ? h("div", { class: "btn-row" }, button("Change the size", openSizes, "primary big")) : null,
+    h("p", { class: "hint plain" }, p.pieces.length ? "Click a piece to edit it." : "No pieces yet."),
+    p.pieces.length ? h("div", { class: "btn-row" }, button([icon("resize", 16), "Resize"], openSizes, "primary big")) : null,
     units,
-    bom && area > 0 ? h("p", { class: "stat-line plain" }, `Leather to buy: about ${area.toFixed(1)} square feet${bom.totalCost !== null ? `, about $${bom.totalCost.toFixed(2)}` : ""}.`) : null,
-    p.pieces.length ? h("div", { class: "btn-row" }, button("How many can I make from my hide?", openHideLayout, "big")) : null,
+    bom && area > 0 ? h("p", { class: "stat-line plain" }, `Leather needed: about ${area.toFixed(1)} square feet${bom.totalCost !== null ? `, about $${bom.totalCost.toFixed(2)}` : ""}.`) : null,
+    p.pieces.length ? h("div", { class: "btn-row" }, button([icon("hidelayout", 16), "Hide layout"], openHideLayout, "big")) : null,
     ...(state.computed?.warnings ?? []).map((w) => h("p", { class: "warn" }, w)),
     ...more("project", [...rest, heading("Materials & cost"), ...bomTables()]),
   ].filter((n): n is HTMLElement => !!n);
@@ -272,8 +273,8 @@ function joinInspector(id: string): Node[] {
   return <Node[]>[
     heading("Seam"),
     h("p", { class: `verdict ${rep?.ok ? "ok" : "bad"}` }, rep?.message ?? "Measuring…"),
-    ...more("join", [table, ...joinCraftSection(j), h("p", { class: "hint" }, "In 3D, this seam is sewn (or glued, or zipped) when you simulate.")]),
-    h("div", { class: "btn-row" }, button("Remove seam", () => { edit((p) => (p.joins = p.joins.filter((x) => x.id !== id))); state.sel = { kind: "none" }; offerUndo("The seam is removed."); }, "danger")),
+    ...more("join", [table, ...joinCraftSection(j)]),
+    h("div", { class: "btn-row" }, button([icon("delete", 16), "Remove seam"], () => { edit((p) => (p.joins = p.joins.filter((x) => x.id !== id))); state.sel = { kind: "none" }; offerUndo("The seam is removed."); }, "danger")),
   ];
 }
 
@@ -320,7 +321,7 @@ function materialInspector(id: string): Node[] {
         field("Bias stiffness", dflt(num(`ph-s-${m.id}`, ph.biasStiffness, setPh("biasStiffness"), { step: 0.05, min: 0.05, max: 1 }), DEFAULT_PHYSICS.biasStiffness)),
         field("Friction", dflt(num(`ph-f-${m.id}`, ph.friction, setPh("friction"), { step: 0.05, min: 0, max: 1 }), DEFAULT_PHYSICS.friction)),
       ),
-      h("p", { class: "hint" }, "Library values are starting estimates. Calibrate bending with a strip test: slide a 25 mm strip off a table until its tip touches a 41.5° line, then enter the overhang."),
+      h("p", { class: "hint" }, "To calibrate bending, slide a 25 mm strip off a table until its tip meets a 41.5° line, then enter the overhang."),
       h(
         "div",
         { class: "btn-row" },
@@ -338,7 +339,7 @@ function materialInspector(id: string): Node[] {
       "div",
       { class: "btn-row spaced" },
       button("Fabric test…", () => openFabricTest(m.id), "primary"),
-      used ? null : button("Delete fabric", () => { edit((p) => p.materials.splice(i, 1)); state.sel = { kind: "none" }; notify(); }, "danger"),
+      used ? null : button([icon("delete", 16), "Delete fabric"], () => { edit((p) => p.materials.splice(i, 1)); state.sel = { kind: "none" }; notify(); }, "danger"),
     ),
   ];
 }
@@ -360,23 +361,23 @@ function pieceInspector(id: string): Node[] {
     field(easy ? `Across the sheet, ${unitLabel()}` : `X, ${unitLabel()}`, len("pc-x", pc.position.x, (v) => set((x) => (x.position.x = v)))),
     field(easy ? `Down the sheet, ${unitLabel()}` : `Y, ${unitLabel()}`, len("pc-y", pc.position.y, (v) => set((x) => (x.position.y = v)))),
   ];
-  const lining = button("Lining", async () => {
+  const lining = button([icon("lining", 16), "Lining"], async () => {
     const lid = uid("p");
     const lining = await api.lining(state.project, id, 2, lid);
     edit((p) => p.pieces.push(lining));
     state.sel = { kind: "piece", piece: lid };
     offerUndo("A lining is made, 2 mm inside the outline.");
   }, "quiet");
-  const copy = button(easy ? "Make a copy" : "Duplicate", () => {
+  const copy = button([icon("duplicate", 16), easy ? "Make a copy" : "Duplicate"], () => {
     const c = duplicatePiece(pc);
     edit((p) => p.pieces.push(c));
     state.sel = { kind: "piece", piece: c.id };
     offerUndo(`A copy of ${pc.name} is made, next to it.`);
   }, "quiet");
   const shape = [
-    button("Mirror", () => set((x) => mirrorPiece(x, "x")), "quiet"),
-    button("Flip", () => set((x) => mirrorPiece(x, "y")), "quiet"),
-    button(easy ? "Turn" : "Rotate", () => set((x) => rotatePiece(x, true)), "quiet"),
+    button([icon("mirror", 16), "Mirror"], () => set((x) => mirrorPiece(x, "x")), "quiet"),
+    button([icon("flip", 16), "Flip"], () => set((x) => mirrorPiece(x, "y")), "quiet"),
+    button([icon("rotate", 16), easy ? "Turn" : "Rotate"], () => set((x) => rotatePiece(x, true)), "quiet"),
     copy,
   ];
   const notes = field("Notes printed on the template", (() => {
@@ -430,15 +431,15 @@ function pieceInspector(id: string): Node[] {
     h(
       "div",
       { class: "btn-row" },
-      button("Stitch all", () => set((x) => x.edges.forEach((e) => (e.stitched = true))), "quiet"),
+      button([icon("stitches", 16), "Stitch all"], () => set((x) => x.edges.forEach((e) => (e.stitched = true))), "quiet"),
       button("Stitch none", () => set((x) => x.edges.forEach((e) => (e.stitched = false))), "quiet"),
-      button("Burnish all", () => finishAll(pc, "burnished"), "quiet"),
+      button([icon("burnisher", 16), "Burnish all"], () => finishAll(pc, "burnished"), "quiet"),
       button("Paint all", () => finishAll(pc, "painted"), "quiet"),
     ),
     ...arrangeSection(pc),
     heading("Folds"),
   );
-  if (!pc.folds.length) out.push(h("p", { class: "hint" }, "Fold tool (F): click where the piece bends. The pattern gains the length the outer layer needs."));
+  if (!pc.folds.length) out.push(h("p", { class: "hint" }, "None. Press F to add a fold."));
   for (const f of pc.folds) {
     const g = cp?.folds.find((x) => x.id === f.id);
     out.push(
@@ -451,7 +452,7 @@ function pieceInspector(id: string): Node[] {
     );
   }
   out.push(heading("Holes & hardware"));
-  if (!pc.holes.length) out.push(h("p", { class: "hint" }, "Punch tool (H), or pick hardware from the library."));
+  if (!pc.holes.length) out.push(h("p", { class: "hint" }, "None. Press H to punch a hole."));
   for (const hole of pc.holes) {
     const slot = (hole.lengthMm ?? 0) > hole.diameterMm;
     out.push(
@@ -465,16 +466,16 @@ function pieceInspector(id: string): Node[] {
   }
   out.push(heading("Set hardware"));
   const hw = hardwareList(pc, (hid) => select({ kind: "hardware", piece: id, id: hid }));
-  out.push(...(hw.length ? hw : [h("p", { class: "hint" }, "Hardware tool (K), or pick rivets, snaps, rings, buckles, locks and zips from the library.")]));
+  out.push(...(hw.length ? hw : [h("p", { class: "hint" }, "None. Press K to add hardware.")]));
   out.push(heading("Surface work"));
   const mk = marksList(pc, (mid) => select({ kind: "mark", piece: id, id: mid }));
-  out.push(...(mk.length ? mk : [h("p", { class: "hint" }, "Mark tool (E): stamps, tooling, embossing, engraving, paint, lettering and perforation.")]));
-  const del = h("div", { class: "btn-row spaced" }, button("Delete piece", () => { deletePiece(id); offerUndo(`${pc.name} is deleted.`); }, "danger"));
+  out.push(...(mk.length ? mk : [h("p", { class: "hint" }, "None. Press E to add a mark.")]));
+  const del = h("div", { class: "btn-row spaced" }, button([icon("delete", 16), "Delete piece"], () => { deletePiece(id); offerUndo(`${pc.name} is deleted.`); }, "danger"));
   if (!easy) return [...out, del];
   // Simple mode: the few things most people change, the rest behind More options.
   return [
     heading("This piece"),
-    h("div", { class: "btn-row big-row" }, button("Change the size", openSizes, "primary big"), button("Decorate (tooling)", openTooling, "big")),
+    h("div", { class: "btn-row big-row" }, button([icon("resize", 16), "Resize"], openSizes, "primary big"), button([icon("tooling", 16), "Decorate"], openTooling, "big")),
     name,
     fabric,
     h("div", { class: "btn-row" }, ...shape),
@@ -511,27 +512,27 @@ function multiInspector(): Node[] {
     h(
       "div",
       { class: "btn-row" },
-      button("Merge", mergeSelected, "primary"),
-      button("Duplicate", duplicateSelected, "quiet"),
-      button("Copy", copySelection, "quiet"),
-      button("Cut", cutSelection, "quiet"),
+      button([icon("merge", 16), "Merge"], mergeSelected, "primary"),
+      button([icon("duplicate", 16), "Duplicate"], duplicateSelected, "quiet"),
+      button([icon("copy", 16), "Copy"], copySelection, "quiet"),
+      button([icon("cut", 16), "Cut"], cutSelection, "quiet"),
     ),
-    h("p", { class: "hint" }, seams ? "Merge joins pieces along the seams between them into one piece." : "Merge needs a seam between the pieces (Sew, J) or outlines that overlap or touch."),
+    h("p", { class: "hint" }, seams ? "Merge joins these along their seams." : "To merge, sew the pieces together or overlap them."),
     heading("Arrange"),
     h(
       "div",
       { class: "btn-row" },
-      button("Left", () => alignSelected("left"), "quiet"),
-      button("Centre", () => alignSelected("centre"), "quiet"),
-      button("Right", () => alignSelected("right"), "quiet"),
-      button("Top", () => alignSelected("top"), "quiet"),
-      button("Middle", () => alignSelected("middle"), "quiet"),
-      button("Bottom", () => alignSelected("bottom"), "quiet"),
+      button([icon("alignleft", 16), "Left"], () => alignSelected("left"), "quiet"),
+      button([icon("aligncentre", 16), "Centre"], () => alignSelected("centre"), "quiet"),
+      button([icon("alignright", 16), "Right"], () => alignSelected("right"), "quiet"),
+      button([icon("aligntop", 16), "Top"], () => alignSelected("top"), "quiet"),
+      button([icon("alignmiddle", 16), "Middle"], () => alignSelected("middle"), "quiet"),
+      button([icon("alignbottom", 16), "Bottom"], () => alignSelected("bottom"), "quiet"),
     ),
     pcs.length > 2
-      ? h("div", { class: "btn-row" }, button("Space across", () => distributeSelected("x"), "quiet"), button("Space down", () => distributeSelected("y"), "quiet"))
+      ? h("div", { class: "btn-row" }, button([icon("distribute", 16), "Space across"], () => distributeSelected("x"), "quiet"), button([icon("distributey", 16), "Space down"], () => distributeSelected("y"), "quiet"))
       : null,
-    h("p", { class: "hint" }, "Shift or Ctrl+click adds or removes a piece; drag a box on empty paper to select several. Drag any selected piece to move them all."),
+    h("p", { class: "hint" }, "Shift+click adds or removes a piece."),
     h("div", { class: "btn-row spaced" }, button(`Delete ${pcs.length} pieces`, () => deletePieces(ids), "danger")),
   ].filter((n): n is HTMLElement => !!n);
 }
@@ -579,7 +580,7 @@ function edgeInspector(id: string, i: number): Node[] {
       e.stitched ? h("tr", {}, h("td", {}, "Stitch line"), h("td", {}, rep ? fmtLen(rep.stitchLengthMm, u) : "")) : null,
       e.stitched ? h("tr", {}, h("td", {}, "Holes"), h("td", {}, rep ? String(rep.holeCount) : "")) : null,
     ),
-    h("div", { class: "btn-row" }, button(e.type === "line" ? "Make curved" : "Make straight", () => edit(() => toggleCurve(pc, i)), "quiet"), e.type === "line" ? button("Add dart", async () => {
+    h("div", { class: "btn-row" }, button([icon("curveedge", 16), e.type === "line" ? "Make curved" : "Make straight"], () => edit(() => toggleCurve(pc, i)), "quiet"), e.type === "line" ? button([icon("dart", 16), "Add dart"], async () => {
       const [next, pair] = await api.addDart(pc, i, 0.5, 20, 40);
       edit((p) => {
         const k = p.pieces.findIndex((x) => x.id === id);
@@ -596,7 +597,7 @@ function edgeInspector(id: string, i: number): Node[] {
       "div",
       { class: "btn-row" },
       field(`Width, ${unitLabel()}`, gussetWidth),
-      button("Make gusset", async () => {
+      button([icon("gusset", 16), "Make gusset"], async () => {
         const gid = await makeGusset(id, [i], parseLength(gussetWidth.value, state.project.units) ?? gussetMm);
         state.sel = { kind: "piece", piece: gid };
         notify();
@@ -618,10 +619,10 @@ function vertexInspector(id: string, i: number): Node[] {
       field(`X, ${unitLabel()}`, len("v-x", v.x, (x) => edit(() => (pc.vertices[i].x = x)))),
       field(`Y, ${unitLabel()}`, len("v-y", v.y, (y) => edit(() => (pc.vertices[i].y = y)))),
     ),
-    h("p", { class: "hint" }, "Measured from the piece's top-left corner, before the fold allowance is added."),
+    h("p", { class: "hint" }, "From the piece's top-left corner, before fold allowance."),
     (() => {
       const r = num("v-round", 8, () => {}, { step: 1, min: 1 });
-      return h("div", { class: "btn-row" }, field("Corner radius", r), button("Round corner", async () => {
+      return h("div", { class: "btn-row" }, field("Corner radius", r), button([icon("roundcorner", 16), "Round corner"], async () => {
         try {
           const next = await api.roundCorner(pc, i, parseFloat(r.value) || 8);
           edit((p) => {
@@ -637,7 +638,7 @@ function vertexInspector(id: string, i: number): Node[] {
         }
       }, "quiet"));
     })(),
-    h("div", { class: "btn-row" }, button("Delete point", () => { let ok = false; edit((p) => (ok = deleteVertex(p, pc, i))); if (ok) { state.sel = { kind: "piece", piece: id }; offerUndo("The corner point is deleted."); } else notify(); }, "danger")),
+    h("div", { class: "btn-row" }, button([icon("delete", 16), "Delete point"], () => { let ok = false; edit((p) => (ok = deleteVertex(p, pc, i))); if (ok) { state.sel = { kind: "piece", piece: id }; offerUndo("The corner point is deleted."); } else notify(); }, "danger")),
   ];
 }
 
@@ -661,7 +662,7 @@ function holeInspector(id: string, hid: string): Node[] {
       field(`Y, ${unitLabel()}`, len("h-y", hole.center.y, (y) => edit(() => (hole.center.y = y)))),
     ),
     h("datalist", { id: "punch-sizes" }, ...PUNCH_SIZES.map((s) => h("option", { value: String(s) }))),
-    h("div", { class: "btn-row" }, button("Delete", () => { edit(() => (pc.holes = pc.holes.filter((x) => x.id !== hid))); state.sel = { kind: "piece", piece: id }; offerUndo("The hole is deleted."); }, "danger")),
+    h("div", { class: "btn-row" }, button([icon("delete", 16), "Delete"], () => { edit(() => (pc.holes = pc.holes.filter((x) => x.id !== hid))); state.sel = { kind: "piece", piece: id }; offerUndo("The hole is deleted."); }, "danger")),
   ];
 }
 
@@ -682,7 +683,7 @@ function foldInspector(id: string, fid: string): Node[] {
       field(`What goes inside, ${unitLabel()} thick`, len("f-contents", f.contentsMm, (v) => edit(() => (f.contentsMm = Math.max(0, v))), 0)),
     ),
     h("p", { class: "verdict ok" }, g ? `Fold allowance: ${fmtLen(g.shiftMm, u)}. When leather folds, the outside of the bend has to go further round than the inside, so the pattern needs that much extra length here. Hidework adds it for you from the leather's thickness and what goes inside.` : ""),
-    h("div", { class: "btn-row" }, button("Delete fold", () => { edit(() => (pc.folds = pc.folds.filter((x) => x.id !== fid))); state.sel = { kind: "piece", piece: id }; offerUndo("The fold is deleted."); }, "danger")),
+    h("div", { class: "btn-row" }, button([icon("delete", 16), "Delete fold"], () => { edit(() => (pc.folds = pc.folds.filter((x) => x.id !== fid))); state.sel = { kind: "piece", piece: id }; offerUndo("The fold is deleted."); }, "danger")),
   ];
 }
 
@@ -705,7 +706,7 @@ function strapInspector(): Node[] {
   // Lengths follow the project's units; punch and rivet hole sizes stay in millimetres, as punches are sold.
   const l = (key: keyof StrapParams, label: string) => field(`${label}, ${unitLabel()}`, len(`strap-${key}`, Number(f[key] ?? 0), (v) => ((f as Record<string, unknown>)[key] = v), 0));
   return [
-    h("a", { class: "back", href: "#", onclick: (e: Event) => { e.preventDefault(); panel.special = null; notify(); } }, "‹ Back"),
+    h("a", { class: "back", href: "#", onclick: (e: Event) => { e.preventDefault(); panel.special = null; notify(); } }, icon("c-left", 13), "Back"),
     heading("Strap or belt"),
     field("Name", text("strap-name", f.name ?? "Strap", (v) => (f.name = v))),
     h(
@@ -724,7 +725,7 @@ function strapInspector(): Node[] {
       n("rivetMm", "Rivet hole, mm", 0.5),
       field("Stitch edges", check("strap-stitch", f.stitched ?? false, (v) => (f.stitched = v))),
     ),
-    h("div", { class: "btn-row" }, button("Make strap", async () => { const id = await addStrap({ ...f }); panel.special = null; state.sel = { kind: "piece", piece: id }; notify(); }, "primary")),
+    h("div", { class: "btn-row" }, button([icon("strap", 16), "Make strap"], async () => { const id = await addStrap({ ...f }); panel.special = null; state.sel = { kind: "piece", piece: id }; notify(); }, "primary")),
   ];
 }
 
@@ -771,7 +772,7 @@ function drapeControls(): Node[] {
     ...drape.presets.map((p) => [`p:${p.id}`, p.name] as [string, string]),
   ];
   const out: Node[] = [
-    h("p", { class: "hint" }, "Compare up to four fabrics or weights on the standard bench tests, side by side."),
+    h("p", { class: "hint" }, "Compare up to four leathers."),
     field("Specimen (piece)", choose("dr-piece", pcs, drape.pieceId ?? "", (v) => { drape.pieceId = v; notify(); })),
     field("Test", choose("dr-scene", [["cantilever", "Cantilever (table edge)"], ["pedestal", "Drape (Cusick pedestal)"], ["hang", "Hang from an edge"]], sc.type, (v) => {
       if (v === "cantilever") setScene({ type: "cantilever", side: "right", overhangMm: 100 });
@@ -793,7 +794,7 @@ function drapeControls(): Node[] {
         "div",
         { class: "variant" },
         choose(`dr-src-${k}`, sources, v.source, (s) => { v.source = s; notify(); }),
-        h("div", { class: "variant-row" }, field("oz", num(`dr-oz-${k}`, v.oz, (x) => { v.oz = Math.max(0.5, x); notify(); }, { step: 0.5, min: 0.5 })), h("span", { class: "variant-mm" }, `${(v.oz * OZ_MM).toFixed(2)} mm`), button("✕", () => { drape.variants.splice(k, 1); notify(); }, "quiet icon")),
+        h("div", { class: "variant-row" }, field("oz", num(`dr-oz-${k}`, v.oz, (x) => { v.oz = Math.max(0.5, x); notify(); }, { step: 0.5, min: 0.5 })), h("span", { class: "variant-mm" }, `${(v.oz * OZ_MM).toFixed(2)} mm`), button(icon("close", 14), () => { drape.variants.splice(k, 1); notify(); }, "quiet icon")),
       ),
     );
   });
@@ -801,7 +802,7 @@ function drapeControls(): Node[] {
     h(
       "div",
       { class: "btn-row" },
-      drape.variants.length < 4 ? button("Add fabric", () => { drape.variants.push({ source: drape.variants[0]?.source ?? "p:vegtan-firm", oz: 7 }); notify(); }, "quiet") : null,
+      drape.variants.length < 4 ? button([icon("plus", 16), "Add fabric"], () => { drape.variants.push({ source: drape.variants[0]?.source ?? "p:vegtan-firm", oz: 7 }); notify(); }, "quiet") : null,
       button(drape.running ? "Simulating…" : "Run test", async () => {
         try {
           await runDrape();
@@ -822,8 +823,8 @@ function drapeControls(): Node[] {
     });
     out.push(t);
     const slider = h("input", { type: "range", id: "drape-scrub", min: "0", max: String(maxFrame()), value: String(drape.frame), oninput: (e: Event) => scrub(parseInt((e.target as HTMLInputElement).value, 10)) });
-    out.push(h("div", { class: "btn-row" }, slider, button("Replay", replay, "quiet")));
-    out.push(h("p", { class: "hint" }, "A strip overhanging twice its bending length droops to 41.5° (ASTM D1388). Drape 1.0 stays flat; lower hangs more."));
+    out.push(h("div", { class: "btn-row" }, slider, button([icon("reset", 16), "Replay"], replay, "quiet")));
+    out.push(h("p", { class: "hint" }, "Drape 1.0 stays flat; lower hangs more. Bending per ASTM D1388."));
   }
   return out;
 }

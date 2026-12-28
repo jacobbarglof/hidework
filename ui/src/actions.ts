@@ -69,7 +69,7 @@ export async function newFrom(id: string): Promise<void> {
     setProject(await api.fromTemplate(id), null);
     app.firstFit = true;
     const t = templates.find((x) => x.id === id);
-    setStatus(t ? (simple() ? `Here is the ${t.name.toLowerCase()}. Next you can change its size, check it, or see it in 3D.` : `${t.name}. Press Space to simulate it in 3D.`) : "New project.");
+    setStatus(t ? (simple() ? `Opened ${t.name}.` : `${t.name}. Press Space to simulate it in 3D.`) : "New project.");
   } catch (e) {
     setStatus(String(e));
   }
@@ -157,7 +157,7 @@ export function fabDialog(kind: "laser" | "dxf" | "stl"): void {
   const title = kind === "stl" ? "3D-print a stencil" : kind === "dxf" ? "DXF for laser or CNC" : "Laser-cut the template";
   const rows: Node[] = [
     h("h2", {}, title),
-    h("p", { class: "hint" }, kind === "stl" ? "A flat plate of each piece with every stitch and punch hole through it. Lay it on the leather and mark or prick through." : "Cuts the template itself from acrylic, MDF or card. Red cuts, blue scores fold lines, black engraves names."),
+    h("p", { class: "hint" }, kind === "stl" ? "One flat plate per piece, with every stitch and punch hole." : "Red cuts, blue scores folds, black engraves names."),
     field("Stitch hole size, mm", num("fab-hole", fab.stitchHoleMm, (v) => (fab.stitchHoleMm = Math.max(0.3, v)), { step: 0.1, min: 0.3 }), "1 mm fits an awl tip or fine pen."),
   ];
   if (kind === "stl") rows.push(field("Plate thickness, mm", num("fab-plate", fab.plateMm, (v) => (fab.plateMm = Math.max(0.6, v)), { step: 0.2, min: 0.6 })));
@@ -185,6 +185,9 @@ const CATEGORY_ICON: Record<string, string> = { Start: "new", Wallets: "wallet",
 const thumbs = new Map<string, string>();
 
 /** A small drawing of a template's pieces, laid out as in its pattern (SVG markup). */
+/** A pattern's picture when it is already drawn. */
+export const thumbnailNow = (id: string): string => thumbs.get(id) ?? "";
+
 export async function thumbnail(id: string): Promise<string> {
   const hit = thumbs.get(id);
   if (hit !== undefined) return hit;
@@ -208,7 +211,15 @@ export async function thumbnail(id: string): Promise<string> {
         const to = pc.vertices[(i + 1) % n];
         d += e.type === "cubic" ? `C${at(e.c1)} ${at(e.c2)} ${at(to)}` : `L${at(to)}`;
       });
-      return `<path d="${d}Z"/>`;
+      // A light stitch line just inside the edge.
+      const cx = pc.vertices.reduce((a, v) => a + v.x, 0) / n + pc.position.x;
+      const cy = pc.vertices.reduce((a, v) => a + v.y, 0) / n + pc.position.y;
+      const w = Math.max(1, Math.max(...pc.vertices.map((v) => v.x)) - Math.min(...pc.vertices.map((v) => v.x)));
+      const t = Math.max(1, Math.max(...pc.vertices.map((v) => v.y)) - Math.min(...pc.vertices.map((v) => v.y)));
+      const m = Math.min(w, t) * 0.16;
+      const kx = (w - m) / w;
+      const ky = (t - m) / t;
+      return `<path d="${d}Z"/><path class="sts" transform="matrix(${kx.toFixed(3)} 0 0 ${ky.toFixed(3)} ${(cx * (1 - kx)).toFixed(2)} ${(cy * (1 - ky)).toFixed(2)})" d="${d}Z"/>`;
     });
     if (xs.length) {
       const minX = Math.min(...xs);
@@ -217,7 +228,7 @@ export async function thumbnail(id: string): Promise<string> {
       const hh = Math.max(1, Math.max(...ys) - minY);
       const pad = Math.max(w, hh) * 0.06;
       const sw = Math.max(w, hh) / 90;
-      svg = `<svg viewBox="${(minX - pad).toFixed(1)} ${(minY - pad).toFixed(1)} ${(w + 2 * pad).toFixed(1)} ${(hh + 2 * pad).toFixed(1)}" preserveAspectRatio="xMidYMid meet" style="stroke-width:${sw.toFixed(2)}">${paths.join("")}</svg>`;
+      svg = `<svg viewBox="${(minX - pad).toFixed(1)} ${(minY - pad).toFixed(1)} ${(w + 2 * pad).toFixed(1)} ${(hh + 2 * pad).toFixed(1)}" preserveAspectRatio="xMidYMid meet" style="stroke-width:${sw.toFixed(2)};--sd:${(sw * 2.6).toFixed(1)} ${(sw * 1.8).toFixed(1)}">${paths.join("")}</svg>`;
     }
   } catch {
     svg = "";
@@ -245,12 +256,12 @@ export async function showTemplates(query = ""): Promise<void> {
           ...items.map((t) => {
             const pic = h("div", { class: "tpl-pic" }, icon(CATEGORY_ICON[cat] ?? "template", 40));
             cards.push([pic, t.id]);
-            return h("button", { class: "tpl-card", type: "button", title: t.description, onclick: () => { closeModal(); void newFrom(t.id); } }, pic, h("strong", {}, t.name), h("span", {}, t.description));
+            return h("button", { class: "tpl-card", type: "button", title: t.description, onclick: () => { closeModal(); void newFrom(t.id); } }, pic, h("strong", {}, t.name));
           }),
         ),
       ]),
     );
-    if (!hits.length) list.append(h("p", { class: "hint" }, "No pattern has that name. Clear the box to see them all."));
+    if (!hits.length) list.append(h("p", { class: "hint" }, "No pattern matches."));
     // Draw the real pieces in, one at a time.
     void (async () => {
       for (const [pic, id] of cards) {
@@ -267,8 +278,7 @@ export async function showTemplates(query = ""): Promise<void> {
   });
   fill();
   const card = showModal(
-    h("div", { class: "help-head" }, h("h2", {}, "Start a new project"), h("span", { class: "spacer" }), button("Cancel", closeModal, "quiet big")),
-    h("p", { class: "hint" }, "Click a picture to open it. Every piece, seam and hole is already drawn; you can change any size afterwards."),
+    h("div", { class: "help-head" }, h("h2", {}, "All patterns"), h("span", { class: "spacer" }), button("Cancel", closeModal, "quiet big")),
     filter,
     list,
   );
@@ -284,12 +294,11 @@ export async function showMcp(): Promise<void> {
   }, "primary");
   showModal(
     h("h2", {}, "Connect an AI agent"),
-    h("p", { class: "hint" }, "Hidework includes an MCP server, hidework-mcp, next to the app. Agents can draft, sew, simulate, check, import, nest, export and take screenshots."),
-    h("p", {}, "Claude Code:"),
+    h("p", { class: "hint" }, "Agents can draft, sew, simulate, check and export in Hidework."),
+    h("p", {}, "Claude Code"),
     h("textarea", { rows: 2, readOnly: true }, claudeCmd),
-    h("p", {}, "MCP JSON config (Claude Desktop, Cursor, etc.):"),
+    h("p", {}, "Other MCP clients"),
     h("textarea", { rows: 6, readOnly: true }, jsonCfg),
-    h("p", { class: "hint" }, "Any MCP client works the same way: run that program over stdio."),
     h("div", { class: "btn-row spaced" }, copyBtn, button("Close", closeModal, "quiet")),
   );
 }

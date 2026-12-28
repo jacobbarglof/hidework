@@ -66,7 +66,7 @@ export function showShortcuts(commands: Command[], tabs: { id: TabId; label: str
     e.stopPropagation();
   });
   fill();
-  modal.replaceChildren(h("div", { class: "modal-card help-card" }, h("div", { class: "help-head" }, h("h2", {}, "Shortcuts and commands"), filter), body, h("div", { class: "btn-row spaced" }, h("span", { class: "hint" }, "F1 opens this list."), button("Close", close, "quiet"))));
+  modal.replaceChildren(h("div", { class: "modal-card help-card" }, h("div", { class: "help-head" }, h("h2", {}, "Commands and shortcuts"), filter), body, h("div", { class: "btn-row spaced" }, h("span", {}), button("Close", close, "quiet"))));
   modal.classList.remove("hidden");
   filter.focus();
 }
@@ -74,45 +74,17 @@ export function showShortcuts(commands: Command[], tabs: { id: TabId; label: str
 // ---------- plain-English help ----------
 
 const GUIDE: [string, string[]][] = [
-  ["Start a new project", [
-    "Click New project. Hidework asks: What would you like to make? Click a picture, such as Wallets, then the one you want.",
-    "Everything is already drawn for you: the pieces, the stitching and the holes.",
-  ]],
-  ["Your steps", [
-    "The list on the left shows the five steps to make something: choose a pattern, change the size, check it, see it in 3D, and print it. Each step has one big button.",
-    "Click Hide to put the list away. Click Help, then Show my steps, to bring it back.",
-  ]],
-  ["Change the size", [
-    "Click Change the size. Type how wide and how tall you want the finished piece, then press Enter. Or click the − and + buttons.",
-    "All the pieces change together, so the seams still match. To change just one piece, click it in the pattern first.",
-  ]],
-  ["See what it will look like", [
-    "Click See it in 3D. The leather is folded and sewn up on screen, as if you had made it.",
-    "Pick it up lets you lift it with the mouse. Put it down lets it settle. Start over puts it back as it began.",
-  ]],
-  ["Check before you cut", [
-    "Click Check my pattern. It tells you in plain words about anything that will not fit together.",
-  ]],
-  ["Print the pattern", [
-    "Click Print. Your PDF viewer opens. Print at Actual size (100%), not Fit to page.",
-    "Measure the small test square on the first page with a ruler to make sure the size is right.",
-  ]],
-  ["Made a mistake?", [
-    "Click Undo. You can undo many times. Redo puts it back again.",
-    "After you delete or change something, an Undo button also shows at the bottom of the screen.",
-  ]],
-  ["Save your work", [
-    "Click Save. The first time, choose a folder and a name. After that, Save keeps it up to date.",
-    "Hidework also keeps a copy of your work every minute. If the computer is switched off before you save, click Pick up where you left off the next time Hidework starts.",
-  ]],
-  ["Make the text bigger", [
-    "Click Text size, then the bigger A. Or hold Ctrl and press the + key. Ctrl and − makes it smaller.",
-    "You can also choose light colours or high contrast colours there.",
-  ]],
-  ["More tools", [
-    "Click Show all tools for every tool: drawing new pieces, sewing, hardware, tooling, exporting for a laser cutter and more.",
-    "Click Simple tools to go back to the big buttons.",
-  ]],
+  ["Start", ["Click New project, choose a category, then a pattern. The steps on the left take you from size to print."]],
+  ["Add parts", ["Draw or click a piece, then click Add. Pockets and handles follow the mouse: click where they go. Flaps, backs and linings fit the whole piece. Each comes already sewn. Drag a dashed outline to move a part."]],
+  ["Sew", ["Click Sew, then an edge. Edges of the same length light up green: click the one it sews to. Click the middle of a piece to sew on top of it."]],
+  ["Resize", ["Click Resize, type the finished width or height and press Enter. Every piece changes together. To resize one piece, select it first."]],
+  ["View in 3D", ["Click View in 3D to fold and sew the piece on screen. Pick up moves it, Put down lets it settle, Reset returns it to the start."]],
+  ["Check", ["Click Check pattern before you cut. It lists anything that will not fit together."]],
+  ["Print", ["Click Print and choose Actual size (100%). Measure the test square on the first page with a ruler."]],
+  ["Undo", ["Click Undo as many times as you need. Ctrl+Y redoes."]],
+  ["Save", ["Click Save. Hidework also keeps a copy every minute; choose Resume last project after an unexpected close."]],
+  ["Text size", ["Open Help, then Display settings, or press Ctrl and + or −."]],
+  ["More tools", ["Click All tools for every command, the simulation controls and export. Click Simple to go back."]],
 ];
 
 export function showGuide(openShortcuts: () => void): void {
@@ -122,14 +94,13 @@ export function showGuide(openShortcuts: () => void): void {
     h(
       "div",
       { class: "modal-card guide-card" },
-      h("div", { class: "help-head" }, h("h2", {}, "Help"), h("span", { class: "spacer" }), button("Close", close, "quiet big")),
+      h("div", { class: "help-head" }, h("h2", {}, "Help")),
       h(
         "div",
         { class: "guide-body" },
         ...GUIDE.map(([title, lines]) => h("section", { class: "guide-sec" }, h("h3", {}, title), ...lines.map((l) => h("p", {}, l)))),
-        h("p", { class: "guide-foot" }, "Press F1 at any time to open this help again."),
       ),
-      h("div", { class: "btn-row spaced" }, button("Show my steps", () => { close(); showSteps(); }, "big"), button("All commands and keyboard shortcuts", () => { close(); openShortcuts(); }, "quiet big"), button("Close", close, "primary big")),
+      h("div", { class: "btn-row spaced" }, button([icon("steps", 16), "Show steps"], () => { close(); showSteps(); }, "big"), button([icon("keyboard", 16), "Commands and shortcuts"], () => { close(); openShortcuts(); }, "quiet big"), button("Close", close, "primary big")),
     ),
   );
   modal.classList.remove("hidden");
@@ -137,47 +108,63 @@ export function showGuide(openShortcuts: () => void): void {
 
 // ---------- text size and colours ----------
 
+/** A small drawing of the window, for the choices in Display settings. */
+function preview(theme: "leather" | "light" | "contrast", bars: "simple" | "full" = "simple", scale = 1): SVGSVGElement {
+  const c = {
+    leather: { bar: "#2a211b", side: "#23201e", line: "#d8c08e", btn: "#b5713a", text: "#ece7e0", view: "#e9ddc6" },
+    light: { bar: "#efe6d8", side: "#f8f6f3", line: "#a97f42", btn: "#a8642f", text: "#3a2814", view: "#efe2c4" },
+    contrast: { bar: "#000000", side: "#000000", line: "#ffd400", btn: "#ffd400", text: "#ffffff", view: "#f6ecd3" },
+  }[theme];
+  const n = bars === "simple" ? 5 : 14;
+  const step = bars === "simple" ? 15 : 8.4;
+  const buttons = Array.from({ length: n }, (_, i) => `<rect x="${8 + i * step}" y="${bars === "simple" ? 13 : i % 2 ? 12 : 12}" width="${bars === "simple" ? 8 : 5}" height="${bars === "simple" ? 7 : 5}" rx="1.4" fill="${c.btn}"/>` + (bars === "simple" ? `<rect x="${7 + i * step}" y="21.5" width="10" height="1.8" rx=".9" fill="${c.text}"/>` : `<rect x="${8 + i * step}" y="19" width="5" height="4" rx="1" fill="${c.text}" opacity=".6"/>`)).join("");
+  const s = 26 * scale;
+  const wrap = document.createElement("span");
+  wrap.innerHTML = `<svg class="preview" viewBox="0 0 132 74" aria-hidden="true"><rect width="132" height="74" fill="${c.side}"/><rect width="132" height="26" fill="${c.bar}"/><rect x="6" y="4" width="22" height="2.6" rx="1.3" fill="${c.text}"/>${buttons}<path d="M4 25h124" stroke="${c.line}" stroke-width="1" stroke-dasharray="3 2"/><rect x="30" y="28" width="102" height="46" fill="${c.view}"/><rect x="5" y="33" width="19" height="2" rx="1" fill="${c.text}" opacity=".7"/><rect x="5" y="39" width="14" height="2" rx="1" fill="${c.text}" opacity=".5"/><rect x="5" y="45" width="17" height="2" rx="1" fill="${c.text}" opacity=".5"/><rect x="${81 - s}" y="${51 - s * 0.62}" width="${s * 2}" height="${s * 1.24}" rx="3" fill="#b5713a" stroke="#3a1c08"/><rect x="${84 - s}" y="${54 - s * 0.62}" width="${s * 2 - 6}" height="${s * 1.24 - 6}" rx="1.5" fill="none" stroke="#f3e4bd" stroke-dasharray="2.4 1.6"/></svg>`;
+  return wrap.firstChild as SVGSVGElement;
+}
+
 export function showSettings(): void {
   const modal = document.getElementById("modal")!;
   const close = () => modal.classList.add("hidden");
   const fill = () => {
     const pct = Math.round(prefs.size * 100);
-    const choice = (on: boolean, label: string, desc: string, act: () => void) =>
-      h("button", { type: "button", class: `choice${on ? " on" : ""}`, onclick: () => { act(); fill(); } }, h("strong", {}, label), h("span", {}, desc));
+    const choice = (on: boolean, label: string, pic: SVGSVGElement | null, act: () => void) =>
+      h("button", { type: "button", class: `choice${on ? " on" : ""}`, "aria-pressed": on ? "true" : "false", onclick: () => { act(); fill(); } }, pic, h("strong", {}, label));
     modal.replaceChildren(
       h(
         "div",
         { class: "modal-card settings-card" },
-        h("h2", {}, "Text size and colours"),
-        h("h3", {}, "Size of text and buttons"),
+        h("h2", {}, "Display settings"),
+        h("h3", {}, "Size"),
         h(
           "div",
           { class: "size-row" },
-          h("button", { type: "button", class: "btn big", disabled: prefs.size <= SCALE_MIN, onclick: () => { setScale(prefs.size - 0.1); fill(); } }, "A  Smaller"),
+          h("button", { type: "button", class: "btn big", disabled: prefs.size <= SCALE_MIN, onclick: () => { setScale(prefs.size - 0.1); fill(); } }, "Smaller"),
           h("span", { class: "size-now" }, `${pct}%`),
-          h("button", { type: "button", class: "btn big", disabled: prefs.size >= SCALE_MAX, onclick: () => { setScale(prefs.size + 0.1); fill(); } }, "A  Bigger"),
+          h("button", { type: "button", class: "btn big", disabled: prefs.size >= SCALE_MAX, onclick: () => { setScale(prefs.size + 0.1); fill(); } }, "Bigger"),
         ),
-        h("p", { class: "hint" }, "You can also hold Ctrl and press + or −. Ctrl and 0 goes back to the usual size."),
+        h("p", { class: "hint" }, "Ctrl and + or −. Ctrl+0 resets."),
         h(
           "div",
           { class: "choice-row" },
-          choice(prefs.fit, "Follow the window", "Bigger in a big window, smaller in a small one", () => setFit(true)),
-          choice(!prefs.fit, "Always this size", "The same in every window", () => setFit(false)),
+          choice(prefs.fit, "Follow the window", null, () => setFit(true)),
+          choice(!prefs.fit, "Fixed", null, () => setFit(false)),
         ),
         h("h3", {}, "Colours"),
         h(
           "div",
           { class: "choice-row" },
-          choice(prefs.theme === "leather", "Leather", "Dark brown, like tooled leather", () => setTheme("leather")),
-          choice(prefs.theme === "light", "Light", "Dark writing on a light page", () => setTheme("light")),
-          choice(prefs.theme === "contrast", "High contrast", "White and yellow on black, easiest to read", () => setTheme("contrast")),
+          choice(prefs.theme === "leather", "Leather", preview("leather"), () => setTheme("leather")),
+          choice(prefs.theme === "light", "Light", preview("light"), () => setTheme("light")),
+          choice(prefs.theme === "contrast", "High contrast", preview("contrast"), () => setTheme("contrast")),
         ),
-        h("h3", {}, "Tools"),
+        h("h3", {}, "Toolbar"),
         h(
           "div",
           { class: "choice-row" },
-          choice(prefs.mode === "simple", "Simple", "A short row of big buttons for the main jobs", () => setMode("simple")),
-          choice(prefs.mode === "full", "All tools", "The full ribbon, shortcuts and typed commands", () => setMode("full")),
+          choice(prefs.mode === "simple", "Simple", preview(prefs.theme, "simple"), () => setMode("simple")),
+          choice(prefs.mode === "full", "All tools", preview(prefs.theme, "full"), () => setMode("full")),
         ),
         h("div", { class: "btn-row spaced" }, h("span", {}), button("Done", close, "primary big")),
       ),

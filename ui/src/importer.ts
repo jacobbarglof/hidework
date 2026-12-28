@@ -1,4 +1,4 @@
-// "Bring in a pattern": read a pattern file (SVG, DXF, PDF) or trace a photo of a paper pattern,
+// "Import pattern": read a pattern file (SVG, DXF, PDF) or trace a photo of a paper pattern,
 // check it at true size, and add the pieces to the project. Written for people who do not use
 // drawing programs: big choices, one step at a time, plain words.
 
@@ -48,11 +48,11 @@ const s = {
 
 let card: HTMLElement | null = null;
 
-/** Open the "Bring in a pattern" dialog. */
+/** Open the "Import pattern" dialog. */
 export function openImport(): void {
   Object.assign(s, { step: "choose", path: "", error: "", result: null, units: "", points: [], corners: [], length: 0, threshold: null, thresholdSet: false, foreground: "auto", image: null, pick: "measure" });
   const modal = document.getElementById("modal")!;
-  card = h("div", { class: "modal-card imp-card", role: "dialog", "aria-label": "Bring in a pattern" });
+  card = h("div", { class: "modal-card imp-card", role: "dialog", "aria-label": "Import pattern" });
   modal.replaceChildren(card);
   modal.classList.remove("hidden");
   render();
@@ -73,13 +73,12 @@ function btn(label: string, onclick: () => void, cls = ""): HTMLButtonElement {
 
 function render(): void {
   if (!card) return;
-  const rows: Node[] = [h("h2", {}, "Bring in a pattern")];
+  const rows: Node[] = [h("h2", {}, "Import pattern")];
   if (s.step === "choose") {
     rows.push(
-      h("p", { class: "imp-lead" }, "Where is the pattern you already have?"),
       h("div", { class: "imp-choices" },
-        big("A file from my computer", "SVG, DXF or PDF, from Inkscape, Illustrator, a CAD program or a pattern shop.", () => void pickFile()),
-        big("A photo of my paper pattern", "A photo or scan of paper or card pieces lying flat on a plain surface.", () => void pickPhoto())),
+        big("File", "SVG, DXF or PDF", () => void pickFile()),
+        big("Photo or scan", "Paper pieces lying flat on a plain surface", () => void pickPhoto())),
       h("div", { class: "imp-actions" }, btn("Cancel", close, "quiet")),
     );
   } else if (s.step === "busy") {
@@ -191,7 +190,7 @@ function photoStep(): (Node | null)[] {
   const tab = (id: typeof s.pick, label: string) => h("button", { type: "button", class: `imp-tab ${s.pick === id ? "on" : ""}`, onclick: () => { s.pick = id; render(); } }, label);
   const help = s.pick === "measure"
     ? h("div", { class: "imp-step" },
-        h("p", { class: "imp-lead" }, s.points.length < 2 ? `Click two points on something you measured (${s.points.length} of 2).` : "Now type how long it is between the two points."),
+        h("p", { class: "imp-lead" }, s.points.length < 2 ? `Click two points on something you measured (${s.points.length} of 2).` : "Enter the distance between the two points."),
         h("div", { class: "imp-row" }, len, unit, btn("Use this size", () => void trace(), "primary"), s.points.length ? btn("Clear points", () => { s.points = []; render(); }, "quiet") : null))
     : h("div", { class: "imp-step" },
         h("p", { class: "imp-lead" }, s.corners.length < 4 ? `Click the four corners of the sheet of paper (${s.corners.length} of 4).` : "The photo has been straightened using the sheet."),
@@ -201,7 +200,7 @@ function photoStep(): (Node | null)[] {
               h("option", { value: "letter", selected: s.sheet === "letter" }, "Letter (8½ × 11 in)"),
               h("option", { value: "a4", selected: s.sheet === "a4" }, "A4 (210 × 297 mm)"))),
           s.corners.length ? btn("Clear corners", () => { s.corners = []; void trace(); }, "quiet") : null),
-        h("p", { class: "imp-hint" }, "Use this when the pattern lies on (or next to) a sheet of paper. It also corrects a photo taken at an angle."));
+        h("p", { class: "imp-hint" }, "Also corrects a photo taken at an angle."));
   const slider = h("input", {
     type: "range", min: "1", max: "254", value: String(s.threshold ?? 128), class: "imp-slider", "aria-label": "Outline sensitivity",
     onchange: (e: Event) => { s.threshold = parseInt((e.target as HTMLInputElement).value, 10); s.thresholdSet = true; void trace(); },
@@ -211,7 +210,7 @@ function photoStep(): (Node | null)[] {
     h("option", { value: "dark", selected: s.foreground === "dark" }, "The darker shapes"),
     h("option", { value: "light", selected: s.foreground === "light" }, "The lighter shapes"));
   return [
-    h("p", { class: "imp-lead" }, "Step 1: tell Hidework how big the photo is."),
+    h("p", { class: "imp-lead" }, "Step 1 of 2: set the scale"),
     h("div", { class: "imp-tabs" }, tab("measure", "I measured something"), tab("corners", "It is on a sheet of paper")),
     help,
     canvasBox(),
@@ -234,7 +233,7 @@ function previewStep(): (Node | null)[] {
     ...[["", "Work it out"], ["mm", "millimetres"], ["cm", "centimetres"], ["in", "inches"], ["pt", "points (1/72 inch)"], ["px", "pixels (96 per inch)"]].map(([v, l]) => h("option", { value: v, selected: s.units === v }, l)));
   const ok = r.pieces.length > 0;
   return [
-    h("p", { class: "imp-lead" }, ok ? "Step 2: check it. Each piece shows its size; hold a ruler to your paper pattern to compare." : "Nothing could be brought in from this file."),
+    h("p", { class: "imp-lead" }, ok ? "Step 2 of 2: check the sizes" : "Nothing could be imported from this file."),
     canvasBox(),
     h("p", { class: `imp-summary ${ok ? "ok" : ""}` }, r.summary),
     s.kind === "file"

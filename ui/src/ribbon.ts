@@ -6,6 +6,8 @@
 // command registry, so a new command shows up in its group and its menus by itself.
 
 import "./workbench.css";
+import "./craft.css";
+import { partsMenu } from "./actionbar";
 import { COMMANDS, TABS, allKeys, command, isEnabled, label, runCommand, wordOf, type Command, type TabId } from "./commands";
 import { h } from "./dom";
 import { icon } from "./icons";
@@ -30,7 +32,7 @@ let tab: TabId = "pattern";
 // ---------- buttons ----------
 
 type Kind = "tb" | "qa" | "nav" | "simple";
-const SIZE: Record<Kind, number> = { tb: 22, qa: 18, nav: 18, simple: 18 };
+const SIZE: Record<Kind, number> = { tb: 22, qa: 18, nav: 18, simple: 26 };
 
 function cmdButton(c: Command, kind: Kind, scope: Scope, opts: { text?: boolean } = {}): HTMLButtonElement {
   // Quick-access and navigation buttons carry a label too; it shows in Simple mode, where no
@@ -106,7 +108,7 @@ function showTip(anchor: HTMLElement, c: Command): void {
   if (!document.body.contains(anchor) || menuOpen()) return;
   const t = $("tip");
   const keys = allKeys(c);
-  const off = !isEnabled(c) ? [h("div", { class: "tip-off" }, "Not available for the current selection.")] : [];
+  const off = !isEnabled(c) ? [h("div", { class: "tip-off" }, "Not available for this selection.")] : [];
   t.replaceChildren(
     h("div", { class: "tip-head" }, icon(c.icon, 22), h("strong", {}, c.name), keys ? h("span", { class: "tip-keys" }, ...keys.split(" · ").map((k) => h("span", { class: "kbd" }, k))) : null),
     h("div", { class: "tip-help" }, c.help),
@@ -140,9 +142,11 @@ const ids = (...list: string[]): MenuItem[] =>
     return c ? [c.ribbon === "field" ? { field: c } : c] : [];
   });
 
-/** A menu's own rows, then any other command of that tab (so new commands always show). */
-function withRest(tab: TabId, items: MenuItem[]): MenuItem[] {
-  const listed = new Set(items.map((i) => (typeof i === "object" && "id" in i ? i.id : typeof i === "object" && "field" in i ? i.field.id : "")));
+/** A menu's own rows, then any other command of that tab (so new commands always show), except
+ * those named in `elsewhere`, which a row already covers. */
+function withRest(tab: TabId, items: MenuItem[], elsewhere: string[] = []): MenuItem[] {
+  const listed = new Set<string>(elsewhere);
+  for (const id of items.map((i) => (typeof i === "object" && "id" in i ? i.id : typeof i === "object" && "field" in i ? i.field.id : ""))) listed.add(id);
   const sub = (i: MenuItem) => (typeof i === "object" && "sub" in i && i.sub ? i.sub() : []);
   for (const i of items) for (const s of sub(i)) if (typeof s === "object") listed.add("id" in s ? s.id : "field" in s ? s.field.id : "");
   // Commands that only make sense with typed words (View 3d, Export dxf) stay on the command line.
@@ -159,8 +163,8 @@ const MENUBAR: { label: string; full: boolean; items(): MenuItem[] }[] = [
     items: () =>
       withRest("file", [
         ...ids("template", "gallery", "import", "-", "open", "save", "saveas", "-", "print", "paper"),
-        sub("Export", "pdf", () => ids("pdf", "svg", "laser", "dxf", "stl"), "Save the pattern for printing, a laser or a 3D printer."),
-        sub("Save an image", "image", () => ids("png3d", "png2d"), "Save the 3D or pattern window as a picture."),
+        sub("Export", "pdf", () => ids("pdf", "svg", "laser", "dxf", "stl"), "PDF, SVG, laser, DXF and STL."),
+        sub("Save an image", "image", () => ids("png3d", "png2d"), "Save a view as a PNG."),
         "-",
         ...ids("hidelayout"),
       ]),
@@ -172,16 +176,16 @@ const MENUBAR: { label: string; full: boolean; items(): MenuItem[] }[] = [
     items: () =>
       withRest("view", [
         ...ids("show3d", "showboth", "showpattern"),
-        sub("Panels", "panelright", () => ids("librarypanel", "browserpanel", "-", "mergepanels", "panelstop", "collapsepanels", "-", "resetpanels"), "Show, merge, move or collapse the Library and Browser panels."),
+        sub("Panels", "panelright", () => ids("librarypanel", "browserpanel", "-", "mergepanels", "panelstop", "collapsepanels", "-", "resetpanels"), "Show, stack or collapse the panels."),
         "-",
         ...ids("fit", "home", "zoomin", "zoomout", "orbit", "pan"),
-        sub("3D views", "views", () => ids("home", "front", "side", "top", "back"), "Look at the 3D piece from one side."),
+        sub("3D views", "views", () => ids("home", "front", "side", "top", "back"), "View from one side."),
         "-",
         ...ids("snap", "smartsnap", "grid", "units", "-"),
-        sub("Text size", "textbigger", () => ids("bigger", "smaller", "textsize"), "Make all text and buttons bigger or smaller."),
+        sub("Text size", "textbigger", () => ids("bigger", "smaller", "textsize", "-", "fitwindow"), "Bigger or smaller text and buttons."),
         sub("Colours", "theme", () => (["leather", "light", "contrast"] as Theme[]).map((t): Entry => ({ label: { leather: "Leather", light: "Light", contrast: "High contrast" }[t], checked: () => prefs.theme === t, run: () => setTheme(t), help: { leather: "Dark brown, like tooled leather.", light: "Dark writing on a light page.", contrast: "White and yellow on black, easiest to read." }[t] })), "Leather, light or high contrast colours."),
-        ...ids("settings", "-", "tools"),
-      ]),
+        ...ids("settings", "quality", "-", "tools"),
+      ], ["theme"]),
   },
   { label: "Help", full: false, items: () => withRest("help", ids("help", "search", "shortcuts", "-", "steps", "welcome", "settings", "-", "agent")) },
 ];
@@ -216,8 +220,8 @@ function buildAppBar(): void {
   const tools = $("tools-btn");
   tools.addEventListener("mousedown", (e) => e.preventDefault());
   tools.addEventListener("click", () => runCommand(command("tools")));
-  tools.replaceChildren(icon("tools", 16), h("span", {}, "Simple tools"));
-  tools.title = "Go back to the short row of big buttons";
+  tools.replaceChildren(icon("tools", 16), h("span", {}, "Simple"));
+  tools.title = "Switch to the simple toolbar";
 }
 
 function searchGlyph(): SVGSVGElement {
@@ -228,25 +232,37 @@ function searchGlyph(): SVGSVGElement {
 
 /** Simple mode: one short row of labelled buttons for the main jobs. */
 function buildSimpleBar(): void {
-  // Grouped by job, left to right in the order the work is done: start or save, take back, draw a
-  // piece, make it, then display and help. Open and Redo stay in the File menu and on Ctrl+O and
-  // Ctrl+Y, which keeps the row short.
-  const groups = [["template", "save"], ["undo"], ["draw"], ["size", "check", "see3d", "print"], ["settings", "help"]];
+  // Grouped by job, left to right in the order a product is made: start, build it, dress it, check
+  // and print it. Save is on the bar above; Open, Redo, Display settings and Help are in the menus.
+  const groups = [["template", "undo"], ["draw", "add", "sew"], ["hardware", "tooling"], ["size", "check", "see3d", "print"]];
   const all = cmdButton(command("tools"), "simple", "fixed");
   all.classList.add("show-all");
   const parts: Node[] = [];
   groups.forEach((g, i) => {
     if (i) parts.push(h("span", { class: "sb-sep", "aria-hidden": "true" }));
-    parts.push(...g.map((id) => (id === "draw" ? drawButton() : cmdButton(command(id), "simple", "fixed"))));
+    parts.push(...g.map((id) => (id === "draw" ? drawButton() : id === "add" ? addButton() : cmdButton(command(id), "simple", "fixed"))));
   });
   $("simplebar").replaceChildren(...parts, h("span", { class: "spacer" }), all);
 }
 
-/** Simple mode's "Draw a piece" button: one button in the row, the shapes in a list of big choices. */
-function drawButton(): HTMLButtonElement {
-  const b = h("button", { class: "rb rb-simple sb-draw", type: "button", "aria-label": "Draw a piece", "aria-haspopup": "menu" }, icon("freehand", SIZE.simple), h("span", { class: "rb-label" }, "Draw a piece", h("span", { class: "caret" }, " ▾")));
+/** Simple mode's "Add" button: parts that come cut, stitched and in place. */
+function addButton(): HTMLButtonElement {
+  const b = h("button", { class: "rb rb-simple", type: "button", "aria-label": "Add", "aria-haspopup": "menu" }, icon("add", SIZE.simple), h("span", { class: "rb-label" }, "Add", h("span", { class: "caret" }, icon("c-down", 11))));
   b.dataset.simple = "1";
-  b.title = "Draw a new piece: a rectangle, a rounded rectangle, a circle, any shape point by point, or one half mirrored.";
+  b.title = "Add a pocket, flap, handle, back or lining, already sewn on.";
+  b.addEventListener("mousedown", (e) => e.preventDefault());
+  b.addEventListener("click", () => {
+    hideTip();
+    openMenu(b, partsMenu());
+  });
+  return b;
+}
+
+/** Simple mode's "Draw" button: one button in the row, the shapes in a list of big choices. */
+function drawButton(): HTMLButtonElement {
+  const b = h("button", { class: "rb rb-simple sb-draw", type: "button", "aria-label": "Draw", "aria-haspopup": "menu" }, icon("freehand", SIZE.simple), h("span", { class: "rb-label" }, "Draw", h("span", { class: "caret" }, icon("c-down", 11))));
+  b.dataset.simple = "1";
+  b.title = "Draw a new piece.";
   b.addEventListener("mousedown", (e) => e.preventDefault());
   b.addEventListener("click", () => {
     hideTip();
@@ -324,7 +340,7 @@ export function setTab(t: TabId): void {
 
 function buildTabs(): void {
   const ws = workspaces().find((w) => w.id === tab)!;
-  const sw = h("button", { type: "button", class: "ws-btn", title: "Switch workspace", "aria-haspopup": "menu" }, icon(WS_ICON[tab] ?? "tools", 22), h("span", { class: "ws-text" }, h("span", { class: "ws-kicker" }, "Workspace"), h("span", { class: "ws-name" }, ws.label)), h("span", { class: "caret" }, "▾"));
+  const sw = h("button", { type: "button", class: "ws-btn", title: "Switch workspace", "aria-haspopup": "menu" }, icon(WS_ICON[tab] ?? "tools", 22), h("span", { class: "ws-text" }, h("span", { class: "ws-name" }, ws.label)), h("span", { class: "caret" }, icon("c-down", 12)));
   sw.addEventListener("mousedown", (e) => e.preventDefault());
   sw.addEventListener("click", () =>
     openMenu(sw, workspaces().map((w): Entry => ({ label: w.label, icon: WS_ICON[w.id], help: w.help, checked: () => w.id === tab, run: () => setTab(w.id) }))),
@@ -424,7 +440,7 @@ function buildPanel(): void {
     ...groupsOf(tab).map(([name, cmds]) => {
       const shown = shownIn(cmds);
       const body = h("div", { class: "tg-body" }, ...shown.map((c) => cmdButton(c, "tb", "panel", { text: false })));
-      const cap = h("button", { type: "button", class: "tg-cap", "aria-haspopup": "menu", title: `Every ${name.toLowerCase()} command; pin one to show it here` }, h("span", {}, name), h("span", { class: "caret" }, "▾"));
+      const cap = h("button", { type: "button", class: "tg-cap", "aria-haspopup": "menu", title: `All ${name.toLowerCase()} commands` }, h("span", {}, name), h("span", { class: "caret" }, icon("c-down", 12)));
       cap.addEventListener("mousedown", (e) => e.preventDefault());
       cap.addEventListener("click", () => openMenu(cap, groupMenu(cmds)));
       if (!shown.length) body.append(h("span", { class: "tg-empty" }));
@@ -451,7 +467,7 @@ function buildWindows(): void {
     max.addEventListener("click", () => setLayout(layout() === "both" ? only : "both"));
     // Close this window; the other one takes the space. Closing the 3D window also pauses the
     // simulation so it stops using the computer. F3 (or Show both) brings it back.
-    const close = h("button", { type: "button", class: "win-btn win-close", title: only === "3d" ? "Close the 3D window (F3 brings it back)" : "Close the pattern window (F3 brings it back)" }, h("span", { class: "win-x" }, "×"));
+    const close = h("button", { type: "button", class: "win-btn win-close", title: only === "3d" ? "Close the 3D window (F3 brings it back)" : "Close the pattern window (F3 brings it back)" }, h("span", { class: "win-x" }, icon("close", 14)));
     close.addEventListener("mousedown", (e) => e.preventDefault());
     close.addEventListener("click", () => {
       if (only === "3d") sim3d.running = false;
@@ -465,7 +481,7 @@ function buildWindows(): void {
     [strip("head2d", "2D", "Pattern", "pattern"), "pattern"],
   ];
 
-  const views = h("button", { type: "button", class: "rb rb-nav" }, icon("views", 20), h("span", { class: "rb-label opt-label" }, "Views"), h("span", { class: "caret" }, "▾"));
+  const views = h("button", { type: "button", class: "rb rb-nav" }, icon("views", 20), h("span", { class: "rb-label opt-label" }, "Views"), h("span", { class: "caret" }, icon("c-down", 12)));
   views.addEventListener("mousedown", (e) => e.preventDefault());
   views.addEventListener("click", () => openMenu(views, ids("home", "front", "side", "top", "back"), { above: true }));
   views.title = "3D views";
@@ -483,7 +499,7 @@ let maxButtons: [HTMLButtonElement, "3d" | "pattern"][] = [];
 
 function refreshWindowButtons(): void {
   // Window names in plain words in Simple mode.
-  const subs: [string, string, string][] = [["head3d", "Simulation", "What it will look like"], ["head2d", "Pattern", "Flat, to cut out"]];
+  const subs: [string, string, string][] = [["head3d", "Simulation", "Preview"], ["head2d", "Pattern", "Pattern"]];
   for (const [id, full, easy] of subs) {
     const sub = $(id).querySelector(".win-sub");
     const t = prefs.mode === "simple" ? easy : full;
@@ -493,7 +509,7 @@ function refreshWindowButtons(): void {
     const maxed = layout() === only;
     if (b.dataset.maxed === String(maxed)) continue;
     b.dataset.maxed = String(maxed);
-    const words = maxed ? "Show both" : only === "3d" ? "Only 3D" : "Only pattern";
+    const words = maxed ? "Show both" : only === "3d" ? "3D only" : "Pattern only";
     b.replaceChildren(icon(maxed ? "layoutboth" : only === "3d" ? "layout3d" : "layoutpattern", 16), h("span", { class: "opt-label" }, words));
     b.title = maxed ? "Show both windows (F3)" : only === "3d" ? "Show only the 3D window (F2)" : "Show only the pattern window (F4)";
   }
@@ -501,7 +517,7 @@ function refreshWindowButtons(): void {
 
 export function refreshRibbon(): void {
   const toggle = $("simplebar").querySelector(".show-all .rb-label");
-  if (toggle) toggle.textContent = prefs.mode === "simple" ? "Show all tools" : "Simple tools";
+  if (toggle) toggle.textContent = prefs.mode === "simple" ? "All tools" : "Simple";
   for (const { el, cmd } of bound) {
     el.classList.toggle("active", cmd.active?.() ?? false);
     el.classList.toggle("off", !isEnabled(cmd));
@@ -527,7 +543,7 @@ export function refreshRibbon(): void {
   if (title.dataset.t !== `${t}|${name}`) {
     title.dataset.t = `${t}|${name}`;
     title.replaceChildren(h("strong", {}, t), h("span", {}, name ?? ""));
-    title.title = state.filePath ?? "This project has not been saved yet.";
+    title.title = state.filePath ?? "Not saved";
   }
   refreshWindowButtons();
   renderTimeline();

@@ -10,13 +10,13 @@
   max-height: calc((100vh - 130px) / var(--ui-scale, 1));
   display: flex;
   flex-direction: column;
-  background: var(--dock, #2a1e16);
-  color: var(--text, #eadcc0);
-  border: 2px solid var(--line, #4a3626);
+  background: var(--dock);
+  color: var(--text);
+  border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
-  font-family: var(--serif, Georgia, serif);
-  font-size: 18px;
+  font-family: var(--ui);
+  font-size: 16.5px;
   line-height: 1.35;
 }
 
@@ -30,16 +30,15 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  border-bottom: 1px solid var(--line, #4a3626);
+  border-bottom: 1px solid var(--line);
   cursor: move;
   user-select: none;
 }
 
 .tl-title h2 {
   margin: 0;
-  font-family: var(--caps, Georgia, serif);
-  font-size: 24px;
-  letter-spacing: 0.04em;
+  font-family: var(--ui);
+  font-size: 22px;
 }
 
 .tl-body {
@@ -49,9 +48,9 @@
 
 .tl-body h3 {
   margin: 18px 0 8px;
-  font-family: var(--caps, Georgia, serif);
-  font-size: 19px;
-  color: var(--gold-hi, #e2c174);
+  font-family: var(--ui);
+  font-size: 17.5px;
+  color: var(--text);
 }
 
 .tl-lead,
@@ -61,15 +60,15 @@
 }
 
 .tl-say {
-  font-size: 19px;
+  font-size: 17.5px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--dock-lo, #20170f);
-  border-left: 4px solid var(--gold, #c9a24a);
+  background: var(--dock-lo);
+  border-left: 4px solid var(--gold);
 }
 
 .tl-hint {
-  color: var(--text-soft, #b9a789);
+  color: var(--text-soft);
 }
 
 .tl-grid {
@@ -85,9 +84,9 @@
   gap: 6px;
   padding: 8px 6px 10px;
   min-height: 112px;
-  background: var(--dock-hi, #34261c);
-  color: var(--text, #eadcc0);
-  border: 2px solid var(--line, #4a3626);
+  background: var(--dock-hi);
+  color: var(--text);
+  border: 1px solid var(--line);
   border-radius: 8px;
   cursor: pointer;
   font: inherit;
@@ -95,14 +94,14 @@
 
 .tl-card:hover,
 .tl-card:focus-visible {
-  border-color: var(--gold, #c9a24a);
-  outline: 2px solid var(--gold, #c9a24a);
+  border-color: var(--gold);
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
 
 .tl-card.tl-on {
-  border-color: var(--gold-hi, #e2c174);
-  background: var(--active-bg, #5d4123);
+  border-color: var(--gold-hi);
+  background: var(--active-bg);
   box-shadow: 0 0 0 3px rgba(226, 193, 116, 0.35);
 }
 
@@ -114,7 +113,7 @@
 }
 
 .tl-name {
-  font-size: 17px;
+  font-size: 15.5px;
   font-weight: 600;
   text-align: center;
 }
@@ -140,9 +139,9 @@
 .tl-small,
 .tl-close {
   font: inherit;
-  color: var(--text, #eadcc0);
-  background: var(--dock-hi, #34261c);
-  border: 2px solid var(--line, #4a3626);
+  color: var(--text);
+  background: var(--dock-hi);
+  border: 1px solid var(--line);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -154,8 +153,8 @@
 }
 
 .tl-how.tl-on {
-  border-color: var(--gold-hi, #e2c174);
-  background: var(--active-bg, #5d4123);
+  border-color: var(--gold-hi);
+  background: var(--active-bg);
 }
 
 .tl-how:hover,
@@ -163,13 +162,13 @@
 .tl-big:hover,
 .tl-small:hover,
 .tl-close:hover {
-  border-color: var(--gold, #c9a24a);
+  border-color: var(--gold);
 }
 
 .tl-big {
   width: 52px;
   height: 52px;
-  font-size: 28px;
+  font-size: 26px;
   line-height: 1;
 }
 
@@ -182,18 +181,18 @@
 .tl-value {
   min-width: 108px;
   text-align: center;
-  font-size: 20px;
+  font-size: 18.5px;
   font-weight: 600;
 }
 
 .tl-danger {
-  border-color: var(--oxblood, #8a2620);
-  background: var(--oxblood, #8a2620);
-  color: var(--on-accent, #fff3d9);
+  border-color: var(--oxblood);
+  background: var(--oxblood);
+  color: var(--on-accent);
 }
 
 .tl-danger:hover {
-  background: var(--oxblood-hi, #b23b30);
+  background: var(--oxblood-hi);
 }
 
 .tl-field {
@@ -206,15 +205,15 @@
 
 .tl-text {
   font: inherit;
-  font-size: 22px;
+  font-size: 20px;
   padding: 10px 12px;
-  color: var(--text, #eadcc0);
-  background: var(--field, #160f0a);
-  border: 2px solid var(--line, #4a3626);
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 
 .tl-text:focus {
-  border-color: var(--gold, #c9a24a);
+  border-color: var(--gold);
   outline: none;
 }

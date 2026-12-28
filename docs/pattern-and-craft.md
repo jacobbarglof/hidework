@@ -38,7 +38,7 @@ With the Pen tool, you can also start on an existing piece's edge and finish bac
 - Drag the round midpoint handle on an edge to bend it into a cubic Bezier curve.
 - Double-click an edge to insert a vertex (`Shift+A`); select a vertex and press `Delete` to remove it.
 - Click a selected edge to open the inline length/angle box (`Shift+L`, press `Tab` to switch between length and angle).
-- **Change the size** (`Size`) scales whole items proportionally while splicing strip, gusset, and strap mid-sections so sewn edges continue to match.
+- **Resize** (`Size`) scales whole items proportionally while splicing strip, gusset, and strap mid-sections so sewn edges continue to match.
 - **Smart Snap** (`F10`) snaps to corners, edge midpoints, edge projections, loop start points, mirror axes, 15-degree angles (`Shift`), horizontal/vertical alignment guides across pieces, and equal-length matches. Hold `Alt` to bypass snapping temporarily.
 
 ### Folds and fold compensation
@@ -129,7 +129,7 @@ Each hardware item adds the punch holes, slits, or window it requires, contribut
 
 ## Pattern checker and 3D diagnostics
 
-### Pattern checker (`Check my pattern`)
+### Pattern checker (`Check pattern`)
 
 Runs 19 automated design-rule checks across 26 issue codes grouped into **Problems**, **Worth a look** (warnings), and **Tips**. Most issues include a one-click **Fix it** action:
 

@@ -5,6 +5,7 @@
 // two in step. Strokes are stored on Piece.tooling in piece design coordinates; `toStaged` moves a
 // design point through the piece's fold allowances, as compute.rs does for holes and marks.
 
+import { icon } from "./icons";
 import "./tooling.css";
 import { invoke } from "@tauri-apps/api/core";
 import { h, keepScroll } from "./dom";
@@ -30,28 +31,28 @@ export interface ToolDef {
 
 export const TOOLS: ToolDef[] = [
   { tool: "swivelKnife", name: "Swivel knife", size: 0.6, spacing: 0, depth: 0.8, says: "Cuts the lines of your design.", hows: ["cut"] },
-  { tool: "beveler", name: "Beveler", size: 6, spacing: 3, depth: 0.6, says: "Walk it beside a cut so the design stands up.", hows: ["line", "stamp"] },
-  { tool: "backgrounder", name: "Background", size: 4, spacing: 3.5, depth: 0.5, says: "Presses the background down dark.", hows: ["fill", "stamp", "line"] },
+  { tool: "beveler", name: "Beveler", size: 6, spacing: 3, depth: 0.6, says: "Raises the design beside a cut.", hows: ["line", "stamp"] },
+  { tool: "backgrounder", name: "Background", size: 4, spacing: 3.5, depth: 0.5, says: "Darkens the background.", hows: ["fill", "stamp", "line"] },
   { tool: "pearShader", name: "Pear shader", size: 8, spacing: 6, depth: 0.35, says: "Soft hollows to shade petals and leaves.", hows: ["stamp", "line", "fill"] },
-  { tool: "seeder", name: "Seeder", size: 3, spacing: 4, depth: 0.4, says: "Little round seeds for flower centres.", hows: ["stamp", "line", "fill"] },
+  { tool: "seeder", name: "Seeder", size: 3, spacing: 4, depth: 0.4, says: "Round seeds for flower centres.", hows: ["stamp", "line", "fill"] },
   { tool: "camouflage", name: "Camouflage", size: 7, spacing: 6, depth: 0.4, says: "Ribbed crescents along stems and leaves.", hows: ["line", "stamp"] },
   { tool: "veiner", name: "Veiner", size: 8, spacing: 5, depth: 0.4, says: "Lined half-moons for leaf veins.", hows: ["line", "stamp"] },
-  { tool: "muleFoot", name: "Mule foot", size: 6, spacing: 6, depth: 0.4, says: "A little horseshoe, in rows.", hows: ["line", "stamp"] },
-  { tool: "basketweave", name: "Basketweave", size: 12, spacing: 10, depth: 0.5, says: "The woven basket look, in a grid.", hows: ["fill", "stamp"] },
+  { tool: "muleFoot", name: "Mule foot", size: 6, spacing: 6, depth: 0.4, says: "Horseshoe shapes in rows.", hows: ["line", "stamp"] },
+  { tool: "basketweave", name: "Basketweave", size: 12, spacing: 10, depth: 0.5, says: "Woven grid.", hows: ["fill", "stamp"] },
   { tool: "border", name: "Border stamp", size: 6, spacing: 6, depth: 0.45, says: "One stamp repeated along a line.", hows: ["line", "stamp"] },
   { tool: "letter", name: "Letters", size: 12, spacing: 9.6, depth: 0.5, says: "Alphabet and number stamps.", hows: ["letters"] },
 ];
 
 export const DESIGNS: { design: Design; name: string; says: string }[] = [
-  { design: "border", name: "Border", says: "Click a piece. A cut line goes round it inside the stitching, beveled, with a row of stamps." },
-  { design: "basketweave", name: "Basketweave", says: "Click a piece to fill it with basketweave, or drag a box over part of it." },
-  { design: "floral", name: "Flower", says: "Click where the middle of the flower goes." },
-  { design: "corner", name: "Corner", says: "Click near the corner you want to decorate." },
-  { design: "checkerboard", name: "Checkerboard", says: "Click where the middle goes, or drag a box." },
-  { design: "diamond", name: "Diamonds", says: "Click where the middle goes, or drag a box." },
-  { design: "monogram", name: "Monogram", says: "Type the initials, then click where they go." },
-  { design: "fawn", name: "Fawn", says: "Click where the middle goes. The fawn's spots are hearts." },
-  { design: "heart", name: "Heart", says: "Click where the middle of the heart goes." },
+  { design: "border", name: "Border", says: "Click a piece to run a border inside its stitching." },
+  { design: "basketweave", name: "Basketweave", says: "Click a piece to fill it, or drag a box." },
+  { design: "floral", name: "Flower", says: "Click the centre point." },
+  { design: "corner", name: "Corner", says: "Click near a corner." },
+  { design: "checkerboard", name: "Checkerboard", says: "Click the centre point, or drag a box." },
+  { design: "diamond", name: "Diamonds", says: "Click the centre point, or drag a box." },
+  { design: "monogram", name: "Monogram", says: "Type the initials, then click to place." },
+  { design: "fawn", name: "Fawn", says: "Click the centre point." },
+  { design: "heart", name: "Heart", says: "Click the centre point." },
 ];
 
 const HOW_NAMES: Record<How, string> = { cut: "Cut a line", line: "Along a line", stamp: "One at a time", fill: "Fill an area", letters: "Letters" };
@@ -602,14 +603,13 @@ function renderPanel(force: boolean): void {
 function buildPanel(): Node[] {
   const on = state.tool === "tooling";
   const out: Node[] = [];
-  out.push(h("p", { class: "tl-lead" }, "1. Pick a tool, then work on the leather in the pattern."));
   const grid = h("div", { class: "tl-grid" });
   for (const t of TOOLS) {
     const active = on && !tooling.design && tooling.tool === t.tool;
     grid.append(card(toolPicture(t.tool), t.name, t.says, active, () => startTooling(t.tool)));
   }
   out.push(grid);
-  out.push(h("h3", {}, "Ready-made designs"));
+  out.push(h("h3", {}, "Designs"));
   const dgrid = h("div", { class: "tl-grid" });
   for (const d of DESIGNS) {
     const active = on && tooling.design === d.design;
@@ -617,7 +617,7 @@ function buildPanel(): Node[] {
   }
   out.push(dgrid);
   if (on) out.push(...armedSection());
-  else out.push(h("p", { class: "tl-hint" }, "Click any tooling on the pattern to change it."));
+  else out.push(h("p", { class: "tl-hint" }, "Click tooling on the pattern to edit it."));
   const cur = selectedStrokes();
   if (cur) out.push(...strokeControls());
   return out;
@@ -632,9 +632,9 @@ function stepper(label: string, value: string, minus: () => void, plus: () => vo
     "div",
     { class: "tl-step" },
     h("span", { class: "tl-step-label" }, label),
-    h("button", { type: "button", class: "tl-big", onclick: minus, "aria-label": `${label} smaller` }, "−"),
+    h("button", { type: "button", class: "tl-big", onclick: minus, "aria-label": `${label} smaller` }, icon("minus", 16)),
     h("span", { class: "tl-value" }, value),
-    h("button", { type: "button", class: "tl-big", onclick: plus, "aria-label": `${label} bigger` }, "+"),
+    h("button", { type: "button", class: "tl-big", onclick: plus, "aria-label": `${label} bigger` }, icon("plus", 16)),
     usual ? h("button", { type: "button", class: "tl-small", onclick: usual }, "Usual") : null,
   );
 }
