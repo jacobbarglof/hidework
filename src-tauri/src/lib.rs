@@ -361,12 +361,17 @@ struct SimStatus {
     object_positions: Vec<(String, [f64; 3])>,
     weights: Vec<(String, f64, [f64; 3])>,
     props: Vec<Prop>,
+    /// Where the leather is held to keep a pose (id, place, vertex).
+    holds: Vec<(String, [f64; 3], usize)>,
+    /// How each object fits what it is in, and how the piece sits.
+    fits: Vec<hidework_core::sim::Fit>,
+    sit: hidework_core::sim::Sit,
 }
 
 #[tauri::command]
 fn sim_status(state: State<'_, Arc<SimState>>) -> Res<SimStatus> {
     with_sim(&state, |s| {
-        Ok(SimStatus { metrics: s.metrics(), pins: s.pins(), objects: s.object_specs(), object_positions: s.objects(), weights: s.weights(), props: s.props().to_vec() })
+        Ok(SimStatus { metrics: s.metrics(), pins: s.pins(), objects: s.object_specs(), object_positions: s.objects(), weights: s.weights(), props: s.props().to_vec(), holds: s.holds(), fits: s.fits(), sit: s.sit() })
     })
 }
 
@@ -416,6 +421,34 @@ fn sim_drag(state: State<'_, Arc<SimState>>, vertex: Option<usize>, target: [f64
 fn sim_add_object(state: State<'_, Arc<SimState>>, object: ObjectSpec) -> Res<()> {
     with_sim(&state, |s| {
         s.add_object(object);
+        Ok(())
+    })
+}
+
+/// Put an object inside: in the pocket at `target`, or where it fits best.
+#[tauri::command]
+fn sim_put_in(state: State<'_, Arc<SimState>>, object: ObjectSpec, target: Option<Target>) -> Res<()> {
+    with_sim(&state, |s| {
+        let v = target.map(|t| resolve(s, &t)).transpose()?;
+        s.put_in(object, v)
+    })
+}
+
+/// Keep the leather held where it is now.
+#[tauri::command]
+fn sim_hold(state: State<'_, Arc<SimState>>, id: String, target: Target, radius_mm: Option<f64>) -> Res<usize> {
+    with_sim(&state, |s| {
+        let v = resolve(s, &target)?;
+        s.hold(&id, v, radius_mm.unwrap_or(12.0))?;
+        Ok(v)
+    })
+}
+
+/// Let go of every hold.
+#[tauri::command]
+fn sim_let_go(state: State<'_, Arc<SimState>>) -> Res<()> {
+    with_sim(&state, |s| {
+        s.let_go();
         Ok(())
     })
 }
@@ -585,6 +618,9 @@ pub fn run() {
             sim_remove,
             sim_drag,
             sim_add_object,
+            sim_put_in,
+            sim_hold,
+            sim_let_go,
             sim_add_weight,
             sim_set_props,
             sim_reset,

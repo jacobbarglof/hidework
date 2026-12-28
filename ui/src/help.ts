@@ -34,7 +34,7 @@ export function showShortcuts(commands: Command[], tabs: { id: TabId; label: str
           h("p", {}, h("strong", {}, "In Simple mode "), "single letters do not act as shortcuts: typing a letter only starts the command line, and nothing depends on how fast you type. The shortcuts below with Ctrl, F-keys, Space, Delete, Esc and the arrows work in both modes."),
           h("p", {}, h("strong", {}, "With All tools, single-key shortcuts fire at once "), "(R, P, U, C, V, H, K, E, F, J, S, M, G, I, W, O, 0, 1, 3, 7, 9…). To type a word that starts with one of those letters, just keep typing: a second letter within half a second that continues a command name (\"re\", \"sa\", \"ex\") switches to the command line and undoes the tool change. A letter that is not a shortcut (A, B, D, L, N, Q, T, X, Y, Z) starts the command line straight away, and so does clicking it."),
           h("p", {}, h("strong", {}, "Finding a command. "), "Press ", kbd("S"), " for a search box at the mouse: type part of a name, ", kbd("↑"), kbd("↓"), " to choose, ", kbd("Enter"), " to run. It lists the commands you used last first. With All tools, a right-click (without dragging) on a piece, an edge, a corner, a hole, empty paper or the 3D leather opens a ring of the commands that fit it, with more below. Each toolbar group's name (CREATE ▾, MODIFY ▾…) lists every command in it; the pin beside one puts it on the toolbar."),
-          h("p", {}, h("strong", {}, "Mouse. "), "3D: drag the leather to pull it, Shift+drag moves a whole piece, drag empty space or right-drag to orbit, middle-drag pans, wheel zooms. 2D: right-drag or middle-drag or Space+drag pans, wheel zooms, Shift+click selects several pieces."),
+          h("p", {}, h("strong", {}, "Mouse. "), "3D: drag the leather to bend it (it stays where you leave it), Shift+drag moves a whole piece, drag empty space or right-drag to orbit, middle-drag pans, wheel zooms. 2D: right-drag or middle-drag or Space+drag pans, wheel zooms, Shift+click selects several pieces."),
         ),
       );
     }
@@ -78,7 +78,7 @@ const GUIDE: [string, string[]][] = [
   ["Add parts", ["Draw or click a piece, then click Add. Pockets and handles follow the mouse: click where they go. Flaps, backs and linings fit the whole piece. Each comes already sewn. Drag a dashed outline to move a part."]],
   ["Sew", ["Click Sew, then an edge. Edges of the same length light up green: click the one it sews to. Click the middle of a piece to sew on top of it."]],
   ["Resize", ["Click Resize, type the finished width or height and press Enter. Every piece changes together. To resize one piece, select it first."]],
-  ["View in 3D", ["Click View in 3D to fold and sew the piece on screen. Pick up moves it, Put down lets it settle, Reset returns it to the start."]],
+  ["View in 3D", ["Click View in 3D to fold and sew the piece on screen. Drag the leather to bend it; it stays where you leave it. Put inside checks that a phone, cards or any size fits. Let go shows how it sits on its own. Reset returns it to the start."]],
   ["Check", ["Click Check pattern before you cut. It lists anything that will not fit together."]],
   ["Print", ["Click Print and choose Actual size (100%). Measure the test square on the first page with a ruler."]],
   ["Undo", ["Click Undo as many times as you need. Ctrl+Y redoes."]],

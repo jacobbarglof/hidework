@@ -16,6 +16,31 @@ export interface SimObject {
   shape: Shape;
   grams: number;
   pos: [number, number, number];
+  /** How it is turned: a unit quaternion (w, x, y, z). */
+  rot?: [number, number, number, number];
+  /** Radius of a box's corners seen flat on. */
+  cornerMm?: number;
+}
+
+/** How something put inside fits. */
+export interface Fit {
+  id: string;
+  name: string;
+  verdict: "fits" | "tight" | "out" | "loose";
+  /** Room across its thickness, width and length (mm); null where that way is open. */
+  spareMm: [number | null, number | null, number | null];
+  outMm: number;
+  overMm: number;
+  message: string;
+}
+
+/** How the piece sits, left to itself. */
+export interface Sit {
+  verdict: "stands" | "leans" | "slumps" | "falls" | "lies" | "held";
+  leanDeg: number;
+  tipsAtDeg: number;
+  heightMm: number;
+  message: string;
 }
 
 export interface SurfacePoint {
@@ -67,4 +92,8 @@ export interface SimStatus {
   objectPositions: [string, [number, number, number]][];
   weights: [string, number, [number, number, number]][];
   props: Prop[];
+  /** Where the leather is held to keep a pose (id, place, vertex). */
+  holds: [string, [number, number, number], number][];
+  fits: Fit[];
+  sit: Sit;
 }

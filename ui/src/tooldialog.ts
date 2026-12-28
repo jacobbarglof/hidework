@@ -95,6 +95,8 @@ const SPECS: Record<string, Spec> = {
       return [v.shape, ...lenArgs.map((x) => (/^[\d.\s/-]+$/.test(x.trim()) ? x.trim().replace(/\s+/g, "-") : x)), v.wrap, v.ends];
     },
   },
+  putin: { kind: "form", win: "3d", inputs: () => [{ key: "o", label: "Object", kind: "select", value: sim3d.objectPreset, options: Object.entries(OBJECT_PRESETS).map(([k, p]) => [k, p.name] as [string, string]) }] },
+  putsize: { kind: "form", win: "3d", simple: true, inputs: () => [{ key: "l", label: "Length", kind: "len", value: 150 }, { key: "w", label: "Width", kind: "len", value: 75 }, { key: "t", label: "Thickness", kind: "len", value: 10 }] },
   punch: {
     kind: "tool", win: "2d", done: "select",
     needs: () => ({ text: "Click inside a piece to punch", ok: true }),

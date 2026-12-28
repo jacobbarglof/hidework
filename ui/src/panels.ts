@@ -178,6 +178,7 @@ export function simReadout(): Node[] {
     ];
   }
   const out: Node[] = [
+    ...[...(st.fits ?? []).map((f) => f.message), ...(m.settled ? [st.sit.message] : [])].map((t) => h("p", { class: "stat-line" }, t)),
     metric("Load carried", `${(m.loadG / 1000).toFixed(2)} kg`),
     metric("Leather weight", `${m.clothG.toFixed(0)} g`),
     metric("Peak stitch load", `${m.maxStitchN.toFixed(1)} N of ${m.stitchCapacityN.toFixed(0)} N`),

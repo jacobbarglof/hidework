@@ -33,7 +33,7 @@ import { setSmartSnap, smart } from "./smartsnap";
 import { changed, edit, notify, piece, placing, redo, setStatus, state, undo, version } from "./store";
 import type { Metal } from "./fittings";
 import type { PageSize, Units } from "./types";
-import { OBJECT_PRESETS, dropObject, frameView, needsRebuild, rebuild, resetSim, setHeat, setMetal, sim3d, viewPreset, zoom3d } from "./view3d";
+import { OBJECT_PRESETS, dropObject, frameView, letGo, needsRebuild, putInside, rebuild, resetSim, setHeat, setMetal, sim3d, viewPreset, zoom3d } from "./view3d";
 
 export type TabId = "pattern" | "sew" | "finish" | "simulate" | "output" | "view" | "file" | "edit" | "help";
 
@@ -470,13 +470,13 @@ export const COMMANDS: Command[] = [
       if (!sim3d.info || needsRebuild()) await rebuild();
       else if (sim3d.info.suspended && sim3d.status?.metrics.settled) await resetSim();
       toggleSim();
-      setStatus("Drag the leather to pull it.");
+      setStatus(sim3d.info?.suspended ? "Drag the leather to swing it." : "Drag the leather to bend it. It stays where you leave it.");
     },
     active: () => sim3d.running,
   },
   { id: "reset", name: "Reset 3D", short: "Reset", word: "Reset", icon: "reset", keys: ["Shift+Space"], tab: "simulate", group: "Simulate", help: "Return the pieces to their starting position. Pins and objects stay.", run: () => { ensureVisible("3d"); void resetSim(); } },
   { id: "rebuild", name: "Rebuild from pattern", short: "Rebuild", word: "Rebuild", icon: "rebuild", keys: ["Ctrl+B"], tab: "simulate", group: "Simulate", help: "Rebuild the 3D piece from the pattern.", run: () => { ensureVisible("3d"); void rebuild(); } },
-  { id: "pull", name: "Move / pull", short: "Pull", word: "Pull", aliases: ["g", "move", "drag", "grab"], icon: "pull", keys: ["G"], tab: "simulate", group: "Interact", help: "Drag to pull the leather. Shift+drag moves the whole piece.", run: () => setTool3d("move"), active: tool3d("move") },
+  { id: "pull", name: "Move / pull", short: "Pull", word: "Pull", aliases: ["g", "move", "drag", "grab"], icon: "pull", keys: ["G"], tab: "simulate", group: "Interact", help: "Drag to bend the leather; it stays where you leave it. Shift+drag moves the whole piece.", run: () => setTool3d("move"), active: tool3d("move") },
   { id: "pin", name: "Pin", aliases: ["i", "nail"], icon: "pin", keys: ["I"], tab: "simulate", group: "Interact", help: "Click the leather to pin it.", run: () => setTool3d("pin"), active: tool3d("pin") },
   {
     id: "weight", name: "Hang a weight", short: "Weight", word: "Weight", aliases: ["w", "load"], icon: "weight", keys: ["W"], tab: "simulate", group: "Interact", args: "[grams]",
@@ -484,6 +484,28 @@ export const COMMANDS: Command[] = [
     field: { kind: "number", get: () => sim3d.weightGrams, set: (v) => (sim3d.weightGrams = Math.max(1, parseFloat(v) || 100)), unit: "g", min: 1, step: 50 },
     run: (a) => { const g = num(a[0]); if (g) sim3d.weightGrams = Math.max(1, g); setTool3d("weight", !g); if (g) setStatus(`Click the leather to hang ${sim3d.weightGrams} g.`); },
     active: tool3d("weight"),
+  },
+  { id: "letgo", name: "Let go", word: "LetGo", aliases: ["release", "settle"], icon: "settle", tab: "simulate", group: "Interact", help: "Let go of the leather and see how it sits.", run: () => { ensureVisible("3d"); void letGo(); }, active: () => !!sim3d.status?.holds?.length },
+  {
+    id: "putin", name: "Put inside", word: "PutInside", aliases: ["fit", "inside"], icon: "object", tab: "simulate", group: "Fit", args: `[${Object.keys(OBJECT_PRESETS).join("|")}]`,
+    help: "Put an object inside and check that it fits.",
+    run: async (a) => {
+      ensureVisible("3d");
+      const k = a[0]?.toLowerCase();
+      if (k && OBJECT_PRESETS[k]) sim3d.objectPreset = k;
+      try { await putInside(sim3d.objectPreset); } catch (e) { setStatus(String(e)); }
+    },
+  },
+  {
+    id: "putsize", name: "Put a size inside", short: "Any size", word: "PutSize", icon: "resize", tab: "simulate", group: "Fit", args: "length width thickness",
+    help: "Put a box of any size inside and check that it fits.",
+    run: async (a) => {
+      const size = a.slice(0, 3).map((x) => parseLen(x));
+      if (size.length < 3 || size.some((v) => !v || v <= 0)) return setStatus("Type PutSize length width thickness.");
+      ensureVisible("3d");
+      const [l, w, t] = size as number[];
+      try { await putInside({ name: "It", size: [w, l, t] }); } catch (e) { setStatus(String(e)); }
+    },
   },
   {
     id: "object", name: "Drop object", short: "Object", word: "Object", aliases: ["o"], icon: "object", keys: ["O"], tab: "simulate", group: "Interact", args: `[${Object.keys(OBJECT_PRESETS).join("|")}]`,

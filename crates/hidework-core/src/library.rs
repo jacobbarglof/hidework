@@ -678,6 +678,17 @@ fn gusset_pouch(p: &mut Project, w: f64, h: f64, depth: f64, r: f64, flap: f64, 
     p.pieces.push(g);
     join(p, ("front", &[1, 2, 3, 4, 5]), ("gusset", &[0]));
     join(p, ("back", &seam), ("gusset", &[2]));
+    // Built up round its stitch-line box in 3D.
+    p.form = Some(Form { width_mm: w - 2.0 * M, depth_mm: depth - 2.0 * M, height_mm: h - M, round: false, corner_mm: (r - M).max(0.0) });
+    for (id, face) in [("front", Face::Front), ("back", Face::BackFlap), ("gusset", Face::WrapSides)] {
+        place(p, id, Place { face, ..Default::default() });
+    }
+}
+
+fn place(p: &mut Project, id: &str, at: Place) {
+    if let Some(pc) = p.pieces.iter_mut().find(|x| x.id == id) {
+        pc.place = Some(at);
+    }
 }
 
 fn earbud_case() -> Project {
@@ -697,6 +708,8 @@ fn belt_pouch() -> Project {
     lp.notes = "Cut 2. Stitch both ends onto the back,\n20 mm in from each side, before assembly.".into();
     p.pieces.push(lp);
     onto(&mut p, ("loop", &[0, 2]), "back");
+    // Both loops lie on the outside of the back, under the flap's fold.
+    place(&mut p, "loop", Place { face: Face::Back, offset: v(-20.0, -40.0), layer_mm: 2.8, ..Default::default() });
     lay_out(p)
 }
 
@@ -913,6 +926,10 @@ fn drink_sleeve() -> Project {
     p.pieces.push(base);
     join(&mut p, ("body", &[1]), ("body", &[3]));
     join(&mut p, ("body", &[2]), ("base", &[0, 1, 2, 3]));
+    let across = l / std::f64::consts::PI;
+    p.form = Some(Form { width_mm: across, depth_mm: across, height_mm: 100.0 - M, round: true, corner_mm: 0.0 });
+    place(&mut p, "body", Place { face: Face::WrapAround, ..Default::default() });
+    place(&mut p, "base", Place { face: Face::Bottom, ..Default::default() });
     lay_out(p)
 }
 
@@ -1367,6 +1384,8 @@ fn pouch_holder() -> Project {
     join(&mut p, ("body", &[front_l]), ("gusset-l", &[0]));
     join(&mut p, ("body", &[back_l]), ("gusset-l", &[2]));
     onto(&mut p, ("strap", &[1, 3]), "body");
+    // Across the front, 18 mm down from its mouth (the front is the top of the pattern).
+    place(&mut p, "strap", Place { offset: v(0.0, 36.0 - (tip + depth + over)), ..Default::default() });
     lay_out(p)
 }
 

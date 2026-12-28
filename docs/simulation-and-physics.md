@@ -21,7 +21,7 @@ The zipper follows the bag and stays closed. Dropped objects contact the exterio
 
 When the 3D window is visible, Hidework meshes each pattern piece into a triangular shell with real thickness:
 
-- **Folds**: flat pieces bend smoothly around their fold lines, using the computed fold allowance as the bend arc length.
+- **Folds**: flat pieces bend smoothly around their fold lines, using the computed fold allowance as the bend arc length. The mesh runs in straight rows along each fold, so creases stay clean.
 - **3D bag arrangement**: pieces assigned a `place` sit around the project's 3D `form` (box or oval plan with optional rounded bottom corners) before simulation starts, similar to CLO3D arrangement points. Available placements:
   - Planar faces: `flat`, `front`, `back`, `left`, `right`, `bottom`, `top`
   - Wrapped bodies and gussets: `wrapSides` (left, bottom, right), `wrapAround` (full tube/bucket), `backFlap` (up back, over top, down front)
@@ -32,10 +32,12 @@ When the 3D window is visible, Hidework meshes each pattern piece into a triangu
 
 ### Interacting in 3D
 
-- **Pull / Move** (`G` or default drag on leather): drag leather directly with the mouse (12 mm grab radius). Hold `Shift` while dragging to move an entire piece. The hand moves incrementally per substep and prevents pushing leather through the floor or another layer.
+- **Pull / Move** (`G` or default drag on leather): drag leather with the mouse (12 mm grab radius). It stays where you leave it, marked with a dot. **Let go** releases every hold so the item settles by itself. Hold `Shift` while dragging to pull without leaving a hold. The hand eases off before the leather would tear, and it cannot push leather through the floor.
 - **Pin** (`I`): click leather to pin a point in space (like holding a handle or hanging from a hook). Click an existing pin to remove it.
 - **Hang a weight** (`W`): attach a load in grams to any point on the leather.
-- **Drop objects** (`O`, or `Shift+O` to drop in the middle): drop rigid collision objects onto or into the item. Built-in presets: `cards`, `phone`, `keys`, `notebook`, `tablet`, `bottle`, `apple`, and `kilo` (1 kg). Custom box, sphere, and cylinder shapes are also available over MCP.
+- **Put inside**: place an object in the pocket nearest the point you choose, or in the roomiest one. Hidework reports whether it fits, is tight, sticks out or is too big, and by how much. Presets: `cards`, `phone`, `keys`, `notebook`, `tablet`, `bottle`, `apple`, and `kilo` (1 kg), or enter another size.
+- **Drop objects** (`O`, or `Shift+O` to drop in the middle): drop the same objects onto the item from above.
+- **How it sits**: once the item settles, the 3D view says whether it stands, leans, slumps, falls over or lies flat, and how far it can tilt before it tips.
 - **Props**: switch scene geometry between `floor` (default), `table_edge`, `pedestal`, and `hook_bar`.
 - **Camera & ViewCube**: drag empty space or right-drag to orbit, middle-drag to pan, scroll to zoom, or click the ViewCube faces/edges/corners (`1` Front, `3` Side, `7` Top, `9` Back, `Shift+Home` Home).
 
@@ -56,7 +58,9 @@ The full cloth solver (`crates/hidework-core/src/sim.rs`) uses **XPBD** (Extende
 - **Time step**: 1/90 s frame step divided into **16 substeps** (automatically retrying with up to 64 substeps if a hard drag or stack impact threatens to tear the mesh).
 - **Bending**: one calibrated implicit bending solve per piece using a prefactored RCM envelope Cholesky factorization (`bandsolve.rs`), parallelized across pieces with Rayon. This keeps leather stiffness consistent across mesh resolutions and matches the 41.5-degree cantilever benchmark.
 - **Contact and self-collision**: broad-phase spatial hashing (`BoxHash`) for point-triangle and edge-edge pairs with remembered normal side, preventing thin layers from tunnelling through each other, plus Coulomb friction against leather, the floor, props, and dynamic rigid objects.
-- **Stability guard & sleep**: snapshots the last clean frame, rolls back on excessive stretch or non-finite values, caps velocities, and puts calm meshes to sleep after 45 quiet frames until edited or disturbed.
+- **Stability guard & sleep**: snapshots the last clean frame, rolls back on excessive stretch or non-finite values, caps velocities, and puts calm meshes to sleep after 30 quiet frames until edited or disturbed.
+- **Objects** (`sim/posing.rs`): rigid bodies with rotation, rounded edges and corners. Something put inside starts small and grows to full size in half a second. If the leather stretches too far first, growth stops and the shortfall is reported.
+- **Checking every template**: `cargo run --release -p hidework-core --example pose_survey -- 300` reports how each one settles, holds still and recovers from a tug.
 
 ### Adaptive simulation quality
 

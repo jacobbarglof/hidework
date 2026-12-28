@@ -12,7 +12,7 @@ import { toggleInSelection } from "./editing";
 import { icon } from "./icons";
 import { colorFor, finishFor, leatherCss } from "./textures";
 import { OZ_MM } from "./units";
-import { OBJECT_PRESETS, bounds, dropObject, removeSceneItem, setProps, sim3d } from "./view3d";
+import { OBJECT_PRESETS, bounds, dropObject, putInside, removeSceneItem, setProps, sim3d } from "./view3d";
 import type { Prop } from "./simtypes";
 import { MARKS, finishAll, loadCatalogue } from "./craftpanels";
 import { simple } from "./prefs";
@@ -470,6 +470,7 @@ function sceneBody(): Node[] {
     h("li", {}, h("span", { class: "name" }, label), h("span", { class: "meta" }, meta), h("button", { class: "btn quiet tiny", type: "button", title: "Take it out of the scene", onclick: () => void removeSceneItem(id) }, "Remove"));
   for (const o of st?.objects ?? []) list.append(row(o.name, `${o.grams} g`, o.id));
   for (const [id, g] of st?.weights ?? []) list.append(row("Weight", `${g} g`, id));
+  for (const f of st?.fits ?? []) list.append(h("li", { class: "hint" }, f.message));
   for (const [id] of st?.pins ?? []) list.append(row("Pin", "", id));
   for (const pr of sim3d.props) list.append(h("li", {}, h("span", { class: "name" }, pr.type === "box" ? "Table" : pr.type === "pedestal" ? "Pedestal" : "Hook bar"), h("span", { class: "meta" }, "prop")));
   if (!list.children.length) list.append(h("li", { class: "empty" }, "Nothing in the scene."));
@@ -496,7 +497,7 @@ function sceneBody(): Node[] {
           }, { active: sim3d.tool === "object" && sim3d.objectPreset === k, swatch: `linear-gradient(${o.color},${o.color})` }),
         ),
       ),
-      h("div", { class: "btn-row" }, h("button", { class: "btn primary", type: "button", onclick: () => void dropObject(sim3d.objectPreset, null).catch((e) => setStatus(String(e))) }, "Drop in the middle")),
+      h("div", { class: "btn-row" }, h("button", { class: "btn primary", type: "button", onclick: () => void putInside(sim3d.objectPreset).catch((e) => setStatus(String(e))) }, "Put inside"), h("button", { class: "btn quiet", type: "button", onclick: () => void dropObject(sim3d.objectPreset, null).catch((e) => setStatus(String(e))) }, "Drop on top")),
     ]),
     section("props", "Props", [
       h("p", { class: "hint" }, "Changing props restarts the simulation."),

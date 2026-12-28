@@ -221,6 +221,9 @@ impl Bridge {
                     "objectPositions": s.objects(),
                     "weights": s.weights(),
                     "props": s.props().to_vec(),
+                    "holds": s.holds(),
+                    "fits": s.fits(),
+                    "sit": s.sit(),
                 }))
             }
             "sim_pin" => {
@@ -246,6 +249,29 @@ impl Bridge {
             "sim_add_object" => {
                 let o: ObjectSpec = arg(a, "object")?;
                 self.sim()?.add_object(o);
+                ok(())
+            }
+            "sim_put_in" => {
+                let o: ObjectSpec = arg(a, "object")?;
+                let s = self.sim()?;
+                let v = match a.get("target") {
+                    Some(t) if !t.is_null() => Some(resolve(s, t)?),
+                    _ => None,
+                };
+                s.put_in(o, v)?;
+                ok(())
+            }
+            "sim_hold" => {
+                let id: String = arg(a, "id")?;
+                let r: Option<f64> = arg(a, "radiusMm").unwrap_or(None);
+                let t = a.get("target").cloned().unwrap_or(Value::Null);
+                let s = self.sim()?;
+                let v = resolve(s, &t)?;
+                s.hold(&id, v, r.unwrap_or(12.0))?;
+                ok(v)
+            }
+            "sim_let_go" => {
+                self.sim()?.let_go();
                 ok(())
             }
             "sim_add_weight" => {

@@ -10,7 +10,7 @@ Hidework/
 │   ├── hidework-core/   # Pure Rust: pattern model, geometry, craft, DRC, physics,
 │   │                    # XPBD & drape solvers, import/trace, hide nesting, costing,
 │   │                    # PDF/SVG/DXF/STL export, 52 templates
-│   ├── hidework-mcp/    # Stdio JSON-RPC 2.0 MCP server (66 tools)
+│   ├── hidework-mcp/    # Stdio JSON-RPC 2.0 MCP server (76 tools)
 │   └── hidework-gpu/    # Experimental wgpu/WGSL compute backend (not wired into app)
 ├── src-tauri/           # Tauri 2 desktop shell, 55 IPC commands, loopback control server
 ├── ui/                  # TypeScript + Vite frontend (Canvas 2D pattern + Three.js 3D)

@@ -1,6 +1,6 @@
 # AI Control (MCP Server Reference)
 
-Hidework ships with `hidework-mcp`, a Model Context Protocol (MCP) server over stdio (JSON-RPC 2.0, supporting protocol versions `2025-06-18`, `2025-03-26`, and `2024-11-05`) exposing **74 tools** and **4 read-only resources** for creating, editing, checking, importing, nesting, costing, simulating, and exporting leather patterns inside the live desktop app.
+Hidework ships with `hidework-mcp`, a Model Context Protocol (MCP) server over stdio (JSON-RPC 2.0, supporting protocol versions `2025-06-18`, `2025-03-26`, and `2024-11-05`) exposing **76 tools** and **4 read-only resources** for creating, editing, checking, importing, nesting, costing, simulating, and exporting leather patterns inside the live desktop app.
 
 Every mutating tool runs through the same frontend edit pipeline as user actions, so every AI edit stays visible in real time and undoable with `Ctrl+Z`.
 
@@ -66,7 +66,7 @@ Set `HIDEWORK_APP` only if `hidework.exe` is not in the same directory as `hidew
 | `hidework://templates` | `application/json` | All 52 built-in starter templates |
 | `hidework://bom` | `application/json` | Bill of materials for the open project |
 
-## Tool reference (74 tools)
+## Tool reference (76 tools)
 
 Required parameters are in **bold**. All tools except `launch_app` and `screenshot` accept optional `screenshot: boolean` (defaults to `false` on read-only tools and `true` on mutating tools).
 
@@ -171,6 +171,8 @@ Required parameters are in **bold**. All tools except `launch_app` and `screensh
 | `sim_pin` | `pieceId?`, `x?`, `y?`, `world?`, `id?` | 3D | Pin leather at a pattern point or 3D world point; returns `{pinId, vertex}`. |
 | `sim_weight` | **`grams`**, `pieceId?`, `x?`, `y?`, `world?`, `id?` | 3D | Hang a gram weight; returns `{weightId, vertex}`. |
 | `sim_object` | `id?`, `preset?`, `shape?`, `grams?`, `name?`, `world?` | 3D | Drop a preset (`cards`, `phone`, `keys`, `notebook`, `tablet`, `bottle`, `apple`, `kilo`) or custom rigid body. |
+| `sim_fit` | `preset?`, `size?`, `cornerMm?`, `name?`, `pieceId?`, `x?`, `y?` | 3D | Put something inside and report whether it fits, with the room to spare. |
+| `sim_let_go` | `seconds?` | 3D | Release held spots, settle, and report how the piece sits. |
 | `sim_remove` | **`id`** | 3D | Remove a pin, weight, or object from the 3D scene by ID. |
 | `sim_props` | **`preset`**, `radiusMm?`, `props?`, `liftMm?` | 3D | Switch scene props (`floor`, `table_edge`, `pedestal`, `hook_bar`, `custom`) and restart simulation. |
 | `sim_pull` | **`target`**, `pieceId?`, `x?`, `y?`, `world?`, `vertex?`, `radiusMm?`, `wholePiece?`, `frames?`, `release?` | 3D | Grab leather at a pattern point, world point, or vertex index and pull it toward `target` mm. |

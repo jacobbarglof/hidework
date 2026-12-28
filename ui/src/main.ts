@@ -28,7 +28,7 @@ import { closeFabricTest, fabricTestOpen, renderFabricTest, renderInspector } fr
 import { initPrefs, prefs, simple } from "./prefs";
 import { initRibbon, refreshRibbon } from "./ribbon";
 import { notify, setProject, setStatus, state, subscribe, version } from "./store";
-import { initView3d, needsRebuild, rebuild, sim3d } from "./view3d";
+import { initView3d, needsRebuild, poseNote, rebuild, sim3d } from "./view3d";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -47,11 +47,12 @@ function renderHud(): void {
   if (simple()) {
     // Plain words, no forces: how to move it, and later how much it carries.
     const kg = m.capacityKg;
-    hud.replaceChildren(h("span", {}, m.loadG > 0 && kg !== null ? `Strong enough for about ${kg.toFixed(1)} kg.` : "Drag the leather to pull it. Drag the background to turn. Scroll to zoom."));
+    const said = [...(sim3d.status!.fits ?? []).map((f) => f.message), m.settled || sim3d.status!.sit?.verdict === "held" ? sim3d.status!.sit.message : "", m.loadG > 0 && kg !== null ? `Strong enough for about ${kg.toFixed(1)} kg.` : ""].filter(Boolean);
+    hud.replaceChildren(...(said.length ? said : ["Drag the leather to bend it. Drag the background to turn. Scroll to zoom."]).map((t) => h("div", {}, t)));
     return;
   }
   if (m.loadG === 0 && m.pins === 0) {
-    hud.replaceChildren(h("span", {}, sim3d.running ? "Drag the leather to pull it" : "Space to simulate"));
+    hud.replaceChildren(h("span", {}, poseNote() || (sim3d.running ? "Drag the leather to bend it" : "Space to simulate")));
     return;
   }
   const parts = [`Load ${(m.loadG / 1000).toFixed(2)} kg`, `stitch ${m.maxStitchN.toFixed(1)}/${m.stitchCapacityN.toFixed(0)} N`];

@@ -338,9 +338,9 @@ export function startShape(s: Shape): void {
 }
 
 const HINTS_3D: Record<Tool3d, string> = {
-  orbit: "Left-drag the leather to pull it (Shift+drag moves a whole piece); drag empty space or right-drag to orbit; middle-drag pans.",
+  orbit: "Left-drag the leather to bend it (Shift+drag moves a whole piece); drag empty space or right-drag to orbit; middle-drag pans.",
   pan: "Pan: left-drag moves the view. Esc or Orbit to go back.",
-  move: "Drag the leather to pull it around while it simulates.",
+  move: "Drag the leather to bend it. It stays where you leave it; Let go releases it.",
   pin: "Click the leather to pin it in place (like a hand or a nail).",
   weight: "Click the leather to hang a weight from it.",
   object: "Click to drop the chosen object (pick one in Library › Scene).",

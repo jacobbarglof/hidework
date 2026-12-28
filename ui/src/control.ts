@@ -8,7 +8,7 @@ import { applyFix } from "./checker";
 import { captureDrape, defaultsFor, drape, loadPresets, setDrapeVisible } from "./drape";
 import { deleteVertex, duplicatePiece, insertVertex, mirrorPiece, rectPiece, rotatePiece, roundedRectPiece, toggleCurve } from "./ops";
 import { addStrap, closeFabricTest, deletePiece, makeGusset, openFabricTest, panel } from "./panels";
-import { bounds, capture3d, dropObject, frameView, lookFrom, needsRebuild, rebuild, refreshStatus, removeSceneItem, resetSim, runFrames, setHeat, setMetal, setProps, sim3d, viewPreset } from "./view3d";
+import { bounds, capture3d, dropObject, frameView, letGo, lookFrom, needsRebuild, putInside, rebuild, refreshStatus, removeSceneItem, resetSim, runFrames, setHeat, setMetal, setProps, sim3d, viewPreset } from "./view3d";
 import * as THREE from "three";
 import { invoke } from "@tauri-apps/api/core";
 import { COMMANDS, exactCommand, runCommand } from "./commands";
@@ -713,6 +713,24 @@ const handlers: Record<string, Handler> = {
     lastView = "3d";
     return { objectId: id };
   },
+  sim_fit: async (p) => {
+    await ensureSim();
+    const target = p.pieceId !== undefined ? { pieceId: String(p.pieceId), at: { x: Number(p.x ?? 0), y: Number(p.y ?? 0) } } : undefined;
+    const what = p.preset ? String(p.preset) : { name: String(p.name ?? "It"), size: (p.size as number[]).map(Number) as [number, number, number], cornerMm: p.cornerMm === undefined ? undefined : Number(p.cornerMm) };
+    const id = await putInside(what, target);
+    await runFrames(270);
+    sim3d.running = false;
+    lastView = "3d";
+    return { objectId: id, fit: sim3d.status?.fits.find((f) => f.id === id), sit: sim3d.status?.sit };
+  },
+  sim_let_go: async (p) => {
+    await ensureSim();
+    await letGo();
+    await runFrames(Math.round(Math.min(30, Number(p.seconds ?? 4)) * 90));
+    sim3d.running = false;
+    lastView = "3d";
+    return { sit: sim3d.status?.sit, fits: sim3d.status?.fits, settled: sim3d.status?.metrics.settled };
+  },
   sim_remove: async (p) => {
     await removeSceneItem(String(p.id));
     sim3d.running = false;
@@ -970,6 +988,7 @@ const handlers: Record<string, Handler> = {
     const radiusMm = p.wholePiece ? 1e9 : Number(p.radiusMm ?? 12);
     await invoke("sim_drag", { vertex, target: p.target, radiusMm });
     await runFrames(Number(p.frames ?? 60));
+    if (p.hold && !p.wholePiece) await invoke("sim_hold", { id: uid("hold"), target: { vertex }, radiusMm });
     if (p.release !== false) await invoke("sim_drag", { vertex: null, target: [0, 0, 0], radiusMm: 0 });
     await refreshStatus();
     lastView = "3d";
@@ -1057,7 +1076,7 @@ const READ_ONLY = new Set([
 /** Methods whose screenshot should keep the active/3D/fabric view instead of forcing 2D pattern. */
 const NON_PATTERN = new Set([
   "sim_pull", "screenshot", "view", "set_layout", "set_thread", "simulate", "sim_pin",
-  "sim_weight", "sim_object", "sim_remove", "sim_props", "sim_status", "run_drape",
+  "sim_weight", "sim_object", "sim_fit", "sim_let_go", "sim_remove", "sim_props", "sim_status", "run_drape",
   "look_from", "make_bag", "arrange_piece", "set_form",
 ]);
 
