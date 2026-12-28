@@ -42,7 +42,7 @@ Pockets, handles, flaps, linings and backs drop into place already cut and stitc
 
 **Test it before you cut**
 
-Pull the leather, pin it, hang weights from it and drop things into it. The stress map shows where it strains, and Hidework estimates how much it can carry.
+Bend the leather into a pose and it stays there. Put a phone, cards or any size inside to check the fit, let go to see whether it stands, and hang weights from it. The stress map shows where it strains, and Hidework estimates how much it can carry.
 
 </td>
 </tr>
@@ -80,7 +80,7 @@ Text, buttons and panels grow and shrink with the window. In a narrow window the
 | **Import** | SVG, DXF, PDF, or a photo corrected for perspective |
 | **Hide layout** | Nest pieces on a hide around its flaws, with materials, hardware and labour costed |
 | **Output** | Tiled Letter or A4 PDF with test squares, SVG, laser SVG with kerf, layered DXF, and STL stencils for 3D printing |
-| **AI control** | An [MCP server](docs/mcp.md) with 74 tools, so an assistant such as Claude can work in the open project with you |
+| **AI control** | An [MCP server](docs/mcp.md) with 76 tools, so an assistant such as Claude can work in the open project with you |
 
 ## Get started
 

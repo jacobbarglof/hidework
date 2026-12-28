@@ -129,10 +129,7 @@ impl Sim {
             d.piece_of.push(self.piece_of[i]);
             d.rest2d.extend([self.rest2d[i].x as f32, self.rest2d[i].y as f32]);
         }
-        let mut held = self.held_set();
-        for u in self.seam_points() {
-            held[u] = true;
-        }
+        let held = self.held_set();
         d.bend_held = held.iter().map(|&h| h as u32).collect();
         for t in &self.tris {
             d.tris.extend([t[0] as u32, t[1] as u32, t[2] as u32]);
@@ -155,12 +152,11 @@ impl Sim {
             d.weld_start.push(self.weld_start.get(k).copied().unwrap_or(wd.rest) as f32);
             d.weld_k.push(wd.w as f32);
         }
-        let implicit = if self.bend_implicit.len() == self.bends.len() { self.bend_implicit.clone() } else { self.implicit_stencils() };
-        for (bi, (idx, w, kb)) in self.bends.iter().enumerate() {
+        for (idx, w, kb) in &self.bends {
             d.bend_v.extend(idx.iter().map(|&v| v as u32));
             d.bend_w.extend(w.iter().map(|&v| v as f32));
             d.bend_k.push(*kb as f32);
-            d.bend_implicit.push(implicit[bi] as u32);
+            d.bend_implicit.push(1);
         }
         d.partner_start.push(0);
         for i in 0..n {
@@ -185,6 +181,9 @@ impl Sim {
         }
         if self.drag.is_some() {
             d.cpu_only.push("hand".into());
+        }
+        if !self.shears.is_empty() {
+            d.cpu_only.push("flat seams".into());
         }
         if !self.objects.is_empty() {
             d.cpu_only.push("objects".into());

@@ -42,12 +42,12 @@ export const sim3d = {
   metal: "brass" as Metal,
 };
 
-export const OBJECT_PRESETS: Record<string, { name: string; shape: Shape; grams: number; color: string }> = {
-  cards: { name: "5 cards", shape: { type: "box", size: [85.6, 54, 4] }, grams: 25, color: "#2f5d8a" },
-  phone: { name: "Phone", shape: { type: "box", size: [72, 147, 8] }, grams: 190, color: "#1b1b1f" },
+export const OBJECT_PRESETS: Record<string, { name: string; shape: Shape; grams: number; color: string; cornerMm?: number }> = {
+  cards: { name: "5 cards", shape: { type: "box", size: [85.6, 54, 4] }, grams: 25, color: "#2f5d8a", cornerMm: 3 },
+  phone: { name: "Phone", shape: { type: "box", size: [72, 147, 8] }, grams: 190, color: "#1b1b1f", cornerMm: 10 },
   keys: { name: "Keys", shape: { type: "box", size: [60, 30, 12] }, grams: 60, color: "#9a9aa2" },
   notebook: { name: "A5 notebook", shape: { type: "box", size: [148, 210, 12] }, grams: 300, color: "#7a2e24" },
-  tablet: { name: "Tablet", shape: { type: "box", size: [175, 250, 7] }, grams: 480, color: "#2a2a30" },
+  tablet: { name: "Tablet", shape: { type: "box", size: [175, 250, 7] }, grams: 480, color: "#2a2a30", cornerMm: 10 },
   bottle: { name: "Water bottle", shape: { type: "cylinder", radius: 33, height: 210 }, grams: 520, color: "#6fa3c7" },
   apple: { name: "Apple", shape: { type: "sphere", radius: 38 }, grams: 180, color: "#a8322b" },
   kilo: { name: "1 kg weight", shape: { type: "cylinder", radius: 30, height: 45 }, grams: 1000, color: "#7d6a3a" },
@@ -89,7 +89,7 @@ let utilisation: Float32Array | null = null;
 let stepping = false;
 const clock = new PlaybackClock();
 let builtGeneration = -1;
-let dragging: { vertex: number; plane: THREE.Plane; radius: number } | null = null;
+let dragging: { vertex: number; plane: THREE.Plane; radius: number; from: [number, number]; moved: boolean } | null = null;
 
 const raycaster = new THREE.Raycaster();
 
@@ -531,7 +531,11 @@ function applyPositions(buf: Float32Array): void {
   const objs = sim3d.status?.objects ?? [];
   objs.forEach((o, k) => {
     const m = objectMeshes.get(o.id);
-    if (m && buf.length >= n + (k + 1) * 3) m.position.set(buf[n + k * 3], buf[n + k * 3 + 1], buf[n + k * 3 + 2]);
+    // Seven numbers each: its place, then how it is turned (w, x, y, z).
+    const i = n + k * 7;
+    if (!m || buf.length < i + 7) return;
+    m.position.set(buf[i], buf[i + 1], buf[i + 2]);
+    m.quaternion.set(buf[i + 4], buf[i + 5], buf[i + 6], buf[i + 3]);
   });
 }
 
@@ -580,6 +584,9 @@ function updateHardware(): void {
 const PIN_MAT = new THREE.MeshStandardMaterial({ color: "#b3261e", roughness: 0.3 });
 const PIN_HEAD_GEO = new THREE.SphereGeometry(3, 16, 12);
 const PIN_SHAFT_GEO = new THREE.CylinderGeometry(0.5, 0.5, 8, 6);
+/** Where a hand is still holding the leather: drawn over it, so it can be found from any side. */
+const HOLD_MAT = new THREE.MeshBasicMaterial({ color: "#e0a63c", depthTest: false, transparent: true, opacity: 0.95 });
+const HOLD_GEO = new THREE.SphereGeometry(1, 16, 12);
 const WEIGHT_BODY_GEO = new THREE.CylinderGeometry(1, 1, 1.2, 32);
 const WEIGHT_CORD_GEO = new THREE.CylinderGeometry(0.4, 0.4, 30, 4);
 
@@ -595,6 +602,14 @@ function updateMarkers(): void {
     shaft.position.set(at[0], at[1], at[2]);
     markerGroup.add(head, shaft);
   }
+  for (const [, , vertex] of st.holds ?? []) {
+    if (!positions) break;
+    const dot = new THREE.Mesh(HOLD_GEO, HOLD_MAT);
+    dot.position.fromArray(positions, vertex * 3);
+    dot.scale.setScalar(Math.max(2.5, span() / 110));
+    dot.renderOrder = 10;
+    markerGroup.add(dot);
+  }
   for (const [, grams, at] of st.weights) {
     const r = Math.cbrt(grams / 8.5 / Math.PI) * 4;
     const w = new THREE.Mesh(WEIGHT_BODY_GEO, BRASS);
@@ -607,6 +622,25 @@ function updateMarkers(): void {
     cord.position.set(at[0], at[1], at[2] - 15);
     markerGroup.add(w, cord);
   }
+}
+
+/** A box with its edges and corners rounded the way the engine rounds them. */
+function roundedBox(size: [number, number, number], cornerMm: number): THREE.BufferGeometry {
+  const t = size.indexOf(Math.min(...size));
+  const [a, b] = [(t + 1) % 3, (t + 2) % 3];
+  const e = Math.min(4, size[t] * 0.49);
+  const [w, d] = [size[a] / 2 - e, size[b] / 2 - e];
+  const r = Math.max(0.01, Math.min(cornerMm - e, w, d));
+  const s = new THREE.Shape();
+  s.absarc(w - r, d - r, r, 0, Math.PI / 2, false);
+  s.absarc(r - w, d - r, r, Math.PI / 2, Math.PI, false);
+  s.absarc(r - w, r - d, r, Math.PI, Math.PI * 1.5, false);
+  s.absarc(w - r, r - d, r, Math.PI * 1.5, Math.PI * 2, false);
+  const depth = size[t] - 2 * e;
+  const geo = new THREE.ExtrudeGeometry(s, { depth, bevelSize: e, bevelThickness: e, bevelSegments: 4, curveSegments: 8 });
+  geo.translate(0, 0, -depth / 2);
+  const axis = (k: number) => new THREE.Vector3().setComponent(k, 1);
+  return geo.applyMatrix4(new THREE.Matrix4().makeBasis(axis(a), axis(b), axis(t)));
 }
 
 function syncObjects(): void {
@@ -624,15 +658,22 @@ function syncObjects(): void {
     const preset = Object.values(OBJECT_PRESETS).find((p) => p.name === o.name);
     const mat = new THREE.MeshPhysicalMaterial({ color: preset?.color ?? "#777", roughness: 0.35, clearcoat: 0.4, transparent: /bottle/i.test(o.name), opacity: /bottle/i.test(o.name) ? 0.75 : 1 });
     const s = o.shape;
-    const geo = s.type === "box" ? new THREE.BoxGeometry(s.size[0], s.size[1], s.size[2]) : s.type === "sphere" ? new THREE.SphereGeometry(s.radius, 32, 24) : new THREE.CylinderGeometry(s.radius, s.radius, s.height, 40);
+    const geo = s.type === "box" ? roundedBox(s.size, o.cornerMm ?? 0) : s.type === "sphere" ? new THREE.SphereGeometry(s.radius, 32, 24) : new THREE.CylinderGeometry(s.radius, s.radius, s.height, 40);
     if (s.type === "cylinder") geo.rotateX(Math.PI / 2);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = mesh.receiveShadow = true;
     const at = sim3d.status!.objectPositions[k]?.[1] ?? o.pos;
     mesh.position.set(at[0], at[1], at[2]);
+    if (o.rot) mesh.quaternion.set(o.rot[1], o.rot[2], o.rot[3], o.rot[0]);
     extras.add(mesh);
     objectMeshes.set(o.id, mesh);
   });
+  // Red where it does not fit.
+  for (const o of objs) {
+    const f = sim3d.status?.fits?.find((x) => x.id === o.id);
+    const mat = objectMeshes.get(o.id)?.material as THREE.MeshPhysicalMaterial | undefined;
+    mat?.emissive.set(f && f.overMm > 0.5 ? "#a01810" : "#000000");
+  }
 }
 
 export async function refreshStatus(): Promise<void> {
@@ -698,7 +739,7 @@ async function step(frames = 1): Promise<void> {
       notify();
       if (sim3d.status?.metrics.settled && !dragging) {
         sim3d.running = false;
-        setStatus("Settled. Drag, pin or load the piece, then simulate again.");
+        setStatus(poseNote() || "Settled.");
         notify();
       }
     }
@@ -848,12 +889,12 @@ function bindPointer(): void {
         const normal = camera.getWorldDirection(new THREE.Vector3()).negate();
         // Shift moves the whole piece; otherwise a hand-sized patch is pulled.
         const radius = ev.shiftKey ? 1e9 : 12;
-        dragging = { vertex, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(normal, hit.point), radius };
+        dragging = { vertex, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(normal, hit.point), radius, from: [ev.clientX, ev.clientY], moved: false };
         el.setPointerCapture(ev.pointerId);
         await invoke("sim_drag", { vertex, target: hit.point.toArray(), radiusMm: radius });
         if (!sim3d.running) {
           sim3d.running = true;
-          setStatus(ev.shiftKey ? "Moving the piece." : "Pulling. Shift+drag moves the whole piece.");
+          setStatus(ev.shiftKey ? "Moving the piece." : "Bending the leather. It stays where you leave it.");
         }
         notify();
       } else if (sim3d.tool === "pin" && hit) {
@@ -897,6 +938,7 @@ function bindPointer(): void {
   };
   el.addEventListener("pointermove", (ev) => {
     if (!dragging) return;
+    if (Math.hypot(ev.clientX - dragging.from[0], ev.clientY - dragging.from[1]) > 4) dragging.moved = true;
     const r = el.getBoundingClientRect();
     const ndc = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
@@ -909,13 +951,60 @@ function bindPointer(): void {
   const endDrag = async () => {
     controls.enabled = true;
     if (!dragging) return;
+    const { vertex, radius, moved } = dragging;
     dragging = null;
     pull = null;
     await pulling; // a pull still on its way must not arrive after the release
+    // A bend stays where it was left, until Let go. (A sling swings, and a whole piece is put down.)
+    if (moved && radius < 1e6 && !sim3d.info?.suspended) await invoke("sim_hold", { id: uid("hold"), target: { vertex }, radiusMm: radius }).catch(() => {});
     await invoke("sim_drag", { vertex: null, target: [0, 0, 0] }).catch(() => {});
+    await refreshStatus();
+    notify();
   };
   el.addEventListener("pointerup", endDrag);
   el.addEventListener("pointercancel", endDrag);
+}
+
+/** Let go of the leather everywhere: it settles under its own weight. */
+export async function letGo(): Promise<void> {
+  await invoke("sim_let_go");
+  await refreshStatus();
+  setRunning(true);
+}
+
+/** How the piece sits and how what is inside it fits, in words. */
+export function poseNote(): string {
+  const st = sim3d.status;
+  if (!st || sim3d.info?.suspended) return "";
+  const said = (st.fits ?? []).map((f) => f.message);
+  if (st.metrics.settled || st.sit?.verdict === "held") said.push(st.sit.message);
+  return said.join(" ");
+}
+
+/** Put a library object, or one of a given size, inside the piece: in the pocket it suits best. */
+export async function putInside(what: string | { name: string; size: [number, number, number]; cornerMm?: number }, target?: object): Promise<string> {
+  const o = typeof what === "string" ? OBJECT_PRESETS[what] : { name: what.name, shape: { type: "box" as const, size: what.size }, grams: Math.max(10, what.size[0] * what.size[1] * what.size[2] * 0.001), cornerMm: what.cornerMm };
+  if (!o) throw new Error(`No object ${what}`);
+  if (!sim3d.info) await rebuild();
+  // It has to be sewn up before anything can go in it.
+  if ((sim3d.status?.metrics.timeS ?? 0) < 1.2) await runFrames(110);
+  const id = typeof what === "string" ? `in-${what}` : "in-size";
+  const old = objectMeshes.get(id);
+  if (old) {
+    extras.remove(old);
+    old.geometry.dispose();
+    (old.material as THREE.Material).dispose();
+    objectMeshes.delete(id);
+  }
+  const object: SimObject = { id, name: o.name, shape: o.shape, grams: Math.round(o.grams), pos: [0, 0, 0], cornerMm: o.cornerMm ?? 2 };
+  try {
+    await invoke("sim_put_in", { object, target: target ?? null });
+  } finally {
+    await refreshStatus();
+  }
+  sim3d.running = true;
+  notify();
+  return id;
 }
 
 /** Drop a library object above a point (or above the middle of the piece). */
@@ -931,7 +1020,7 @@ export async function dropObject(preset: string, at: THREE.Vector3 | null): Prom
   }
   const half = o.shape.type === "box" ? o.shape.size[2] / 2 : o.shape.type === "sphere" ? o.shape.radius : o.shape.height / 2;
   const id = uid("o");
-  const spec: SimObject = { id, name: o.name, shape: o.shape, grams: o.grams, pos: [p.x, p.y, p.z + half + 25] };
+  const spec: SimObject = { id, name: o.name, shape: o.shape, grams: o.grams, cornerMm: o.cornerMm ?? 2, pos: [p.x, p.y, p.z + half + 25] };
   await invoke("sim_add_object", { object: spec });
   await refreshStatus();
   sim3d.running = true;

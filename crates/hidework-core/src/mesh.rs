@@ -127,8 +127,23 @@ pub fn delaunay(points: &[Vec2]) -> Vec<[usize; 3]> {
     tris.into_iter().filter(|t| t.v.iter().all(|&k| k < n)).map(|t| t.v).collect()
 }
 
+/// A fold across a piece: whether it runs along x, and where it starts and ends across it (mm).
+pub struct FoldBand {
+    pub horizontal: bool,
+    pub from: f64,
+    pub to: f64,
+    /// Rows are no closer together than this (about the leather's thickness, mm).
+    pub least: f64,
+}
+
 /// Triangulate a closed outline with roughly `target` vertices.
 pub fn triangulate(outline: &[Vec2], target: usize) -> Mesh {
+    triangulate_folded(outline, target, &[])
+}
+
+/// Triangulate with rows of vertices running straight along each fold, so it bends in a clean
+/// line and not in a zigzag across the triangles.
+pub fn triangulate_folded(outline: &[Vec2], target: usize, folds: &[FoldBand]) -> Mesh {
     let area = signed_area(outline).abs().max(1.0);
     // Equilateral lattice: about 0.866 h^2 per vertex.
     let h = (area / (target.max(30) as f64 * 0.866)).sqrt();
@@ -138,6 +153,50 @@ pub fn triangulate(outline: &[Vec2], target: usize) -> Mesh {
         lo = v(lo.x.min(q.x), lo.y.min(q.y));
         hi = v(hi.x.max(q.x), hi.y.max(q.y));
     }
+    let mut rows: Vec<(bool, f64)> = Vec::new();
+    for f in folds {
+        let (c, w) = ((f.from + f.to) / 2.0, (f.to - f.from).max(0.7 * h).max(2.0 * f.least));
+        let n = ((w / (0.55 * h).max(f.least) - 1e-6).ceil() as usize).max(2);
+        rows.extend((0..=n).map(|k| (f.horizontal, c + w * (k as f64 / n as f64 - 0.5))));
+    }
+    let across = |horizontal: bool, p: Vec2| if horizontal { p.y } else { p.x };
+    let sharp = |q: Vec2| (0..outline.len()).any(|i| {
+        let n = outline.len();
+        outline[i].dist(q) < 1e-6 && (outline[i] - outline[(i + n - 1) % n]).normalized().dot((outline[(i + 1) % n] - outline[i]).normalized()) < 0.97
+    });
+    // Where the rows meet the cut edge.
+    let mut ends: Vec<Vec2> = Vec::new();
+    for &(hz, at) in &rows {
+        for i in 0..outline.len() {
+            let (a, b) = (outline[i], outline[(i + 1) % outline.len()]);
+            let (ca, cb) = (across(hz, a), across(hz, b));
+            if (ca > at) != (cb > at) {
+                let q = a + (b - a) * ((at - ca) / (cb - ca));
+                if ends.iter().all(|e| e.dist(q) > 0.3 * h) {
+                    ends.push(q);
+                }
+            }
+        }
+    }
+    if !ends.is_empty() {
+        points.retain(|p| sharp(*p) || ends.iter().all(|e| e.dist(*p) > 0.45 * h));
+        ends.retain(|e| points.iter().all(|p| p.dist(*e) > 0.33 * h));
+        points.extend(ends);
+        // Side by side in every row: the edges along the fold are then always there.
+        let kept = points.len();
+        for &(hz, at) in &rows {
+            let (a, b) = if hz { (lo.x, hi.x) } else { (lo.y, hi.y) };
+            let n = ((b - a) / h).round().max(1.0) as usize;
+            for k in 1..n {
+                let s = a + (b - a) * k as f64 / n as f64;
+                let q = if hz { v(s, at) } else { v(at, s) };
+                if point_in_poly(q, outline) && boundary_dist(q, outline) > 0.35 * h && points[kept..].iter().all(|p| p.dist(q) > 0.2 * h) {
+                    points.push(q);
+                }
+            }
+        }
+    }
+    let clear = |q: Vec2| rows.iter().all(|&(hz, at)| (across(hz, q) - at).abs() > 0.6 * h);
     let dy = h * 0.866;
     let mut row = 0;
     let mut y = lo.y + dy * 0.5;
@@ -146,7 +205,7 @@ pub fn triangulate(outline: &[Vec2], target: usize) -> Mesh {
         let mut x = lo.x + off + h * 0.25;
         while x < hi.x {
             let q = v(x, y);
-            if point_in_poly(q, outline) && boundary_dist(q, outline) > 0.55 * h {
+            if point_in_poly(q, outline) && boundary_dist(q, outline) > 0.55 * h && clear(q) {
                 points.push(q);
             }
             x += h;
@@ -192,6 +251,22 @@ mod tests {
             .sum();
         assert!((area - 6000.0).abs() < 1.0, "{area}");
         assert!(m.points.len() > 250 && m.points.len() < 700, "{}", m.points.len());
+    }
+
+    #[test]
+    fn mesh_edges_follow_a_fold() {
+        let rect = vec![v(0.0, 0.0), v(200.0, 0.0), v(200.0, 90.0), v(0.0, 90.0)];
+        let m = triangulate_folded(&rect, 300, &[FoldBand { horizontal: false, from: 97.0, to: 103.0, least: 1.5 }]);
+        let area: f64 = m.triangles.iter().map(|t| {
+            let (a, b, c) = (m.points[t[0]], m.points[t[1]], m.points[t[2]]);
+            ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / 2.0
+        }).sum();
+        assert!((area - 18000.0).abs() < 1.0, "{area}");
+        // Nothing crosses the middle of the fold.
+        for t in &m.triangles {
+            let x = t.map(|k| m.points[k].x);
+            assert!(x.iter().all(|&x| x <= 100.0 + 1e-6) || x.iter().all(|&x| x >= 100.0 - 1e-6), "{x:?}");
+        }
     }
 
     #[test]

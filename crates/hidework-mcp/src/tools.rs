@@ -11,7 +11,7 @@ automatically unless screenshot:false is passed; for multi-step builds, use batc
 step with one final screenshot. Fold positions are in design coordinates (before fold allowance). Seams (joins) pair edges \
 that sew together and report whether stitch lengths and hole counts match. check_pattern flags problems with machine-readable \
 fixAction objects that apply_fix can execute directly. run_drape simulates how a piece hangs in different leathers and \
-thicknesses (1 oz = 1/64 inch = 0.397 mm); simulate, sim_pin, sim_weight, sim_object, sim_pull and sim_props drive the live \
+thicknesses (1 oz = 1/64 inch = 0.397 mm); simulate, sim_pin, sim_weight, sim_object, sim_fit, sim_pull, sim_let_go and sim_props drive the live \
 3D window to check how the finished item hangs and what it can carry. import_pattern and trace_pattern bring in SVG/DXF/PDF \
 or traced photos; hide_presets, nest_on_hide and cost_project handle hide layout and pricing; export writes print PDFs, SVG, \
 laser SVG/DXF, or a 3D-printable STL stencil.";
@@ -369,7 +369,8 @@ pub fn list() -> Vec<Value> {
                 "world": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                 "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                 "radiusMm": {"type": "number"}, "wholePiece": {"type": "boolean"},
-                "frames": {"type": "integer"}, "release": {"type": "boolean"}
+                "frames": {"type": "integer"}, "release": {"type": "boolean"},
+                "hold": {"type": "boolean", "description": "Leave the leather held there, to build up a pose. sim_let_go releases it."}
             }),
             &["target"],
             MUT,
@@ -619,6 +620,20 @@ pub fn list() -> Vec<Value> {
             &[],
             MUT,
         ),
+        tool_h(
+            "sim_fit",
+            "Put something inside the sewn piece and check the fit: a preset, or size [width, length, thickness] in mm (cornerMm for rounded corners). It goes in the pocket it suits best, or the one behind pieceId (x, y in pattern mm). Returns the fit (verdict fits, tight, out or loose; room to spare; how much too thick) and how the piece sits.",
+            json!({"preset": {"type": "string", "enum": OBJECT_PRESETS}, "size": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}, "cornerMm": {"type": "number"}, "name": {"type": "string"}, "pieceId": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}}),
+            &[],
+            MUT,
+        ),
+        tool_h(
+            "sim_let_go",
+            "Let go of every held spot, let the piece settle, and report how it sits: stands, leans, slumps, falls or lies flat, its lean, height, and the angle it tips over at.",
+            json!({"seconds": {"type": "number"}}),
+            &[],
+            MUT,
+        ),
         tool_h("sim_remove", "Remove a pin, weight or object from the 3D scene by id.", json!({"id": {"type": "string"}}), &["id"], DESTR),
         tool_h(
             "sim_props",
@@ -627,7 +642,7 @@ pub fn list() -> Vec<Value> {
             &["preset"],
             MUT,
         ),
-        tool_h("sim_status", "Current simulation readout: metrics, pins, objects, weights and props.", json!({}), &[], READ),
+        tool_h("sim_status", "Current simulation readout: metrics, pins, holds, objects, weights, props, how each object fits and how the piece sits.", json!({}), &[], READ),
         tool_h("history", "Undo or redo.", json!({"op": {"type": "string", "enum": ["undo", "redo"]}, "steps": {"type": "integer"}}), &["op"], MUT),
     ]
 }

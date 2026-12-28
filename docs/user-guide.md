@@ -44,7 +44,7 @@ Hidework has two interface modes. Switch between them at any time with **All too
 |---|---|---|
 | Toolbar | One row of labelled buttons in the order a product is made (New project, Undo, Draw, Add, Sew, Hardware, Decorate, Resize, Check pattern, View in 3D, Print); **Save** is on the bar above | 5 workspace tabs with compact Fusion-style toolbar groups and dropdown lists with pins |
 | Panels | Library open on the left (Patterns, 6 common Hardware items); Browser open on the right (Pieces, Seams, simplified Property Editor with advanced options under **More options**) | Dockable Library and Browser panels (Library starts collapsed as a thin strip on the left; Browser starts open on the right) |
-| 3D controls | **View in 3D**, then **Pick up**, **Put down**, and **Reset**. Suspended slings use **Pull** and **Let go**. | Full simulation controls: drag, pin, hang weights, drop objects, props, stress map, fold angle, and load readout |
+| 3D controls | **View in 3D**, then drag the leather to bend it. **Put inside** checks the fit, **Let go** shows how it sits, **Reset** starts over | Full simulation controls: drag, pin, hang weights, put objects inside or drop them on, props, stress map, fold angle, and load readout |
 | Shortcuts | `Ctrl`, function keys, `Space`, `Delete`, `Esc`, and arrow keys work; single letters start the command line instead of firing tool shortcuts | Full single-key shortcuts, Rhino-style typed command line, `S` command search at the cursor, and radial right-click marking menu |
 | Right-click menu | Plain list with large rows | 8-slot radial marking menu with context actions |
 
