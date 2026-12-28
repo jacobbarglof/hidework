@@ -73,6 +73,17 @@ export function toDesign(cp: ComputedPiece | undefined, local: V): V {
   return { x, y };
 }
 
+/** A point of the design (before fold allowances) where it lies on the flat leather. */
+export function toStaged(cp: ComputedPiece | undefined, p: V): V {
+  let { x, y } = p;
+  for (const f of cp?.folds ?? []) {
+    if (f.orientation === "horizontal") {
+      if (y - f.stageAt > 1e-9) y += f.shiftMm;
+    } else if (x - f.stageAt > 1e-9) x += f.shiftMm;
+  }
+  return { x, y };
+}
+
 function cubicAt(a: V, c1: V, c2: V, b: V, t: number): V {
   const u = 1 - t;
   return add(add(mul(a, u * u * u), mul(c1, 3 * u * u * t)), add(mul(c2, 3 * u * t * t), mul(b, t * t * t)));
@@ -216,17 +227,25 @@ function pieceBounds(pc: Piece): { minX: number; maxX: number; minY: number; max
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
 }
 
-/** A window's outline where it lies on the piece (null for a punched hole or slot). */
-export function windowRing(h: Hole): V[] | null {
-  return h.outline && h.outline.length >= 3 ? h.outline.map((q) => ({ x: q.x + h.center.x, y: q.y + h.center.y })) : null;
+/** A window's outline on the flat leather (null for a punched hole or slot). Give `cp` for a hole of
+ *  the design; a computed piece's own holes already lie on the flat leather. */
+export function windowRing(h: Hole, cp?: ComputedPiece): V[] | null {
+  const c = toStaged(cp, h.center);
+  return h.outline && h.outline.length >= 3 ? h.outline.map((q) => ({ x: q.x + c.x, y: q.y + c.y })) : null;
 }
 
-/** Shape `h` as a window with this outline. */
-export function setWindow(h: Hole, ring: V[]): Hole {
+/** Shape `h` as a window with this outline on the flat leather of piece `cp`. */
+export function setWindow(h: Hole, ring: V[], cp?: ComputedPiece): Hole {
   const xs = ring.map((q) => q.x), ys = ring.map((q) => q.y);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  h.center = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
-  h.outline = ring.map((q) => ({ x: +(q.x - h.center.x).toFixed(3), y: +(q.y - h.center.y).toFixed(3) }));
+  h.center = toDesign(cp, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
+  // The design has no points inside a fold's allowance: measure from just before the fold instead.
+  for (const f of cp?.folds ?? []) {
+    const k = f.orientation === "horizontal" ? "y" : "x";
+    if (Math.abs(h.center[k] - f.stageAt) < 0.01) h.center[k] = f.stageAt - 0.01;
+  }
+  const c = toStaged(cp, h.center);
+  h.outline = ring.map((q) => ({ x: +(q.x - c.x).toFixed(3), y: +(q.y - c.y).toFixed(3) }));
   h.diameterMm = +Math.min(x1 - x0, y1 - y0).toFixed(2);
   h.lengthMm = +Math.max(x1 - x0, y1 - y0).toFixed(2);
   h.angleDeg = 0;
@@ -235,9 +254,18 @@ export function setWindow(h: Hole, ring: V[]): Hole {
 
 /** Move a hole, slot or window through a point map. */
 export function mapHole(h: Hole, f: (p: V) => V): void {
-  const ring = windowRing(h);
-  if (ring) setWindow(h, ring.map(f));
-  else h.center = f(h.center);
+  const c = f(h.center);
+  if (h.outline?.length) {
+    const from = h.center;
+    h.outline = h.outline.map((q) => {
+      const p = f({ x: from.x + q.x, y: from.y + q.y });
+      return { x: +(p.x - c.x).toFixed(3), y: +(p.y - c.y).toFixed(3) };
+    });
+    const span = (k: "x" | "y") => Math.max(...h.outline!.map((q) => q[k])) - Math.min(...h.outline!.map((q) => q[k]));
+    h.diameterMm = +Math.min(span("x"), span("y")).toFixed(2);
+    h.lengthMm = +Math.max(span("x"), span("y")).toFixed(2);
+  }
+  h.center = c;
 }
 
 /** Apply a point map to everything in a piece (vertices, curve handles, holes, hardware, marks). */

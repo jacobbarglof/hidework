@@ -28,7 +28,7 @@ Every drawing tool supports three Fusion-style sketch modes (press `Tab` while d
 
 - **New piece**: creates a separate pattern piece.
 - **Add to a piece**: merges the new shape into the piece it overlaps or touches as one clean outline, carrying stitching around the joined perimeter.
-- **Cut from a piece** (**Draw > Cut from piece**): removes the shape from the piece it overlaps. Over the edge it takes a bite out of the outline; wholly inside, it cuts a window. A window can be selected and deleted like a hole, prints and exports as a cut line, and is open in 3D.
+- **Cut from a piece** (**Draw > Cut from piece**): removes the shape from the piece it overlaps. Over the edge it takes a bite out of the outline; wholly inside, it cuts a window. A window can be selected and deleted like a hole, prints and exports as a cut line, and is open in 3D. Across a fold it is cut from the flat leather exactly as drawn, allowance strip included.
 
 With the Pen tool, you can also start on an existing piece's edge and finish back on an edge to add a tab or cut a notch while preserving cubic Bezier curves.
 
