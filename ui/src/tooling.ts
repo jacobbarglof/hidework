@@ -5,13 +5,14 @@
 // two in step. Strokes are stored on Piece.tooling in piece design coordinates; `toStaged` moves a
 // design point through the piece's fold allowances, as compute.rs does for holes and marks.
 
+import { toStaged } from "./ops";
 import { icon } from "./icons";
 import "./tooling.css";
 import { invoke } from "@tauri-apps/api/core";
 import { h, keepScroll } from "./dom";
 import { ensureVisible } from "./layout";
 import { edit, notify, piece, setStatus, state, subscribe, uid } from "./store";
-import type { ComputedPiece, Design, DesignRequest, Piece, Rect, StrokeKind, ToolingStroke, ToolKind, V } from "./types";
+import type { Design, DesignRequest, Piece, Rect, StrokeKind, ToolingStroke, ToolKind, V } from "./types";
 
 // ---------- the tools ----------
 
@@ -335,17 +336,7 @@ export function face(tool: ToolKind, size: number): [V[], boolean][] {
   }
 }
 
-/** A design point carried through the computed piece's fold allowances (tooling.rs to_staged). */
-export function toStaged(cp: ComputedPiece | undefined, p: V): V {
-  if (!cp?.folds.length) return p;
-  let { x, y } = p;
-  for (const f of cp.folds) {
-    if (f.orientation === "horizontal") {
-      if (y - f.stageAt > 1e-9) y += f.shiftMm;
-    } else if (x - f.stageAt > 1e-9) x += f.shiftMm;
-  }
-  return { x, y };
-}
+export { toStaged };
 
 /** Which `side` of a closed loop is outside it. */
 export function outsideSide(loop: V[]): number {

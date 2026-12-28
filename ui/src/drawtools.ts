@@ -604,7 +604,7 @@ function combineInto(shape: Piece, m: Exclude<Combine, "new">, first: string[], 
   for (const id of targets(first)) {
     const draft: Project = JSON.parse(JSON.stringify(state.project));
     const target = draft.pieces.find((x) => x.id === id)!;
-    const r = combineShape(draft, id, inDesign ? shape : intoDesign(shape, target), m === "add" ? "union" : "cut");
+    const r = combineShape(draft, id, inDesign ? shape : intoDesign(shape, target), m === "add" ? "union" : "cut", inDesign ? null : shape);
     if (r === SHAPE_APART) continue;
     if (r === SHAPE_NO_CHANGE) {
       if (why === "apart") why = m === "add" ? `That shape is already inside ${target.name}, so there is nothing to add. Choose Cut from piece to cut it out instead.` : `That shape does not reach into ${target.name}, so nothing was cut.`;

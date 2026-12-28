@@ -459,8 +459,8 @@ fn compute_piece(piece: &Piece, thickness: f64, material_name: String) -> Comput
         .into_iter()
         .map(|h| {
             let center = map_all(&folds, h.center);
-            let outline = h.outline.iter().map(|&q| map_all(&folds, h.center + q) - center).collect();
-            Hole { center, outline, ..h }
+            // A window's outline is already as it is cut from the flat leather, fold allowance and all.
+            Hole { center, ..h }
         })
         .collect();
     let marks = piece.marks.iter().map(|mk| Mark { center: map_all(&folds, mk.center), ..mk.clone() }).collect();

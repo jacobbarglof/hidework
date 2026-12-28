@@ -316,7 +316,7 @@ pub fn labour(project: &Project, computed: &ComputedProject, rates: &LabourRates
                 skive_m += n * len;
             }
         }
-        punched += n * cp.holes.len() as f64;
+        punched += n * cp.holes.iter().filter(|h| h.outline.is_empty()).count() as f64;
         for m in &pc.marks {
             match m.kind {
                 MarkKind::Stamp | MarkKind::Text | MarkKind::Engrave => stamps += n,

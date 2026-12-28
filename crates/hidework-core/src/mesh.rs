@@ -141,6 +141,33 @@ pub fn triangulate(outline: &[Vec2], target: usize) -> Mesh {
     triangulate_folded(outline, target, &[], &[])
 }
 
+/// A closed outline with its points no closer than `step`, keeping its corners. A drawn curve has far
+/// more points than the leather round it, and triangles much smaller than their neighbours jitter.
+fn coarse(w: &[Vec2], step: f64) -> Vec<Vec2> {
+    let n = w.len();
+    let corner = |i: usize| (w[i] - w[(i + n - 1) % n]).normalized().dot((w[(i + 1) % n] - w[i]).normalized()) < 0.8;
+    let first = (0..n).find(|&i| corner(i)).unwrap_or(0);
+    let mut out = vec![w[first]];
+    let mut sharp = vec![true];
+    for k in 1..n {
+        let i = (first + k) % n;
+        let far = out[out.len() - 1].dist(w[i]) >= step;
+        if corner(i) {
+            // A corner takes the place of a plain point right beside it.
+            if !far && !sharp[sharp.len() - 1] {
+                out.pop();
+                sharp.pop();
+            }
+            out.push(w[i]);
+            sharp.push(true);
+        } else if far && w[i].dist(w[first]) >= step {
+            out.push(w[i]);
+            sharp.push(false);
+        }
+    }
+    if out.len() < 3 { w.to_vec() } else { out }
+}
+
 /// Triangulate with rows of vertices running straight along each fold, so it bends in a clean
 /// line and not in a zigzag across the triangles. `windows` are left open.
 pub fn triangulate_folded(outline: &[Vec2], target: usize, folds: &[FoldBand], windows: &[Vec<Vec2>]) -> Mesh {
@@ -200,7 +227,22 @@ pub fn triangulate_folded(outline: &[Vec2], target: usize, folds: &[FoldBand], w
     for w in windows {
         // Fine enough to keep the window's shape.
         let around: f64 = (0..w.len()).map(|i| w[i].dist(w[(i + 1) % w.len()])).sum();
-        let ring = resample(w, h.min(around / 12.0));
+        let step = h.min(around / 10.0);
+        let w = &coarse(w, 0.8 * step);
+        let mut ring = resample(w, step);
+        // Where a fold runs into the window, its rows end on the window's edge.
+        for &(hz, at) in &rows {
+            for i in 0..w.len() {
+                let (a, b) = (w[i], w[(i + 1) % w.len()]);
+                let (ca, cb) = (across(hz, a), across(hz, b));
+                if (ca > at) != (cb > at) {
+                    let q = a + (b - a) * ((at - ca) / (cb - ca));
+                    if ring.iter().all(|e| e.dist(q) > 0.55 * step) {
+                        ring.push(q);
+                    }
+                }
+            }
+        }
         points.retain(|p| boundary_dist(*p, outline) < 1e-6 || !point_in_poly(*p, w) && ring.iter().all(|q| q.dist(*p) > 0.45 * h));
         points.extend(ring);
     }

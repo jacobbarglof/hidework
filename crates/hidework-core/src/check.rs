@@ -1332,6 +1332,10 @@ impl<'a> Ctx<'a> {
                     if flagged {
                         break;
                     }
+                    // A window is cut across a fold on purpose.
+                    if !h.outline.is_empty() {
+                        continue;
+                    }
                     let cap = hole_cap(h);
                     let (a, b) = if horizontal { (cap.a.y, cap.b.y) } else { (cap.a.x, cap.b.x) };
                     let (mn, mx) = (a.min(b) - cap.r, a.max(b) + cap.r);
@@ -1459,7 +1463,7 @@ impl<'a> Ctx<'a> {
             }
             for (k, h) in pc.holes.iter().enumerate() {
                 let l = h.label.to_lowercase();
-                if (l.contains("rivet") || l.contains("screw")) && h.length_mm <= h.diameter_mm {
+                if (l.contains("rivet") || l.contains("screw")) && h.outline.is_empty() && h.length_mm <= h.diameter_mm {
                     fs.push(Fastener { piece: pi, hw: None, hole: Some(k), family: "rivetHole", kind: String::new(), name: hole_words(h), design: h.center, comp: cp.holes[k].center });
                 }
             }
@@ -1648,7 +1652,7 @@ impl<'a> Ctx<'a> {
                 }
                 // Adjusting holes at the far end.
                 let far = |c: f64| if near_start { c > start + 0.5 * len } else { c < start + 0.5 * len };
-                let adjust = pc.holes.iter().filter(|h| h.length_mm <= h.diameter_mm && far(coord(h.center, o))).count();
+                let adjust = pc.holes.iter().filter(|h| h.outline.is_empty() && h.length_mm <= h.diameter_mm && far(coord(h.center, o))).count();
                 if adjust < 2 {
                     continue;
                 }
@@ -1658,7 +1662,7 @@ impl<'a> Ctx<'a> {
                     continue;
                 }
                 let name = self.name(&pc.id);
-                let dia = pc.holes.iter().find(|h| h.length_mm <= h.diameter_mm && far(coord(h.center, o))).map_or(4.0, |h| h.diameter_mm);
+                let dia = pc.holes.iter().find(|h| h.outline.is_empty() && h.length_mm <= h.diameter_mm && far(coord(h.center, o))).map_or(4.0, |h| h.diameter_mm);
                 let slot_len = (wid * 0.5).max(12.0).min(len * 0.1);
                 let mid = if along_x { b.center().y } else { b.center().x };
                 let center = if along_x { v(f.position, mid) } else { v(mid, f.position) };
@@ -2019,7 +2023,7 @@ fn hw_words(hw: &HardwarePlacement) -> String {
 
 fn hole_words(h: &Hole) -> String {
     let l = h.label.trim().to_lowercase();
-    let shape = if h.length_mm > h.diameter_mm { "slot" } else { "hole" };
+    let shape = if !h.outline.is_empty() { "window" } else if h.length_mm > h.diameter_mm { "slot" } else { "hole" };
     if l.is_empty() {
         shape.into()
     } else if l.contains("hole") || l.contains("slot") || l.contains("window") {

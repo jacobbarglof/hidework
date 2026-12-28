@@ -415,6 +415,54 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_window_across_a_fold_is_cut_as_drawn() {
+        for template in ["card-wallet", "key-fob", "bifold"] {
+            let base = crate::templates::by_id(template).unwrap();
+            let cp0 = crate::compute::compute(&base);
+            let (pi, f) = cp0.pieces.iter().enumerate().find_map(|(i, c)| c.folds.first().map(|f| (i, f.clone()))).unwrap();
+            let flat = f.orientation == crate::model::Orientation::Horizontal;
+            let b = &cp0.pieces[pi].bounds;
+            let size = (if flat { b.width() } else { b.height() }) * 0.275;
+            // Right across the fold's allowance, running into it from one side, and wholly inside it.
+            for (along, off, r) in [(0.0, f.shift_mm / 2.0, size), (0.0, -0.4 * size, 0.7 * size), (0.0, f.shift_mm / 2.0, 0.3 * f.shift_mm)] {
+                if r < 1.0 {
+                    continue;
+                }
+                let c0 = cp0.pieces[pi].bounds.center();
+                let centre = if flat { v(c0.x + along, f.at + off) } else { v(f.at + off, c0.y + along) };
+                let ring: Vec<Vec2> = (0..24).map(|k| std::f64::consts::TAU * k as f64 / 24.0).map(|a| centre + v(a.cos(), a.sin()) * r).collect();
+                // The anchor is a design point just before the fold (stage_at is where the fold is there).
+                let anchor_flat = if flat { v(centre.x, f.at - 0.01) } else { v(f.at - 0.01, centre.y) };
+                let anchor = if flat { v(centre.x, f.stage_at - 0.01) } else { v(f.stage_at - 0.01, centre.y) };
+                let mut p = base.clone();
+                p.pieces[pi].holes.push(crate::model::Hole { id: "w".into(), center: anchor, diameter_mm: 2.0 * r, label: "Window".into(), length_mm: 2.0 * r, angle_deg: 0.0, outline: ring.iter().map(|&q| q - anchor_flat).collect() });
+                let c = crate::compute::compute(&p);
+                let cut = crate::generators::slot_outline(c.pieces[pi].holes.iter().find(|h| h.id == "w").unwrap()).unwrap();
+                assert!(cut.iter().zip(&ring).all(|(a, b)| a.dist(*b) < 0.05), "{template} {off:.1} {r:.1}: moved");
+                let mut s = crate::sim::Sim::new(&p, crate::sim::SimSpec { resolution: 550, interactive: true, ..Default::default() }).unwrap();
+                s.step(270);
+                let m = s.metrics();
+                let info = &s.info.pieces[pi];
+                let (from, n) = (info.vertex_start as usize, info.vertex_count as usize);
+                let deep = (from..from + n).filter(|&i| v(s.info.rest[2 * i] as f64, s.info.rest[2 * i + 1] as f64).dist(centre) < 0.85 * r).count();
+                let area: f64 = s.info.indices[info.index_start as usize..(info.index_start + info.index_count) as usize]
+                    .chunks(3)
+                    .map(|t| {
+                        let q = |k: usize| v(s.info.rest[2 * t[k] as usize] as f64, s.info.rest[2 * t[k] as usize + 1] as f64);
+                        crate::geom::signed_area(&[q(0), q(1), q(2)]).abs()
+                    })
+                    .sum();
+                let want = crate::geom::signed_area(&c.pieces[pi].outline).abs() - crate::geom::signed_area(&ring).abs();
+                println!("{template} off {off:.1} r {r:.1} shift {:.1}: area {area:.0} of {want:.0}, settled {}, recoveries {}, crossings {}", f.shift_mm, m.settled, s.recoveries(), s.crossings().len());
+                assert_eq!(deep, 0, "{template}: leather in the window");
+                assert!((area - want).abs() < 0.03 * want, "{template}: {area:.0} of {want:.0} mm2");
+                assert!(m.settled && s.recoveries() <= 2, "{template}: {} frames undone", s.recoveries());
+                assert_eq!(s.crossings().len(), 0, "{template}: the leather passes through itself");
+            }
+        }
+    }
+
+    #[test]
     fn a_window_prints_and_stays_open_in_3d() {
         let mut p = crate::templates::by_id("card-sleeve").unwrap();
         let ring = [v(-10.0, -8.0), v(12.0, -8.0), v(10.0, 9.0), v(-9.0, 7.0)];
