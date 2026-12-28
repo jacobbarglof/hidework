@@ -3,6 +3,7 @@
 // and a "Test it in 3D" section that runs the simulator for a few seconds and lists what it found.
 // The checks themselves live in crates/hidework-core/src/check.rs.
 
+import { icon } from "./icons";
 import "./checker.css";
 import { invoke } from "@tauri-apps/api/core";
 import { api } from "./api";
@@ -29,15 +30,15 @@ const panel = {
 };
 
 const GROUPS: { severity: Severity; title: string; blurb: string }[] = [
-  { severity: "problem", title: "Problems", blurb: "These will stop the pattern going together. Fix them before you cut leather." },
-  { severity: "warning", title: "Worth a look", blurb: "Probably not what you meant, or likely to make a weak or untidy job." },
-  { severity: "tip", title: "Tips", blurb: "Things worth knowing. They may well be just what you intended." },
+  { severity: "problem", title: "Problems", blurb: "Fix these before you cut." },
+  { severity: "warning", title: "Warnings", blurb: "Likely to cause a weak or untidy result." },
+  { severity: "tip", title: "Tips", blurb: "" },
 ];
 
 /** Open the checker panel (or bring it up to date if it is already open). */
 export function openChecker(): void {
   if (!panel.el) {
-    panel.el = h("aside", { id: "checker", class: "checker", role: "dialog", "aria-label": "Check my pattern" });
+    panel.el = h("aside", { id: "checker", class: "checker", role: "dialog", "aria-label": "Check pattern" });
     panel.el.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -105,14 +106,14 @@ function headline(): { text: string; sub: string; good: boolean } {
   const tips = panel.issues.length - serious;
   if (serious === 0) {
     return {
-      text: "Your pattern looks good",
-      sub: tips ? `Nothing needs fixing. There ${tips === 1 ? "is 1 tip" : `are ${tips} tips`} below you may like to read.` : "Every seam matches and nothing is in the wrong place.",
+      text: "No problems found",
+      sub: tips ? `${tips} tip${tips === 1 ? "" : "s"} below.` : "",
       good: true,
     };
   }
   return {
-    text: serious === 1 ? "1 thing to look at" : `${serious} things to look at`,
-    sub: tips ? `There ${tips === 1 ? "is also 1 tip" : `are also ${tips} tips`} further down.` : "Each one says what is wrong and how to put it right.",
+    text: serious === 1 ? "1 problem" : `${serious} problems`,
+    sub: tips ? `${tips} tip${tips === 1 ? "" : "s"} below.` : "",
     good: false,
   };
 }
@@ -124,14 +125,14 @@ function render(): void {
   const head = h(
     "div",
     { class: "checker-head" },
-    h("h2", {}, "Check my pattern"),
+    h("h2", {}, "Check pattern"),
     h("button", { type: "button", class: "checker-btn checker-close", onclick: closeChecker, "aria-label": "Close the checker" }, "Close"),
   );
   const body = h("div", { class: "checker-body" });
   if (panel.error) {
     body.append(h("p", { class: "checker-error" }, panel.error));
   } else if (panel.busy && panel.checkedVersion < 0) {
-    body.append(h("p", { class: "checker-sub" }, "Looking over your pattern…"));
+    body.append(h("p", { class: "checker-sub" }, "Checking…"));
   } else {
     const hl = headline();
     body.append(
@@ -153,8 +154,8 @@ function render(): void {
       body.append(
         h(
           "section",
-          { class: `checker-group ${g.severity}` },
-          h("h3", {}, `${g.title} (${list.length})`),
+          { class: `checker-group sev-${g.severity}` },
+          h("h3", {}, icon(g.severity === "problem" ? "bad" : g.severity === "warning" ? "warn" : "tip", 20), `${g.title} (${list.length})`),
           h("p", { class: "checker-blurb" }, g.blurb),
           ...list.map(card),
         ),
@@ -172,7 +173,7 @@ function card(i: Issue): HTMLElement {
   if (i.fixAction) buttons.push(h("button", { type: "button", class: "checker-btn primary", onclick: () => fixIt(i) }, "Fix it"));
   return h(
     "article",
-    { class: `checker-card ${i.severity}` },
+    { class: `checker-card sev-${i.severity}` },
     h("h4", {}, i.title),
     h("p", { class: "checker-msg" }, i.message),
     h("p", { class: "checker-fix" }, h("strong", {}, "How to fix it: "), i.fix),
@@ -235,8 +236,8 @@ function fixIt(i: Issue): void {
     return;
   }
   edit((p) => applyFix(p, a));
-  panel.notice = `Fixed: ${i.title}. If you did not want that, press Undo.`;
-  state.status = "Fixed. Press Undo (Ctrl+Z) to put it back.";
+  panel.notice = `Fixed: ${i.title}.`;
+  state.status = "Fixed. Ctrl+Z undoes it.";
   render();
   void runCheck();
 }
@@ -343,7 +344,7 @@ function simSection(): HTMLElement {
     h(
       "p",
       { class: "checker-blurb" },
-      "Hidework can sew the pieces together on screen and let them settle for a few seconds, then tell you if a seam won't close, a seam is under too much strain, leather pushes through leather, the leather stretches or bunches up, hardware doesn't meet, or a bag tips over.",
+      "Sews the pieces and checks for open or strained seams, collisions, stretching, hardware that misses and tipping.",
     ),
     h(
       "div",
@@ -352,13 +353,13 @@ function simSection(): HTMLElement {
     ),
   ];
   if (running) out.push(h("p", { class: "checker-sub" }, "This takes a few seconds."));
-  if (s.state === "missing") out.push(h("p", { class: "checker-sub" }, "The 3D test is not available in this version of Hidework. The checks above still apply."));
+  if (s.state === "missing") out.push(h("p", { class: "checker-sub" }, "The 3D test is not available in this version."));
   if (s.state === "failed") out.push(h("p", { class: "checker-error" }, `The 3D test could not run: ${s.error}`));
   if (s.state === "done") {
     if (!s.findings.length) {
-      out.push(h("div", { class: "checker-headline good" }, h("div", { class: "checker-big" }, "Nothing went wrong in the 3D test"), h("p", { class: "checker-sub" }, "The seams closed and the pieces settled without trouble.")));
+      out.push(h("div", { class: "checker-headline good" }, h("div", { class: "checker-big" }, "3D test passed"), h("p", { class: "checker-sub" }, "Seams closed and pieces settled.")));
     } else {
-      out.push(h("p", { class: "checker-sub" }, s.findings.length === 1 ? "The 3D test found 1 thing:" : `The 3D test found ${s.findings.length} things:`));
+      out.push(h("p", { class: "checker-sub" }, s.findings.length === 1 ? "3D test: 1 problem" : `3D test: ${s.findings.length} problems`));
       for (const f of s.findings) {
         const show = f.pieceIds.find((id) => state.project.pieces.some((p) => p.id === id));
         const showBtn = show
@@ -367,7 +368,7 @@ function simSection(): HTMLElement {
         out.push(
           h(
             "article",
-            { class: `checker-card ${f.severity}` },
+            { class: `checker-card sev-${f.severity}` },
             h("h4", {}, f.title),
             f.message ? h("p", { class: "checker-msg" }, f.message) : null,
             f.fix ? h("p", { class: "checker-fix" }, h("strong", {}, "How to fix it: "), f.fix) : null,

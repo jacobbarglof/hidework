@@ -1,4 +1,4 @@
-// Leather layout and cost: pick the leather you have, mark its flaws, see how many items fit
+// Hide layout: pick the leather you have, mark its flaws, see how many items fit
 // and where to cut, print the cutting layout, and work out what an item costs and what to
 // charge. Big, plain controls for makers who do not live in software.
 //
@@ -374,7 +374,7 @@ function outlineSvg(pts: V[], size = 120): SVGSVGElement {
 export function openHideLayout(): void {
   if (!state.project) return;
   if (!ui.root) {
-    ui.root = el("div", { class: "hw-overlay", role: "dialog", "aria-modal": "true", "aria-label": "Leather layout and cost" });
+    ui.root = el("div", { class: "hw-overlay", role: "dialog", "aria-modal": "true", "aria-label": "Hide layout" });
     ui.root.addEventListener("keydown", (e) => {
       if (e.key === "Escape") close();
     });
@@ -437,14 +437,14 @@ function render(): void {
   const root = ui.root;
   if (!root) return;
   const tabs: [typeof ui.tab, string][] = [
-    ["leather", "1. Your leather"],
-    ["fit", "2. How many can I make?"],
-    ["cost", "3. What does it cost?"],
+    ["leather", "1. Leather"],
+    ["fit", "2. Layout"],
+    ["cost", "3. Cost"],
   ];
   const head = el(
     "div",
     { class: "hw-head" },
-    el("h2", {}, "Leather layout and cost"),
+    el("h2", {}, "Hide layout"),
     el(
       "div",
       { class: "hw-tabs", role: "tablist" },
@@ -482,7 +482,7 @@ function render(): void {
 }
 
 function renderLeather(): Node[] {
-  const out: Node[] = [el("p", { class: "hw-lead" }, "Which leather do you have? Pick the shape closest to it.")];
+  const out: Node[] = [el("p", { class: "hw-lead" }, "Choose the closest shape.")];
   if (!ui.presets.length) {
     out.push(el("p", {}, "Loading the leather shapes…"));
     return out;
@@ -491,7 +491,6 @@ function renderLeather(): Node[] {
   for (const p of ui.presets) {
     const on = ui.choice.kind === "preset" && ui.choice.id === p.id;
     const area = polyArea(p.hide.outline);
-    const range = p.typicalSqft[0] === p.typicalSqft[1] ? `${p.typicalSqft[0]} sq ft` : `usually ${p.typicalSqft[0]} to ${p.typicalSqft[1]} sq ft`;
     grid.append(
       el(
         "button",
@@ -508,8 +507,7 @@ function renderLeather(): Node[] {
         },
         outlineSvg(p.hide.outline),
         el("strong", {}, p.name),
-        el("span", { class: "hw-size" }, `This one: ${areaText(area)}`),
-        el("span", { class: "hw-size" }, range),
+        el("span", { class: "hw-size" }, areaText(area)),
         el("span", { class: "hw-desc" }, p.description),
       ),
     );
@@ -527,7 +525,7 @@ function renderLeather(): Node[] {
     el(
       "div",
       { class: `hw-panel${panelOn ? " on" : ""}` },
-      el("strong", {}, "Or a panel of"),
+      el("strong", {}, "Custom panel"),
       numberInput(w, (v) => (w = v), { min: 1, label: `Width in ${unit}` }),
       el("span", {}, "by"),
       numberInput(h, (v) => (h = v), { min: 1, label: `Height in ${unit}` }),
@@ -542,16 +540,15 @@ function renderLeather(): Node[] {
       }),
     ),
   );
-  const hide = currentHide();
   out.push(
     el(
       "div",
       { class: "hw-row" },
-      el("label", { class: "hw-field" }, el("span", {}, `What did you pay for this ${hide ? hide.name.toLowerCase() : "leather"}? (optional)`), numberInput(paid() ?? 0, (v) => {
+      el("label", { class: "hw-field" }, el("span", {}, "Price paid (optional)"), numberInput(paid() ?? 0, (v) => {
         save(`paid.${choiceKey()}`, { v: v > 0 ? v : null });
       }, { min: 0, step: 0.01, label: "Price paid" })),
     ),
-    el("div", { class: "hw-actions" }, bigButton("Next: how many can I make?", () => {
+    el("div", { class: "hw-actions" }, bigButton("Next: layout", () => {
       ui.tab = "fit";
       render();
     }, "primary")),
@@ -622,7 +619,7 @@ function renderFit(): Node[] {
     "div",
     { class: "hw-pieces" },
     el("h3", {}, "Pieces that show on the outside"),
-    el("p", { class: "hw-hint" }, "These get the best leather and stay clear of small flaws."),
+    el("p", { class: "hw-hint" }, "Kept clear of small flaws."),
     ...p.pieces.map((pc) => {
       const def = !/lining|liner|stiffener|reinforc|backer|filler|welt|interfacing|inner/i.test(pc.name);
       const on = flags[pc.id] ?? def;
@@ -689,7 +686,7 @@ function renderFit(): Node[] {
     el("p", { class: "hw-lead" }, `${hide.name}: ${areaText(polyArea(hide.outline))}.`),
     marks,
     el("div", { class: "hw-split" }, el("div", { class: "hw-stage" }, ui.canvas), pieces),
-    el("div", { class: "hw-actions" }, bigButton(ui.busy ? "Working it out…" : "How many can I make?", fit, "primary huge")),
+    el("div", { class: "hw-actions" }, bigButton(ui.busy ? "Working…" : "Lay out pieces", fit, "primary huge")),
   ];
   if (ui.result) {
     const r = ui.result;
@@ -709,12 +706,12 @@ function renderFit(): Node[] {
         ),
         ...r.notes.map((n) => el("p", { class: "hw-note" }, n)),
         ...r.unplaced.map((u) => el("p", { class: "hw-warn" }, `${u.count} x ${u.name}: ${u.reason}.`)),
-        el("p", { class: "hw-hint" }, `Numbers on the pieces are the item each piece belongs to. Worked out in ${(r.elapsedMs / 1000).toFixed(1)} s from ${r.runs} tries.`),
+        el("p", { class: "hw-hint" }, "Numbers show which item each piece belongs to."),
         el(
           "div",
           { class: "hw-actions" },
           bigButton("Print the cutting layout", printLayout),
-          bigButton("What does it cost?", () => {
+          bigButton("Cost", () => {
             ui.tab = "cost";
             render();
             recost();
@@ -1024,7 +1021,7 @@ function renderCost(): Node[] {
   const rep = ui.report;
   const cur = p.currency;
   const out: Node[] = [];
-  out.push(el("div", { class: "hw-cost-top" }, ...(rep ? costTopNodes(rep, cur) : [el("p", { class: "hw-lead" }, "Working out the cost…")])));
+  out.push(el("div", { class: "hw-cost-top" }, ...(rep ? costTopNodes(rep, cur) : [el("p", { class: "hw-lead" }, "Calculating…")])));
   const r = ui.result;
   const form = el("div", { class: "hw-form" });
   if (r && r.completeItems > 0 && !ui.stale) {

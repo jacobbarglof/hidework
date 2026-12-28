@@ -1,15 +1,21 @@
 // The drafting table: draws the pattern on parchment and handles mouse editing.
 
-import { computedPiece, edit, isMulti, notify, piece, placing, selectPieces, selectedPieceId, selectedPieceIds, setStatus, snapshot, changed, state, subscribe, uid } from "./store";
-import { canvasPng } from "./dom";
+import { computedPiece, edit, isMulti, notify, piece, placing, selectPieces, selectedPieceId, selectedPieceIds, setStatus, snapshot, changed, state, subscribe, uid, whenComputed } from "./store";
+import { UI_FONT, canvasPng } from "./dom";
 import { snap as grid } from "./editing";
 import { dist, edgePoints, insertVertex, midpoint, polygonTouchesBox, toDesign } from "./ops";
+import { offerUndo } from "./commandline";
 import { fmtLen, snapStep } from "./units";
 import { cancelShape, drawDouble, drawDown, drawing, drawMove, drawUp, fmt, initDraw, paintDraw } from "./drawtools";
 import { initEdgeBox, place as placeEdgeBox } from "./edgebox";
 import { prefs, simple } from "./prefs";
+import { METAL_COLORS } from "./icons";
+import { sim3d } from "./view3d";
 import { bendEdge, edgeLength, edgeMiddle, moveEdge, outlineCopy, segmentLength } from "./shapeops";
 import { drawSnapHit, smartSnap, snapMove, type SnapHit } from "./smartsnap";
+import { init as initActionBar, place as placeActionBar } from "./actionbar";
+import { addOnFace, addWhole, arming, fitPart, matchingEdges, movePart, partInfo, placementOf, placements, settleShift, sewEdges, sewOnto, type Fit, type Placement } from "./parts";
+import { colorFor, finishFor, leatherTile, TILE_MM } from "./textures";
 import type { Edge } from "./types";
 import { addStroke, faceDepth, flatten, hooks as toolingHooks, impressions, isSelectedStroke, newStroke, paintStroke, placeDesign, pointInPolygon, selectedStrokes, simplify, strokes, strokeSize, toStaged, tooling as toolingArm, toolingOpen } from "./tooling";
 import type { ComputedPiece, Piece, ToolingStroke, V } from "./types";
@@ -18,6 +24,11 @@ const INK = "#2b1d0e";
 const OXBLOOD = "#7a1f1a";
 const GOLD = "#b08a3e";
 const OK = "#3f6b2a";
+const CREAM = "#f6ecd3";
+
+/** Lines and words on a piece: dark on light leather, cream on dark leather. Set per piece. */
+let onDark = false;
+const ink = (a: number): string => (onDark ? `rgba(250,238,214,${Math.min(1, a + 0.15)})` : `rgba(43,29,14,${a})`);
 
 const view = { scale: 3, ox: 120, oy: 80 };
 let cv: HTMLCanvasElement;
@@ -37,6 +48,7 @@ type Drag =
   | { kind: "hole"; id: string; hid: string; start: V; orig: V; moved: boolean }
   | { kind: "fold"; id: string; fid: string; start: V; orig: number; moved: boolean }
   | { kind: "hardware"; id: string; hid: string; start: V; orig: V; moved: boolean }
+  | { kind: "part"; id: string; at: Placement; start: V; shift: V; moved: boolean }
   | { kind: "mark"; id: string; mid: string; start: V; orig: V; moved: boolean }
   | { kind: "tooling"; id: string; sids: string[]; start: V; origs: V[][]; moved: boolean };
 let drag: Drag | null = null;
@@ -47,6 +59,9 @@ let editHit: SnapHit | null = null;
 let tdraft: { piece: string; pts: V[]; free: boolean; down: V | null } | null = null;
 /** A tooling box being dragged (fills and boxed designs), world mm. */
 let tbox: { piece: string | null; a: V; b: V } | null = null;
+
+/** The part being placed, drawn under the pointer: on a face (`fit`) or over a whole piece. */
+let ghost: { host: string; fit: Fit | null } | null = null;
 
 /** The modifier keys that change snapping (a mouse event, or the keys last seen). */
 type Mods = { shiftKey: boolean; altKey: boolean };
@@ -70,6 +85,8 @@ function foldSnap(v: number, pos: number, e: Mods): number {
 }
 
 export function cancelDrawing(): void {
+  arming.part = null;
+  ghost = null;
   cancelShape();
   editHit = null;
   finishTooling();
@@ -122,7 +139,7 @@ function finishDraft(close: boolean): void {
   }
   const kind = toolingArm.how === "cut" ? "cut" : "line";
   addStroke(d.piece, newStroke(kind, pts, { smooth: pts.length > 2, closed }));
-  setStatus(`${kind === "cut" ? "Cut line" : "Row of stamps"} added. Draw another, or press Esc when you are done.`);
+  setStatus(`${kind === "cut" ? "Cut line" : "Row of stamps"} added. Esc stops.`);
 }
 
 function toolingDown(w: V, e: MouseEvent): void {
@@ -379,7 +396,7 @@ function drawMeasure(): void {
   const d = dist(measure.a, measure.b);
   const inch = state.project.units === "in";
   const txt = inch ? `${(d / 25.4).toFixed(3)} in` : `${d.toFixed(1)} mm`;
-  ctx.font = `600 ${14 * prefs.scale}px 'EB Garamond', serif`;
+  ctx.font = `600 ${13 * prefs.scale}px ${UI_FONT}`;
   const tw = ctx.measureText(txt).width;
   const mx = (a.x + b.x) / 2 + 8;
   const my = (a.y + b.y) / 2 - 8;
@@ -421,6 +438,7 @@ export function initCanvas(el: HTMLCanvasElement): void {
   const host = { el, ctx: () => ctx, toScreen, scale: () => view.scale, redraw: requestDraw };
   initDraw(host);
   initEdgeBox(host);
+  initActionBar(host, () => !!drag && drag.kind !== "pan" && ("moved" in drag ? drag.moved : true));
   window.addEventListener("keydown", (e) => {
     if (e.code === "Space" && !isTyping()) spaceDown = true;
   });
@@ -438,11 +456,18 @@ export function isTyping(): boolean {
 }
 
 /** The scale that shows the whole pattern in a window this size. */
+/** Room to leave round a fitted pattern: the rulers, the length labels, the action bar above a
+ * selected piece and the zoom bar below. Less of it in a small window. */
+function fitRoom(w: number, h: number): { l: number; r: number; t: number; b: number } {
+  const k = Math.min(prefs.scale, w / 480, h / 460);
+  return { l: 94 * k, r: 76 * k, t: 104 * k, b: 92 * k };
+}
+
 function fitScale(w: number, h: number): number {
   const b = state.computed?.bounds;
   if (!b) return 1;
-  const pad = Math.min(70, 0.12 * Math.min(w, h));
-  return Math.max(0.05, Math.min((w - 2 * pad) / Math.max(10, b.max.x - b.min.x), (h - 2 * pad) / Math.max(10, b.max.y - b.min.y), 12));
+  const m = fitRoom(w, h);
+  return Math.max(0.05, Math.min((w - m.l - m.r) / Math.max(10, b.max.x - b.min.x), (h - m.t - m.b) / Math.max(10, b.max.y - b.min.y), 12));
 }
 
 /** The window's size when it was last on screen. */
@@ -474,9 +499,22 @@ export function fitView(): void {
   const r = cv.getBoundingClientRect();
   if (r.width < 1 || r.height < 1) return;
   view.scale = fitScale(r.width, r.height);
-  view.ox = r.width / 2 - ((b.min.x + b.max.x) / 2) * view.scale;
-  view.oy = r.height / 2 - ((b.min.y + b.max.y) / 2) * view.scale;
+  const m = fitRoom(r.width, r.height);
+  view.ox = (m.l + r.width - m.r) / 2 - ((b.min.x + b.max.x) / 2) * view.scale;
+  view.oy = (m.t + r.height - m.b) / 2 - ((b.min.y + b.max.y) / 2) * view.scale;
   requestDraw();
+}
+
+/** Fit the pattern again when a piece just added is not fully in view. */
+export async function bringIntoView(id: string): Promise<void> {
+  await whenComputed();
+  const pc = piece(id);
+  const cp = computedPiece(id);
+  const v = viewRect();
+  if (!pc || !cp || !v) return;
+  const a = addV(cp.bounds.min, pc.position);
+  const b = addV(cp.bounds.max, pc.position);
+  if (a.x < v.min.x || a.y < v.min.y || b.x > v.max.x || b.y > v.max.y) fitView();
 }
 
 export function panToWorld(p: V): void {
@@ -513,8 +551,33 @@ function path(pts: V[], off: V, closed: boolean): void {
   if (closed) ctx.closePath();
 }
 
+let paperFill: CanvasPattern | null = null;
+/** Faint fibres, so the sheet reads as pattern paper. */
+function paper(): CanvasPattern | string {
+  if (paperFill) return paperFill;
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d")!;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 900; i++) {
+    const x = rnd() * 256;
+    const y = rnd() * 256;
+    const a = rnd() * Math.PI;
+    const l = 3 + rnd() * 9;
+    g.strokeStyle = rnd() > 0.5 ? "rgba(120,84,44,0.07)" : "rgba(255,252,240,0.16)";
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + Math.cos(a) * l, y + Math.sin(a) * l, x + Math.cos(a + 0.5) * l * 1.6, y + Math.sin(a + 0.5) * l * 1.6);
+    g.stroke();
+  }
+  return (paperFill = ctx.createPattern(c, "repeat")) ?? "transparent";
+}
+
 function drawBackground(w: number, h: number): void {
-  ctx.fillStyle = "#efe2c4";
+  ctx.fillStyle = "#eadcbb";
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = paper();
   ctx.fillRect(0, 0, w, h);
   const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
   g.addColorStop(0, "rgba(255,248,230,0.35)");
@@ -549,43 +612,133 @@ function drawBackground(w: number, h: number): void {
   lines(major, grid.on ? "rgba(110,75,40,0.30)" : "rgba(110,75,40,0.22)");
 }
 
-function fillFor(pc: Piece): string {
-  const kind = state.project.materials.find((m) => m.id === pc.materialId)?.kind;
-  if (kind === "waxedCanvas") return "rgba(118,122,72,0.30)";
-  if (kind === "other") return "rgba(120,110,100,0.22)";
-  return "rgba(168,104,52,0.30)";
+/** The colour of a piece's leather, and its grain as a pattern that moves with the piece. */
+function leatherOf(pc: Piece): { color: string; grain: CanvasPattern | null } {
+  const m = state.project.materials.find((x) => x.id === pc.materialId);
+  const kind = m?.kind ?? "leather";
+  const name = m?.name ?? "";
+  const color = m?.color ?? colorFor(kind, name);
+  const tile = leatherTile(color, finishFor(kind, name));
+  const grain = ctx.createPattern(tile, "repeat");
+  const o = toScreen(pc.position);
+  const k = (TILE_MM * view.scale) / tile.width;
+  grain?.setTransform(new DOMMatrix([k, 0, 0, k, o.x, o.y]));
+  return { color, grain };
+}
+
+function isDark(hex: string): boolean {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 128;
+}
+
+/** For each stitch of each run, whether its edge is sewn to something (kept per computed piece). */
+const sewnCache = new WeakMap<ComputedPiece, boolean[]>();
+function sewnRuns(pc: Piece, cp: ComputedPiece): boolean[] {
+  const hit = sewnCache.get(cp);
+  if (hit) return hit;
+  const edges = new Set(state.project.joins.flatMap((j) => [j.a, j.b].filter((r) => r.pieceId === pc.id).flatMap((r) => r.edges)));
+  const m = cp.outline.length;
+  const out = cp.stitchRuns.map((run) => {
+    const h = run.holes[Math.floor(run.holes.length / 2)];
+    if (!h || !edges.size) return false;
+    let best = Infinity;
+    let edge: number | null = null;
+    for (let i = 0; i < m; i++) {
+      const d = segDist(h, cp.outline[i], cp.outline[(i + 1) % m]);
+      if (d < best && cp.outlineEdges[i] !== null) [best, edge] = [d, cp.outlineEdges[i]];
+    }
+    return edge !== null && edges.has(edge);
+  });
+  sewnCache.set(cp, out);
+  return out;
+}
+
+/** Saddle stitching between the holes of a sewn run: short slanted threads with a lit side. */
+function drawThread(holes: V[], closed: boolean, off: V, s: number): void {
+  // Thin when zoomed out, so a narrow strap still shows its leather.
+  const w = Math.max(Math.min(1.6, 0.8 + s * 0.8), 0.85 * s);
+  const n = holes.length;
+  const color = state.project.threadColor ?? "#efe4c8";
+  for (const [style, dy, width] of [["rgba(20,10,4,0.45)", w * 0.35, w * 1.15], [color, 0, w]] as [string, number, number][]) {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (let i = 0; i + 1 < n + (closed ? 1 : 0); i++) {
+      const a = toScreen(addV(holes[i], off));
+      const b = toScreen(addV(holes[(i + 1) % n], off));
+      const dx = b.x - a.x;
+      const dyy = b.y - a.y;
+      const l = Math.hypot(dx, dyy) || 1;
+      // Slightly across the line, as saddle stitches lie.
+      const nx = (-dyy / l) * w * 0.35;
+      const ny = (dx / l) * w * 0.35;
+      ctx.moveTo(a.x + dx * 0.14 + nx, a.y + dyy * 0.14 + ny + dy);
+      ctx.lineTo(b.x - dx * 0.14 - nx, b.y - dyy * 0.14 - ny + dy);
+    }
+    ctx.stroke();
+    ctx.lineCap = "butt";
+  }
 }
 
 function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
   const off = pc.position;
   const s = view.scale;
-  // Leather body with a soft shadow.
+  const { color, grain } = leatherOf(pc);
+  onDark = isDark(color);
+  // The leather: its own colour and grain, a soft shadow, a dark burnished edge and a lit rim.
   ctx.save();
-  ctx.shadowColor = "rgba(60,35,15,0.35)";
-  ctx.shadowBlur = 10;
-  ctx.shadowOffsetY = 3;
+  ctx.shadowColor = "rgba(50,28,10,0.5)";
+  ctx.shadowBlur = selected ? 18 : 11;
+  ctx.shadowOffsetY = selected ? 5 : 3;
   path(cp.cut, off, true);
-  ctx.fillStyle = fillFor(pc);
+  ctx.fillStyle = color;
   ctx.fill();
   ctx.restore();
+  ctx.save();
   path(cp.cut, off, true);
-  ctx.strokeStyle = selected ? OXBLOOD : INK;
-  ctx.lineWidth = selected ? 2.2 : 1.4;
+  ctx.clip();
+  if (grain) {
+    ctx.fillStyle = grain;
+    ctx.fill();
+  }
+  const rim = Math.max(1.5, Math.min(6, 0.9 * s));
+  ctx.strokeStyle = "rgba(255,240,214,0.28)";
+  ctx.lineWidth = rim * 2 + 2.5;
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(40,18,6,0.62)";
+  ctx.lineWidth = rim * 2;
+  ctx.stroke();
+  ctx.restore();
+  path(cp.cut, off, true);
   ctx.setLineDash([]);
+  if (selected) {
+    ctx.strokeStyle = CREAM;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  }
+  ctx.strokeStyle = selected ? OXBLOOD : INK;
+  ctx.lineWidth = selected ? 2.6 : 1.2;
   ctx.stroke();
   if (pc.seamAllowanceMm > 0) {
     path(cp.outline, off, true);
     ctx.setLineDash([6, 4]);
     ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(43,29,14,0.6)";
+    ctx.strokeStyle = ink(0.6);
     ctx.stroke();
     ctx.setLineDash([]);
   }
   // Stitch holes.
-  ctx.fillStyle = INK;
+  // Sewn edges show their thread; edges not sewn yet show open holes.
+  const sewn = sewnRuns(pc, cp);
+  ctx.fillStyle = ink(0.9);
   const hr = Math.max(1.1, (pc.stitch.holeMm / 2) * s);
-  for (const run of cp.stitchRuns) {
+  cp.stitchRuns.forEach((run, ri) => {
     const n = run.holes.length;
+    if (sewn[ri] && !run.lace) {
+      drawThread(run.holes, run.closed, off, s);
+      return;
+    }
     run.holes.forEach((h, k) => {
       const p = toScreen(addV(h, off));
       if (run.lace) {
@@ -595,7 +748,7 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
         const half = (pc.stitch.holeMm / 2) * s;
         const dx = ((b.x - a.x) / len) * half;
         const dy = ((b.y - a.y) / len) * half;
-        ctx.strokeStyle = INK;
+        ctx.strokeStyle = ink(0.9);
         ctx.lineWidth = Math.max(1.4, 0.9 * s);
         ctx.beginPath();
         ctx.moveTo(p.x - dx, p.y - dy);
@@ -607,7 +760,7 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
         ctx.fill();
       }
     });
-  }
+  });
   // Glue bands and crease lines.
   for (const line of cp.glue ?? []) {
     path(line, off, false);
@@ -620,13 +773,13 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
   for (const line of cp.creases ?? []) {
     path(line, off, false);
     ctx.lineWidth = 0.8;
-    ctx.strokeStyle = "rgba(43,29,14,0.45)";
+    ctx.strokeStyle = ink(0.45);
     ctx.stroke();
   }
   // Folds.
   for (const f of cp.folds) {
     const sel = state.sel.kind === "fold" && state.sel.id === f.id;
-    ctx.strokeStyle = sel ? OXBLOOD : "rgba(43,29,14,0.55)";
+    ctx.strokeStyle = sel ? (onDark ? "#ffc9a8" : OXBLOOD) : ink(0.55);
     ctx.lineWidth = 1;
     ctx.setLineDash([2, 3]);
     for (const seg of [...f.start, ...f.end]) {
@@ -635,7 +788,7 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
     }
     ctx.setLineDash([10, 3, 2, 3]);
     ctx.lineWidth = sel ? 2.4 : 1.4;
-    ctx.strokeStyle = sel ? OXBLOOD : INK;
+    ctx.strokeStyle = sel ? (onDark ? "#ffc9a8" : OXBLOOD) : ink(0.9);
     for (const seg of f.center) {
       path(seg, off, false);
       ctx.stroke();
@@ -644,8 +797,8 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
     const first = f.center[0];
     if (first) {
       const p = toScreen(addV(first[0], off));
-      ctx.fillStyle = sel ? OXBLOOD : INK;
-      ctx.font = `italic ${13 * prefs.scale}px 'EB Garamond', serif`;
+      ctx.fillStyle = sel ? (onDark ? "#ffc9a8" : OXBLOOD) : ink(0.9);
+      ctx.font = `${12 * prefs.scale}px ${UI_FONT}`;
       ctx.fillText(`fold  +${fmtLen(f.shiftMm, state.project.units)}`, p.x + 8, p.y - 5);
     }
   }
@@ -654,7 +807,7 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
     path(line, off, false);
     ctx.setLineDash([4, 3]);
     ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(122,31,26,0.75)";
+    ctx.strokeStyle = onDark ? "rgba(255,176,140,0.8)" : "rgba(122,31,26,0.75)";
     ctx.stroke();
     ctx.setLineDash([]);
   }
@@ -663,7 +816,7 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
     const p = toScreen(addV(h.center, off));
     const sel = state.sel.kind === "hole" && state.sel.id === h.id;
     const r = Math.max(3, (h.diameterMm / 2) * s);
-    ctx.strokeStyle = sel ? OXBLOOD : INK;
+    ctx.strokeStyle = sel ? (onDark ? "#ffc9a8" : OXBLOOD) : ink(0.9);
     ctx.lineWidth = sel ? 2 : 1.2;
     if ((h.lengthMm ?? 0) > h.diameterMm) {
       const half = (((h.lengthMm ?? 0) - h.diameterMm) / 2) * s;
@@ -691,21 +844,36 @@ function drawPiece(pc: Piece, cp: ComputedPiece, selected: boolean): void {
   drawHardware(pc, cp, off);
   // Name.
   const c = toScreen(addV({ x: (cp.bounds.min.x + cp.bounds.max.x) / 2, y: (cp.bounds.min.y + cp.bounds.max.y) / 2 }, off));
-  ctx.fillStyle = selected ? OXBLOOD : "rgba(43,29,14,0.85)";
+  // Moved up or down when a sewn-on part's outline covers the middle.
+  const over = placements().filter((q) => q.host.id === pc.id).map((q) => {
+    const b = computedPiece(q.part.id)!.bounds;
+    return [toScreen(addV({ x: 0, y: b.min.y + q.shift.y }, off)).y, toScreen(addV({ x: 0, y: b.max.y + q.shift.y }, off)).y];
+  });
+  if (over.length) {
+    const tall = (cp.bounds.max.y - cp.bounds.min.y) * s;
+    const top = c.y - tall / 2;
+    const clear = (y: number) => over.every(([a, b]) => y + Math.min(26 * prefs.scale, tall * 0.08) < a || y - 16 * prefs.scale > b);
+    const free = [0.5, 0.25, 0.8, 0.12, 0.9].map((k) => top + tall * k).find(clear);
+    if (free !== undefined) c.y = free;
+  }
+  ctx.fillStyle = ink(selected ? 1 : 0.92);
   ctx.textAlign = "center";
   // A label shrinks to fit its piece and is left out where it could not be read, so the names of
   // small pieces do not run over their neighbours. The selected piece always shows its name.
   const room = (cp.bounds.max.x - cp.bounds.min.x) * s * 0.94;
-  const label = (text: string, font: (px: number) => string, px: number, least: number, y: number): boolean => {
+  // Nor does it spill out above or below: a thin strap shows its name only when zoomed in.
+  const half = ((cp.bounds.max.y - cp.bounds.min.y) * s) / 2;
+  const label = (text: string, font: (px: number) => string, px: number, least: number, y: number, always = selected): boolean => {
+    if (!always && Math.max(least, y - c.y) > half) return false;
     ctx.font = font(px);
     const fitted = Math.min(px, (px * room) / Math.max(1, ctx.measureText(text).width));
-    if (fitted < least && !selected) return false;
+    if (fitted < least && !always) return false;
     ctx.font = font(Math.max(least, fitted));
     ctx.fillText(text, c.x, y);
     return true;
   };
-  if (label(pc.name, (px) => `600 ${px}px Cinzel, serif`, Math.max(11, Math.min(20 * prefs.scale, 4.5 * s)), 9, c.y)) {
-    label(`cut ${pc.cutCount}  ·  ${cp.materialName}`, (px) => `italic ${px}px 'EB Garamond', serif`, Math.max(10, Math.min(15 * prefs.scale, 3 * s)), 9, c.y + Math.max(14, Math.min(22 * prefs.scale, 5 * s)));
+  if (label(pc.name, (px) => `600 ${px}px ${UI_FONT}`, Math.max(11, Math.min(16 * prefs.scale, 4 * s)), 9, c.y)) {
+    label(`cut ${pc.cutCount}  ·  ${cp.materialName}`, (px) => `${px}px ${UI_FONT}`, Math.max(10, Math.min(12.5 * prefs.scale, 2.8 * s)), 9, c.y + Math.max(14, Math.min(22 * prefs.scale, 5 * s)), false);
   }
   ctx.textAlign = "left";
 }
@@ -737,15 +905,15 @@ function drawMarks(pc: Piece, cp: ComputedPiece, off: V): void {
     }
     if (mk.kind !== "perforate") {
       ctx.setLineDash([5, 3]);
-      ctx.strokeStyle = sel ? OXBLOOD : "rgba(43,29,14,0.7)";
+      ctx.strokeStyle = sel ? (onDark ? "#ffc9a8" : OXBLOOD) : ink(0.7);
       ctx.lineWidth = sel ? 2 : 1;
       ctx.strokeRect(-w / 2, -hgt / 2, w, hgt);
       ctx.setLineDash([]);
-      ctx.fillStyle = sel ? OXBLOOD : INK;
+      ctx.fillStyle = sel ? (onDark ? "#ffc9a8" : OXBLOOD) : ink(0.9);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const label = mk.text || mk.kind;
-      ctx.font = `${mk.kind === "text" || mk.kind === "stamp" ? "600 " : "italic "}${Math.max(9, Math.min(hgt * 0.6, 16))}px ${mk.kind === "text" ? "Cinzel, serif" : "'EB Garamond', serif"}`;
+      ctx.font = `${mk.kind === "text" || mk.kind === "stamp" ? "600 " : ""}${Math.max(9, Math.min(hgt * 0.6, 16))}px ${mk.kind === "text" ? "Cinzel, serif" : UI_FONT}`;
       ctx.fillText(label, 0, 0, w * 0.95);
       ctx.textBaseline = "alphabetic";
       ctx.textAlign = "left";
@@ -770,10 +938,27 @@ function drawHardware(pc: Piece, cp: ComputedPiece, off: V): void {
     ctx.translate(c.x, c.y);
     ctx.rotate(((hw.angleDeg ?? 0) * Math.PI) / 180);
     ctx.strokeStyle = sel ? OXBLOOD : GOLD;
-    ctx.fillStyle = "rgba(176,138,62,0.18)";
-    ctx.lineWidth = sel ? 2.2 : 1.4;
-    const r = Math.max(6, (size || 10 * s) / 2);
+    ctx.lineWidth = sel ? 2.4 : 1.4;
+    const r = Math.max(3.5, (size || 10 * s) / 2);
     const k = hw.kind;
+    const ring = k === "d-ring" || k === "square-ring" || k === "buckle" || k === "key-ring" || k === "o-ring";
+    if (ring) {
+      ctx.fillStyle = "rgba(30,16,6,0.12)";
+      ctx.lineWidth = Math.max(2.4, 0.9 * s);
+      if (!sel) ctx.strokeStyle = METAL_COLORS[sim3d.metal] ?? GOLD;
+    } else {
+      // Domed metal, lit from the top left.
+      const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.08, 0, 0, r * 1.05);
+      const c = METAL_COLORS[sim3d.metal] ?? GOLD;
+      g.addColorStop(0, "#fffaf0");
+      g.addColorStop(0.35, c);
+      g.addColorStop(1, "#4a3413");
+      ctx.fillStyle = g;
+      if (!sel) ctx.strokeStyle = "rgba(43,24,6,0.8)";
+    }
+    ctx.shadowColor = "rgba(20,8,0,0.45)";
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 1.5;
     ctx.beginPath();
     if (k === "d-ring") {
       ctx.moveTo(-r, -r * 0.2);
@@ -795,8 +980,8 @@ function drawHardware(pc: Piece, cp: ComputedPiece, off: V): void {
     ctx.stroke();
     ctx.restore();
     if (sel || s > 2.5) {
-      ctx.fillStyle = sel ? OXBLOOD : "rgba(43,29,14,0.7)";
-      ctx.font = `italic ${Math.max(10, Math.min(13 * prefs.scale, 2.6 * s))}px 'EB Garamond', serif`;
+      ctx.fillStyle = sel ? (onDark ? "#ffc9a8" : OXBLOOD) : ink(0.7);
+      ctx.font = `${Math.max(10, Math.min(13 * prefs.scale, 2.6 * s))}px ${UI_FONT}`;
       ctx.textAlign = "center";
       ctx.fillText(hw.label || k.replace(/-/g, " "), c.x, c.y + r + 12);
       ctx.textAlign = "left";
@@ -908,7 +1093,7 @@ function drawEdgeInfo(pc: Piece, cp: ComputedPiece): void {
       ny = -ny;
     }
     const text = fmt(edgeLength(pc, i));
-    ctx.font = `${strong ? 700 : 600} ${size}px 'EB Garamond', serif`;
+    ctx.font = `${strong ? 700 : 600} ${size}px ${UI_FONT}`;
     const tw = ctx.measureText(text).width;
     const off = 14 + Math.abs(nx) * (tw / 2) + Math.abs(ny) * (size / 2);
     const x = m.x + nx * off;
@@ -936,8 +1121,18 @@ function drawJoins(): void {
   if (!comp) return;
   for (const j of state.project.joins) {
     const rep = comp.joins.find((r) => r.id === j.id);
+    const selectedJoin = state.sel.kind === "join" && state.sel.id === j.id;
+    // A part sewn onto a face shows as its outline there (drawPlacements); the link shows with it.
+    const near = selectedJoin || state.tool === "join" || selectedPieceIds().some((id) => id === j.a.pieceId || id === j.b.pieceId);
+    const spot = !j.b.edges.length ? placementOf(j) : null;
     const ends: V[] = [];
     for (const ref of [j.a, j.b]) {
+      if (ref === j.b && spot) {
+        const b = computedPiece(spot.part.id)!.bounds;
+        ends.push(toScreen(addV({ x: (b.min.x + b.max.x) / 2 + spot.shift.x, y: (b.min.y + b.max.y) / 2 + spot.shift.y }, spot.host.position)));
+        continue;
+      }
+      if (!ref.edges.length) continue;
       const pc = piece(ref.pieceId);
       const cp = computedPiece(ref.pieceId);
       if (!pc || !cp) continue;
@@ -945,14 +1140,14 @@ function drawJoins(): void {
       ends.push(toScreen(addV(midpoint(pts), pc.position)));
     }
     if (ends.length !== 2) continue;
-    const selected = state.sel.kind === "join" && state.sel.id === j.id;
+    const selected = selectedJoin;
     const color = rep?.ok ? OK : OXBLOOD;
     const [a, b] = ends;
     const mx = (a.x + b.x) / 2;
     const my = (a.y + b.y) / 2;
     const bend = Math.max(30, dist(a, b) * 0.25);
     ctx.strokeStyle = color;
-    ctx.globalAlpha = selected ? 1 : 0.55;
+    ctx.globalAlpha = selected ? 1 : near ? 0.8 : 0.22;
     ctx.lineWidth = selected ? 2.4 : 1.4;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
@@ -968,6 +1163,199 @@ function drawJoins(): void {
     }
     ctx.globalAlpha = 1;
   }
+}
+
+/** Every sewn-on part, outlined where it goes on the piece under it. */
+function drawPlacements(): void {
+  for (const p of placements()) {
+    const cp = computedPiece(p.part.id)!;
+    const on = selectedPieceId() === p.part.id;
+    const off = addV(p.host.position, p.shift);
+    onDark = isDark(leatherOf(p.host).color);
+    path(cp.outline, off, true);
+    ctx.fillStyle = on ? "rgba(199,154,75,0.30)" : onDark ? "rgba(255,240,214,0.10)" : "rgba(43,24,8,0.10)";
+    ctx.fill();
+    ctx.setLineDash([7, 4]);
+    ctx.lineWidth = on ? 2.4 : 1.5;
+    ctx.strokeStyle = on ? (onDark ? "#ffd58a" : OXBLOOD) : ink(0.75);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const b = cp.bounds;
+    const w = (b.max.x - b.min.x) * view.scale;
+    const size = 12 * prefs.scale;
+    ctx.font = `600 ${size}px ${UI_FONT}`;
+    if (ctx.measureText(p.part.name).width < w - 8 && (b.max.y - b.min.y) * view.scale > size * 1.6) {
+      const c = toScreen(addV({ x: (b.min.x + b.max.x) / 2, y: b.min.y }, off));
+      ctx.fillStyle = ink(0.9);
+      ctx.textAlign = "center";
+      ctx.fillText(p.part.name, c.x, c.y + size * 1.35);
+      ctx.textAlign = "left";
+    }
+  }
+}
+
+/** The part about to be added, under the pointer. */
+function drawGhost(): void {
+  if (!arming.part || !ghost) return;
+  const pc = piece(ghost.host);
+  const cp = computedPiece(ghost.host);
+  if (!pc || !cp) return;
+  if (!ghost.fit) {
+    path(cp.outline, pc.position, true);
+    ctx.fillStyle = "rgba(199,154,75,0.28)";
+    ctx.fill();
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    return;
+  }
+  const f = ghost.fit;
+  const a = toScreen(addV({ x: f.x, y: f.y }, pc.position));
+  const w = f.w * view.scale;
+  const h = f.h * view.scale;
+  const { color, grain } = leatherOf(pc);
+  ctx.save();
+  ctx.shadowColor = "rgba(20,8,0,0.55)";
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 5;
+  ctx.globalAlpha = 0.95;
+  ctx.fillStyle = color;
+  ctx.fillRect(a.x, a.y, w, h);
+  ctx.restore();
+  if (grain) {
+    ctx.fillStyle = grain;
+    ctx.fillRect(a.x, a.y, w, h);
+  }
+  const m = pc.stitch.marginMm;
+  const q = (x: number, y: number): V => ({ x: f.x + x, y: f.y + y });
+  const runs = arming.part === "loop" ? [[q(m, m), q(m, f.h - m)], [q(f.w - m, m), q(f.w - m, f.h - m)]] : [[q(m, 0), q(m, f.h - m), q(f.w - m, f.h - m), q(f.w - m, 0)]];
+  for (const r of runs) {
+    const holes: V[] = [];
+    for (let i = 0; i + 1 < r.length; i++) {
+      const l = dist(r[i], r[i + 1]);
+      const n = Math.max(1, Math.round(l / pc.stitch.pitchMm));
+      for (let k = i ? 1 : 0; k <= n; k++) holes.push({ x: r[i].x + ((r[i + 1].x - r[i].x) * k) / n, y: r[i].y + ((r[i + 1].y - r[i].y) * k) / n });
+    }
+    drawThread(holes, false, pc.position, view.scale);
+  }
+  ctx.strokeStyle = CREAM;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(a.x, a.y, w, h);
+  ctx.strokeStyle = OXBLOOD;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(a.x, a.y, w, h);
+  tag(`${partInfo(arming.part).name}  ${fmt(f.w)} × ${fmt(f.h)}${f.tight ? `, too narrow for ${f.tight}` : ""}`, a.x + w / 2, a.y - 14 * prefs.scale, OXBLOOD);
+}
+
+/** A small label on a cream slip. */
+function tag(text: string, x: number, y: number, color: string): void {
+  const size = (simple() ? 14 : 13) * prefs.scale;
+  ctx.font = `600 ${size}px ${UI_FONT}`;
+  const w = ctx.measureText(text).width + 14;
+  ctx.fillStyle = "rgba(255,248,230,0.97)";
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - size / 2 - 5, w, size + 9, 4);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x, y);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+}
+
+/** While sewing: edges of the same length as the first light up, and a thread runs to the pointer. */
+function drawSewing(): void {
+  const a = state.joinPending;
+  if (state.tool !== "join" || !a) return;
+  const pc = piece(a.piece);
+  const cp = computedPiece(a.piece);
+  if (!pc || !cp) return;
+  for (const m of matchingEdges(a.piece, a.edge)) {
+    const q = piece(m.piece);
+    const cq = computedPiece(m.piece);
+    if (!q || !cq) continue;
+    drawEdgeHighlight(q, cq, m.edge, "rgba(246,236,211,0.95)", 9);
+    drawEdgeHighlight(q, cq, m.edge, "#4f8a34", 5);
+  }
+  drawEdgeHighlight(pc, cp, a.edge, CREAM, 9);
+  drawEdgeHighlight(pc, cp, a.edge, OXBLOOD, 5);
+  const from = toScreen(addV(midpoint(edgePoints(cp, a.edge)), pc.position));
+  if (!hoverWorld) return;
+  const to = toScreen(hoverWorld);
+  for (const [c, w] of [["rgba(40,18,6,0.5)", 4], [state.project.threadColor ?? "#efe4c8", 2.4]] as [string, number][]) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.quadraticCurveTo((from.x + to.x) / 2, Math.max(from.y, to.y) + 30, to.x, to.y);
+    ctx.stroke();
+  }
+  if (hover && !(hover.piece === a.piece && hover.edge === a.edge)) {
+    const la = cp.edges[a.edge]?.lengthMm ?? 0;
+    const lb = computedPiece(hover.piece)?.edges[hover.edge]?.lengthMm ?? 0;
+    const d = Math.abs(la - lb);
+    const good = d <= Math.max(1.5, la * 0.015);
+    tag(good ? `${fmt(la)}, matches` : `${fmt(d)} ${lb > la ? "longer" : "shorter"}`, to.x, to.y - 26 * prefs.scale, good ? OK : OXBLOOD);
+  }
+}
+
+/** Rulers along the top and left in the project's units. */
+function drawRulers(w: number, h: number): void {
+  const t = Math.round(20 * prefs.scale);
+  const inch = state.project.units === "in";
+  const base = inch ? 25.4 : 10;
+  let step = base;
+  while (step * view.scale < 46 * prefs.scale) step *= step === base * 2 ? 2.5 : 2;
+  const sub = inch && step === base ? 8 : 10;
+  ctx.fillStyle = "#d9bd84";
+  ctx.fillRect(0, 0, w, t);
+  ctx.fillRect(0, 0, t, h);
+  ctx.strokeStyle = "rgba(60,34,12,0.7)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(t + 0.5, h);
+  ctx.lineTo(t + 0.5, t + 0.5);
+  ctx.lineTo(w, t + 0.5);
+  const tl = toWorld(t, t);
+  const br = toWorld(w, h);
+  const small = (step / sub) * view.scale >= 4 ? sub : 2;
+  const marks: [string, number, boolean][] = [];
+  for (const down of [false, true]) {
+    const a = down ? tl.y : tl.x;
+    const b = down ? br.y : br.x;
+    const d = step / small;
+    for (let k = Math.ceil(a / d); k * d <= b; k++) {
+      const p = Math.round(down ? view.oy + k * d * view.scale : view.ox + k * d * view.scale) + 0.5;
+      const big = k % small === 0;
+      const l = big ? t * 0.62 : k % (small / 2) === 0 ? t * 0.42 : t * 0.26;
+      if (down) (ctx.moveTo(t, p), ctx.lineTo(t - l, p));
+      else (ctx.moveTo(p, t), ctx.lineTo(p, t - l));
+      if (big) marks.push([String(Math.round(((k / small) * step) / (inch ? 25.4 : 1))), p, down]);
+    }
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#3a200a";
+  ctx.font = `600 ${Math.round(10 * prefs.scale)}px ${UI_FONT}`;
+  for (const [text, p, down] of marks) {
+    if (down) {
+      ctx.save();
+      ctx.translate(t * 0.46, p + 3);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "right";
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    } else ctx.fillText(text, p + 3, t * 0.52);
+  }
+  ctx.fillStyle = "#c4a263";
+  ctx.fillRect(0, 0, t, t);
+  ctx.fillStyle = "#3a200a";
+  ctx.textAlign = "center";
+  ctx.fillText(inch ? "in" : "mm", t / 2, t * 0.66);
+  ctx.textAlign = "left";
 }
 
 function drawFoldPreview(): void {
@@ -1004,51 +1392,29 @@ function draw(): void {
     const cp = computedPiece(pc.id);
     if (cp) drawPiece(pc, cp, selected.has(pc.id));
   }
+  drawPlacements();
   drawJoins();
   if (hover) {
     const pc = piece(hover.piece);
     const cp = computedPiece(hover.piece);
     if (pc && cp) drawEdgeHighlight(pc, cp, hover.edge, "rgba(176,138,62,0.75)", 4);
   }
-  if (state.joinPending) {
-    const pc = piece(state.joinPending.piece);
-    const cp = computedPiece(state.joinPending.piece);
-    if (pc && cp) drawEdgeHighlight(pc, cp, state.joinPending.edge, OXBLOOD, 5);
-  }
+  drawSewing();
   if (selId) {
     const pc = piece(selId);
     const cp = computedPiece(selId);
     if (pc && cp) drawSelection(pc, cp);
   }
   drawFoldPreview();
+  drawGhost();
   drawMeasure();
   drawToolingDraft();
   drawBox();
   if (drag && editHit) drawSnapHit(ctx, editHit, toScreen, simple());
   paintDraw();
-  drawScaleBar(w, h);
+  drawRulers(w, h);
   placeEdgeBox();
-}
-
-function drawScaleBar(_w: number, h: number): void {
-  const inch = state.project.units === "in";
-  const unit = inch ? 25.4 : 10;
-  let n = 1;
-  while (n * unit * view.scale < 60) n *= inch ? 2 : 5;
-  const len = n * unit * view.scale;
-  const x = 18;
-  const y = h - 22;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(x, y - 5);
-  ctx.lineTo(x, y);
-  ctx.lineTo(x + len, y);
-  ctx.lineTo(x + len, y - 5);
-  ctx.stroke();
-  ctx.fillStyle = INK;
-  ctx.font = `italic ${13 * prefs.scale}px 'EB Garamond', serif`;
-  ctx.fillText(inch ? `${n} in` : `${n * 10} mm`, x + len + 8, y + 4);
+  placeActionBar();
 }
 
 // ---------- hit testing ----------
@@ -1215,6 +1581,23 @@ function snap(v: number, e: Mods): number {
   return Math.round(v / step) * step;
 }
 
+/** The part being added, as it would land at a point. */
+function ghostAt(w: V, e: Mods): typeof ghost {
+  const id = arming.part;
+  const host = id && hitPiece(w);
+  if (!id || !host) return null;
+  if (!partInfo(id).onFace) return { host, fit: null };
+  const pc = piece(host)!;
+  const fit = fitPart(id, pc, { x: w.x - pc.position.x, y: w.y - pc.position.y }, e.altKey ? 0 : 8 / view.scale);
+  return fit && { host, fit };
+}
+
+/** The sewn-on part whose outline is under a point (the last one drawn wins). */
+function hitPlacement(w: V): Placement | null {
+  for (const p of placements().reverse()) if (pointInPoly(w, computedPiece(p.part.id)!.outline, addV(p.host.position, p.shift))) return p;
+  return null;
+}
+
 function onDown(e: MouseEvent): void {
   cv.focus();
   const w = eventWorld(e);
@@ -1223,6 +1606,16 @@ function onDown(e: MouseEvent): void {
     return;
   }
   if (e.button !== 0) return;
+  if (arming.part) {
+    const g = ghostAt(w, e);
+    if (!g) return setStatus("Click on a piece.");
+    const id = arming.part;
+    arming.part = null;
+    ghost = null;
+    if (g.fit) addOnFace(id, g.host, g.fit);
+    else void addWhole(id, g.host).catch((err) => setStatus(String(err)));
+    return;
+  }
   if (state.tool === "tooling") {
     toolingDown(w, e);
     return;
@@ -1278,18 +1671,29 @@ function onDown(e: MouseEvent): void {
   }
   if (state.tool === "join") {
     const hit = hitEdge(w);
-    if (!hit) return;
+    if (!hit) {
+      // Inside a piece rather than on an edge: sew the first piece onto it there.
+      const from = state.joinPending;
+      const on = from && hitPiece(w);
+      if (from && on && on !== from.piece && sewOnto(from.piece, on, w)) {
+        state.joinPending = null;
+        notify();
+      }
+      return;
+    }
     if (!state.joinPending) {
       state.joinPending = hit;
-      setStatus("Now click the edge it sews to.");
+      setStatus("Click the edge it sews to, or the middle of a piece to sew it on top.");
     } else {
       const a = state.joinPending;
       if (a.piece === hit.piece && a.edge === hit.edge) return;
-      const jid = uid("j");
-      edit((p) => p.joins.push({ id: jid, a: { pieceId: a.piece, edges: [a.edge] }, b: { pieceId: hit.piece, edges: [hit.edge] } }));
+      const jid = sewEdges(a, hit);
       state.joinPending = null;
       state.sel = { kind: "join", id: jid };
-      setStatus("Joined. The inspector shows whether the two sides match.");
+      const la = computedPiece(a.piece)?.edges[a.edge]?.lengthMm ?? 0;
+      const lb = computedPiece(hit.piece)?.edges[hit.edge]?.lengthMm ?? 0;
+      const d = Math.abs(la - lb);
+      offerUndo(d <= Math.max(1.5, la * 0.015) ? "Sewn. Click another edge, or press Esc to finish." : `Sewn, but one edge is ${fmt(d)} longer. Check pattern can fix it.`);
     }
     notify();
     return;
@@ -1394,6 +1798,14 @@ function onDown(e: MouseEvent): void {
       return;
     }
   }
+  const spot = hitPlacement(w);
+  if (spot) {
+    // The outline of a sewn-on part: select the part, and drag to move it on its piece.
+    state.sel = { kind: "piece", piece: spot.part.id };
+    drag = { kind: "part", id: spot.part.id, at: spot, start: w, shift: { ...spot.shift }, moved: false };
+    notify();
+    return;
+  }
   const pid = hitPiece(w);
   if (pid) {
     state.sel = { kind: "piece", piece: pid };
@@ -1454,6 +1866,12 @@ function onMove(e: MouseEvent): void {
     cv.style.cursor = spaceDown ? "grab" : "crosshair";
     return;
   }
+  if (arming.part && drag?.kind !== "pan") {
+    ghost = inside ? ghostAt(w, e) : null;
+    if (inside) cv.style.cursor = ghost ? "copy" : "crosshair";
+    requestDraw();
+    return;
+  }
   if (state.tool === "tooling" && (tdraft || tbox)) {
     hoverWorld = w;
     if (tbox) tbox.b = w;
@@ -1478,9 +1896,9 @@ function onMove(e: MouseEvent): void {
     else if (state.tool === "join") hover = hitEdge(w);
     else if (state.tool === "select" && selectedPieceId() && !isMulti()) hover = hitEdge(w, selectedPieceId()!);
     else hover = null;
-    if (prev?.piece !== hover?.piece || prev?.edge !== hover?.edge || state.tool === "fold") requestDraw();
+    if (prev?.piece !== hover?.piece || prev?.edge !== hover?.edge || state.tool === "fold" || state.joinPending) requestDraw();
     const handle = inside && state.tool === "select" ? hitHandle(w) : null;
-    cv.style.cursor = spaceDown ? "grab" : state.tool === "select" ? (handle?.kind === "bend" ? "grab" : handle ? "move" : hover ? "move" : "default") : "crosshair";
+    cv.style.cursor = spaceDown ? "grab" : state.tool === "select" ? (handle?.kind === "bend" ? "grab" : handle ? "move" : hover ? "move" : inside && hitPlacement(w) ? "grab" : "default") : "crosshair";
     return;
   }
   if (drag.kind === "pan") {
@@ -1589,6 +2007,11 @@ function onMove(e: MouseEvent): void {
       if (x) x.at = at(drag.orig);
       break;
     }
+    case "part": {
+      const to = { x: drag.shift.x + dx, y: drag.shift.y + dy };
+      movePart({ ...drag.at, part: pc }, settleShift({ ...drag.at, part: pc }, e.shiftKey || e.altKey ? to : { x: Math.round(to.x), y: Math.round(to.y) }, e.altKey ? 0 : 6 / view.scale));
+      break;
+    }
     case "mark": {
       const x = (pc.marks ?? []).find((q) => q.id === (drag as { mid: string }).mid);
       if (x) x.center = at(drag.orig);
@@ -1636,7 +2059,7 @@ function onUp(): void {
       selectPieces([...box.base, ...hits.filter((x) => !box.base.includes(x))]);
       notify();
       const n = selectedPieceIds().length;
-      setStatus(n > 1 ? `${n} pieces selected. Drag one to move them all; Shift+click adds or removes a piece.` : n ? "1 piece selected." : "Nothing in the box.");
+      setStatus(n > 1 ? `${n} pieces selected.` : n ? "1 piece selected." : "Nothing in the box.");
     }
     requestDraw();
     return;

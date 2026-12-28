@@ -53,7 +53,7 @@ export function setUnits(u: Units): void {
   edit((p) => (p.units = u));
   if (u === "in" && Math.abs(snap.gridMm - 5) < 1e-9) snap.gridMm = 25.4 / 8;
   else if (u === "mm" && Math.abs(snap.gridMm - 25.4 / 8) < 1e-9) snap.gridMm = 5;
-  setStatus(u === "in" ? "Lengths now show in inches. Type 3/8 or 4 1/2 for fractions; 25mm still works." : "Lengths now show in millimetres. 2in still works when you type it.");
+  setStatus(u === "in" ? "Units: inches. Fractions such as 4 1/2 work." : "Units: millimetres.");
 }
 
 /** Round a design-space value to the snap grid when snap is on. */

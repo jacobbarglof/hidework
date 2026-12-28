@@ -7,18 +7,20 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "assets": "node tools/assets.mjs",
     "test": "node --experimental-strip-types --test ui/tests/*.test.mjs",
     "tauri": "tauri"
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.0.0",
-    "@fontsource/cinzel-decorative": "^5.0.0",
     "@fontsource/eb-garamond": "^5.0.0",
     "@tauri-apps/api": "^2.0.0",
     "@tauri-apps/plugin-dialog": "^2.0.0",
     "three": "^0.170.0"
   },
   "devDependencies": {
+    "@phosphor-icons/core": "^2.1.1",
+    "@tabler/icons": "^3.62.0",
     "@tauri-apps/cli": "^2.0.0",
     "@types/three": "^0.170.0",
     "typescript": "^5.6.0",

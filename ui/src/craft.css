@@ -1,0 +1,448 @@
+/* The leather style: grain on the bars, one stitched line, brass details, pictures in place of
+   plain rows. Kept to the frame and to things you pick; panels with numbers stay quiet.
+   Loaded after the layout styles, which own sizes. */
+
+:root {
+  --grain: none;
+  --thread: #d8c08e;
+  --brass: linear-gradient(180deg, #ecce8f 0%, #c79a4b 45%, #94682a 100%);
+  --cut-hi: rgba(255, 232, 196, 0.13);
+  --cut-lo: rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="light"] {
+  --thread: #a97f42;
+  --cut-hi: rgba(255, 255, 255, 0.75);
+  --cut-lo: rgba(84, 56, 28, 0.25);
+}
+
+/* ---------- bars ---------- */
+
+:root[data-theme="leather"] .appbar,
+:root[data-theme="leather"] .simplebar,
+:root[data-theme="leather"] .ribbon,
+:root[data-theme="light"] .simplebar {
+  background-image: var(--grain);
+  background-size: 190px;
+}
+
+.simplebar,
+.ribbon {
+  position: relative;
+  box-shadow: inset 0 1px 0 var(--cut-hi);
+}
+
+/* The saddle-stitched seam along the bottom of the toolbar. */
+.simplebar::after,
+.ribbon::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: repeating-linear-gradient(90deg, var(--thread) 0 7px, transparent 7px 11px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+:root[data-theme="contrast"] .simplebar::after,
+:root[data-theme="contrast"] .ribbon::after {
+  display: none;
+}
+
+/* Room for the seam under the group names. */
+.ribbon {
+  padding-bottom: 5px;
+}
+
+[data-mode="simple"] .simplebar {
+  gap: 2px;
+  padding: 5px 10px 8px;
+}
+
+[data-mode="simple"] .rb-simple {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 62px;
+  min-height: 54px;
+  padding: 4px 8px 3px;
+  background: none;
+  border-color: transparent;
+  border-radius: 6px;
+}
+
+[data-mode="simple"] .rb-simple .ico:not(.mark) {
+  width: 28px;
+  height: 28px;
+}
+
+[data-mode="simple"] .rb-simple .rb-label {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+[data-mode="simple"] .rb-simple:hover {
+  background: rgba(224, 187, 120, 0.12);
+  border-color: rgba(224, 187, 120, 0.35);
+}
+
+/* A pressed button sits into the leather. */
+[data-mode="simple"] .rb-simple.active,
+[data-mode="simple"] .rb-simple.menu-open,
+.rb-tb.active {
+  background: var(--active-bg);
+  border-color: var(--gold);
+  box-shadow: inset 0 2px 5px var(--cut-lo);
+}
+
+[data-mode="simple"] .rb-simple.show-all {
+  border-color: var(--line);
+}
+
+[data-mode="simple"] .sb-sep {
+  margin: 7px 6px;
+  border-left: 1px solid var(--cut-lo);
+  background: var(--cut-hi);
+  width: 2px;
+}
+
+/* Short windows: icons beside the words, one low row. */
+@media (max-height: 640px) and (min-width: 1100px) {
+  [data-mode="simple"] .rb-simple {
+    flex-direction: row;
+    gap: 6px;
+    min-width: 0;
+    min-height: 34px;
+  }
+
+  [data-mode="simple"] .rb-simple .ico:not(.mark) {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+:root[data-room~="narrow"] .rb-simple {
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+/* Save stays in sight on the bar above. */
+[data-mode="simple"] .quick {
+  display: flex;
+}
+
+[data-mode="simple"] .quick .rb-qa:not([data-cmd="save"]) {
+  display: none;
+}
+
+[data-mode="simple"] .quick .rb-qa {
+  width: auto;
+  height: 32px;
+  padding: 0 10px;
+}
+
+.win-title,
+.brand .title {
+  color: var(--gold-hi);
+}
+
+:root[data-theme="light"] .win-title,
+:root[data-theme="light"] .brand .title {
+  color: var(--oxblood);
+}
+
+/* Main buttons: oxblood leather with a stitched edge. */
+.easy3d-cta {
+  outline: 1.5px dashed rgba(240, 217, 168, 0.65);
+  outline-offset: -6px;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.16));
+  padding: 11px 20px;
+}
+
+/* Under the model, just above the zoom bar. */
+.easy3d.cta {
+  top: auto;
+  bottom: 64px;
+}
+
+.easy3d-cta strong {
+  font-size: 17px;
+}
+
+.btn.primary {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.14));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+:root[data-theme="contrast"] .easy3d-cta,
+:root[data-theme="contrast"] .btn.primary {
+  background-image: none;
+}
+
+/* ---------- action bar beside the selection ---------- */
+
+.actionbar {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 1px;
+  width: max-content;
+  padding: 4px;
+  background: var(--float-bg);
+  border: 1px solid var(--gold);
+  border-radius: 9px;
+  box-shadow: 0 5px 18px rgba(30, 14, 2, 0.42), inset 0 1px 0 var(--cut-hi);
+}
+
+.ab-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 8px 0 6px;
+  font-family: var(--ui);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+[data-mode="simple"] .ab-btn {
+  min-height: 36px;
+  font-size: 13.5px;
+}
+
+.ab-btn:hover,
+.ab-btn.menu-open {
+  background: var(--active-bg);
+  border-color: var(--gold);
+}
+
+.ab-btn .caret {
+  margin-left: -3px;
+  color: var(--text-soft);
+  font-size: 10px;
+}
+
+.ab-btn.ab-main {
+  color: var(--on-accent);
+  background: var(--oxblood);
+  border-color: var(--oxblood-hi);
+}
+
+.ab-btn.ab-main .ico {
+  --ico-line: var(--on-accent);
+}
+
+.ab-btn.ab-main .caret {
+  color: var(--on-accent);
+}
+
+.ab-btn.ab-main:hover {
+  filter: brightness(1.12);
+}
+
+.ab-gap {
+  width: 1px;
+  margin: 5px 4px;
+  background: var(--line);
+}
+
+/* ---------- pictures of materials, patterns and hardware ---------- */
+
+.mi-swatch {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background-size: 60px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.mi-swatch.on {
+  outline: 2px solid var(--gold-hi);
+  outline-offset: 1px;
+}
+
+.lib-item .swatch {
+  height: 38px;
+  margin: -2px -3px 4px;
+  border-radius: 3px;
+  background-size: 90px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 0 0 3px rgba(40, 18, 6, 0.28);
+}
+
+.lib-item .lib-pic {
+  align-self: center;
+  height: 40px;
+}
+
+.lib-grid.one .lib-item.pic {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  column-gap: 10px;
+  align-items: center;
+}
+
+.lib-grid.one .lib-item.pic .lib-pic {
+  grid-row: 1 / span 2;
+}
+
+.lib-grid.one .lib-item.pic strong {
+  align-self: end;
+}
+
+.lib-grid.one .lib-item.pic > span:last-child {
+  align-self: start;
+}
+
+.tpl-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 6px 3px 4px;
+}
+
+.tpl-item strong {
+  min-width: 0;
+}
+
+.tpl-pic {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 36px;
+  border-radius: 4px;
+  background: var(--parchment);
+  box-shadow: inset 0 0 0 1px rgba(60, 34, 12, 0.35);
+  overflow: hidden;
+}
+
+.tpl-pic svg {
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+}
+
+.tpl-pic path,
+.wl-thumb svg:not(.ico) path {
+  fill: #b5713a;
+  stroke: #3a1c08;
+  stroke-linejoin: round;
+}
+
+.tpl-pic path.sts,
+.wl-thumb svg:not(.ico) path.sts {
+  fill: none;
+  stroke: #f3e4bd;
+  stroke-dasharray: var(--sd);
+}
+
+.tpl-item:hover .tpl-pic {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+/* ---------- welcome ---------- */
+
+.wl-card {
+  min-height: 74px;
+  border-color: var(--line);
+  box-shadow: inset 0 1px 0 var(--cut-hi);
+}
+
+.wl-pic {
+  width: 56px;
+  height: 52px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, var(--parchment-hi), var(--parchment));
+  box-shadow: inset 0 0 0 1px rgba(60, 34, 12, 0.35);
+}
+
+.wl-pic .ico {
+  --ico-line: #3a2008;
+  --ico-leather: #b5713a;
+  --ico-accent: #b0802c;
+  --ico-steel: #8b98a2;
+}
+
+.wl-card:hover .wl-pic {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+:root[data-theme="leather"] .modal-card.welcome,
+:root[data-theme="leather"] .settings-card {
+  background-image: linear-gradient(rgba(35, 32, 30, 0.72), rgba(35, 32, 30, 0.72)), var(--grain);
+  background-size: auto, 190px;
+}
+
+/* ---------- display settings ---------- */
+
+.choice {
+  min-height: 0;
+  gap: 8px;
+  padding: 8px 8px 9px;
+}
+
+.choice strong {
+  padding-left: 2px;
+}
+
+.choice .preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.choice.on {
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+/* ---------- small windows ---------- */
+
+@media (max-width: 1000px) {
+  [data-mode="simple"] .rb-simple {
+    min-width: 0;
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+
+  [data-mode="simple"] .sb-sep {
+    margin: 7px 2px;
+  }
+}
+
+/* The zoom bars drop their words before they would wrap (the tooltips still name them). */
+.window {
+  container-type: inline-size;
+}
+
+@container (max-width: 390px) {
+  .navbar .opt-label {
+    display: none !important;
+  }
+}
+
+/* The action bar stays on one row in a narrow pattern window. */
+@container (max-width: 390px) {
+  .ab-btn {
+    padding-left: 5px;
+    padding-right: 5px;
+    gap: 4px;
+  }
+
+  .ab-sep {
+    display: none;
+  }
+}

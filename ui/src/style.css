@@ -4,45 +4,44 @@
    gilt and oxblood accents. Compact first; decoration only where it costs nothing. */
 
 :root {
-  --bg: #1d1510;
-  --dock: #2a1e16;
-  --dock-hi: #34261c;
-  --dock-lo: #20170f;
-  --line: #4a3626;
-  --line-soft: #3a2a1e;
-  --text: #eadcc0;
-  --text-soft: #b9a789;
-  --text-faint: #ab9877;
+  --bg: #161413;
+  --dock: #23201e;
+  --dock-hi: #2d2926;
+  --dock-lo: #1b1917;
+  --line: #47403a;
+  --line-soft: #342f2b;
+  --text: #ece7e0;
+  --text-soft: #bdb4a9;
+  --text-faint: #a0968b;
   --parchment: #efe2c4;
   --parchment-hi: #f6ecd3;
   --ink: #2b1d0e;
-  --gold: #c9a24a;
-  --gold-hi: #e2c174;
+  --gold: #c79a4b;
+  --gold-hi: #e0bb78;
   --oxblood: #8a2620;
   --oxblood-hi: #b23b30;
   --ok: #7fae5a;
   --bad: #e8765f;
-  --field: #160f0a;
+  --field: #151311;
   /* Icons: bright outline, one coloured part. */
-  --ico-line: #f3e7cb;
-  --ico-accent: #dcae48;
-  --ico-leather: #a8683a;
-  --ico-steel: #74838f;
-  --ico-tint: 0.14;
-  --active-bg: linear-gradient(180deg, #5d4123, #46301a);
-  --serif: "EB Garamond", Garamond, Georgia, serif;
-  --caps: Cinzel, Georgia, serif;
-  --edge: #120c08;
-  --on-accent: #fff3d9;
-  --on-accent-soft: #f0d9b5;
-  --menu-bg: #2f2218;
-  --kbd-bg: #3a2a1e;
-  --float-bg: rgba(28, 19, 12, 0.9);
+  --ico-line: #ddd6cc;
+  --ico-accent: #d3a24c;
+  --ico-leather: #9c6a45;
+  --ico-steel: #6f7d88;
+  --ico-tint: 0.1;
+  --active-bg: #443522;
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --edge: #121010;
+  --on-accent: #fff8f0;
+  --on-accent-soft: #ecd6cf;
+  --menu-bg: #2a2623;
+  --kbd-bg: #38332f;
+  --float-bg: rgba(29, 26, 24, 0.94);
   --sel-bg: rgba(138, 38, 32, 0.6);
   --sel-bg-soft: rgba(138, 38, 32, 0.35);
-  --bar-bg: linear-gradient(180deg, #3f2a1b, #2c1d13);
-  --btn-bg: linear-gradient(180deg, #3b2b1f, #2d2017);
-  --tip-bg: #f4ead2;
+  --bar-bg: #1b1917;
+  --btn-bg: #322d29;
+  --tip-bg: #2f2a27;
   --ui-scale: 1;
   color-scheme: dark;
 }
@@ -61,8 +60,8 @@ body {
 body {
   display: flex;
   flex-direction: column;
-  font-family: var(--serif);
-  font-size: 14px;
+  font-family: var(--ui);
+  font-size: 13px;
   color: var(--text);
   background: var(--bg);
   user-select: none;
@@ -83,7 +82,6 @@ body {
   padding: 0 8px 0 10px;
   background: var(--bar-bg);
   border-bottom: 1px solid var(--edge);
-  box-shadow: inset 0 -2px 0 rgba(201, 162, 74, 0.22);
   min-width: 0;
 }
 
@@ -101,15 +99,16 @@ body {
 }
 
 .brand .title {
-  font-family: "Cinzel Decorative", var(--caps);
-  font-weight: 700;
-  font-size: 17px;
-  color: var(--gold-hi);
-  letter-spacing: 0.03em;
+  font-family: var(--ui);
+  font-weight: 600;
+  font-size: 15.5px;
+  color: var(--text);
 }
 
 .caret {
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
   opacity: 0.85;
 }
 
@@ -135,15 +134,14 @@ body {
 
 .app-title strong {
   font-weight: 600;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .app-title span {
-  font-size: 12.5px;
-  font-style: italic;
+  font-size: 12px;
   color: var(--text-faint);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -165,7 +163,7 @@ body {
   padding: 0;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
@@ -200,11 +198,9 @@ body {
 
 .rtab {
   flex: none;
-  font-family: var(--caps);
-  font-weight: 700;
+  font-family: var(--ui);
+  font-weight: 600;
   font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--text-faint);
   background: none;
   border: none;
@@ -239,11 +235,11 @@ body {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-family: var(--serif);
+  font-family: var(--ui);
   color: var(--text);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: 4px;
   cursor: pointer;
   padding: 0;
   white-space: nowrap;
@@ -342,8 +338,8 @@ input[type="range"].rf-input {
 }
 
 /* ---------- icons ---------- */
-/* One outline colour that follows the theme, filled with what the thing is made of: leather, steel,
-   brass, or a faint tint for paper and screens (icons.ts). */
+/* One outline colour that follows the theme. Leather, steel and brass things are filled with their
+   material; interface icons stay one colour with a faint tint (icons.ts). */
 
 .ico {
   flex: none;
@@ -379,7 +375,25 @@ input[type="range"].rf-input {
 
 .ico .s-a {
   stroke: var(--ico-accent-line, var(--ico-accent));
-  stroke-width: 1.9;
+}
+
+/* Library icons (iconset.ts) are solid shapes, not lines. */
+.ico .ph {
+  stroke: none;
+}
+
+.ico .ph path:not([class]) {
+  fill: var(--ico-line);
+}
+
+.ico.mark {
+  --ico-line: currentColor;
+  vertical-align: -0.12em;
+}
+
+/* Stitch lines are too fine to read at small sizes. */
+.ico.sm .st {
+  display: none;
 }
 
 /* ---------- tooltips ---------- */
@@ -390,18 +404,15 @@ input[type="range"].rf-input {
   max-width: 330px;
   padding: 7px 10px 8px;
   background: var(--tip-bg);
-  color: var(--ink);
-  border: 1px solid var(--gold);
-  border-radius: 3px;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
   pointer-events: none;
-  font-size: 13.5px;
+  font-size: 12.5px;
   line-height: 1.3;
 }
 
-.tip .ico {
-  --ico-line: #3a2814;
-}
 
 .tip-head {
   display: flex;
@@ -412,7 +423,7 @@ input[type="range"].rf-input {
 
 .tip-head strong {
   flex: 1;
-  font-size: 14.5px;
+  font-size: 13.5px;
 }
 
 .tip-keys {
@@ -421,25 +432,24 @@ input[type="range"].rf-input {
 }
 
 .tip-help {
-  color: #3d2c18;
+  color: var(--text-soft);
 }
 
 .tip-type {
   margin-top: 4px;
-  font-size: 12.5px;
-  font-style: italic;
-  color: #6b5435;
+  font-size: 12px;
+  color: var(--text-faint);
 }
 
 .tip-type b {
   font-style: normal;
-  color: var(--oxblood);
+  color: var(--text);
 }
 
 .tip-off {
   margin-top: 3px;
-  font-size: 12.5px;
-  color: var(--oxblood);
+  font-size: 12px;
+  color: var(--gold-hi);
 }
 
 .kbd {
@@ -448,35 +458,78 @@ input[type="range"].rf-input {
   margin: 0 1px;
   min-width: 18px;
   text-align: center;
-  font-family: var(--serif);
+  font-family: var(--ui);
   font-size: 12px;
   line-height: 17px;
   color: var(--text);
   background: var(--kbd-bg);
   border: 1px solid var(--line);
   border-bottom-width: 2px;
-  border-radius: 3px;
+  border-radius: 4px;
   white-space: nowrap;
 }
 
 .tip .kbd {
-  color: var(--ink);
-  background: #fffaf0;
-  border-color: #b9a27a;
+  color: var(--text);
+  background: var(--kbd-bg);
+  border-color: var(--line);
 }
 
 /* ---------- buttons and fields ---------- */
 
 .btn {
-  font-family: var(--serif);
-  font-size: 13.5px;
+  font-family: var(--ui);
+  font-size: 12.5px;
   color: var(--text);
   padding: 3px 10px;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--btn-bg);
   cursor: pointer;
   white-space: nowrap;
+}
+
+.btn:has(> .ico) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.btn.primary > .ico {
+  --ico-line: currentColor;
+}
+
+.btn.danger > .ico {
+  --ico-line: currentColor;
+}
+
+/* The state of a seam or a check, in its own colour. */
+.seam > strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.seam.ok .ico,
+.checker-group .ico {
+  --ico-line: currentColor;
+  --ico-accent: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.seam.ok .ico {
+  color: var(--ok);
+}
+
+.seam.bad .ico {
+  --ico-line: var(--bad);
+  --ico-accent: color-mix(in srgb, var(--bad) 30%, transparent);
+}
+
+.checker-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .btn:hover {
@@ -492,7 +545,7 @@ input[type="range"].rf-input {
 .btn.seal {
   color: var(--on-accent);
   border-color: #5a1410;
-  background: linear-gradient(180deg, var(--oxblood-hi), var(--oxblood));
+  background: var(--oxblood);
 }
 
 .btn.quiet {
@@ -530,7 +583,7 @@ input[type="range"].rf-input {
 .sim-toggle.on {
   color: var(--on-accent);
   border-color: #5a1410;
-  background: linear-gradient(180deg, var(--oxblood-hi), var(--oxblood));
+  background: var(--oxblood);
 }
 
 .sim-toggle.on .dot {
@@ -542,13 +595,13 @@ select,
 input[type="text"],
 input[type="number"],
 textarea {
-  font-family: var(--serif);
-  font-size: 13.5px;
+  font-family: var(--ui);
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   color: var(--text);
   background: var(--field);
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: 4px;
   padding: 2px 5px;
   width: 100%;
   min-width: 0;
@@ -645,21 +698,19 @@ input[type="color"] {
 }
 
 .win-title {
-  font-family: var(--caps);
-  font-weight: 700;
+  font-family: var(--ui);
+  font-weight: 600;
   font-size: 11px;
-  color: var(--gold);
-  letter-spacing: 0.1em;
+  color: var(--text);
 }
 
 .win-sub {
-  font-size: 12.5px;
-  font-style: italic;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
 .win-btn {
-  font-family: var(--serif);
+  font-family: var(--ui);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -668,7 +719,7 @@ input[type="color"] {
   padding: 0;
   background: none;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
@@ -748,11 +799,11 @@ input[type="color"] {
   top: 30px;
   max-width: calc(100% - 140px);
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text);
   background: var(--float-bg);
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 4px;
   pointer-events: none;
 }
 
@@ -776,17 +827,15 @@ input[type="color"] {
 
 .tabs button {
   flex: 1;
-  font-family: var(--caps);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-family: var(--ui);
+  font-size: 11px;
+  font-weight: 600;
   color: var(--text-faint);
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
   padding: 7px 2px 5px;
   cursor: pointer;
-  text-transform: uppercase;
 }
 
 .tabs button:hover {
@@ -810,7 +859,7 @@ input[type="color"] {
   display: flex;
   flex-direction: column;
   min-height: 120px;
-  border-bottom: 3px double var(--line);
+  border-bottom: 1px solid var(--line-soft);
 }
 
 .property-editor {
@@ -835,22 +884,17 @@ input[type="color"] {
 h2 {
   margin: 0;
   flex: 1;
-  font-family: var(--caps);
-  font-weight: 700;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--gold);
+  font-family: var(--ui);
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--text);
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
 h2::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--line);
+  content: none;
 }
 
 .list {
@@ -864,7 +908,7 @@ h2::after {
   align-items: center;
   gap: 6px;
   padding: 3px 6px;
-  border-radius: 2px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
@@ -879,7 +923,6 @@ h2::after {
 
 .list li.empty {
   color: var(--text-faint);
-  font-style: italic;
   cursor: default;
 }
 
@@ -887,7 +930,7 @@ h2::after {
   width: 14px;
   height: 14px;
   flex: none;
-  border-radius: 2px;
+  border-radius: 4px;
   border: 1px solid rgba(0, 0, 0, 0.5);
 }
 
@@ -901,7 +944,7 @@ h2::after {
 
 .list .meta {
   color: var(--text-faint);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .list li.selected .meta {
@@ -920,11 +963,11 @@ h2::after {
   gap: 1px;
   padding: 6px 7px;
   text-align: left;
-  font-family: var(--serif);
+  font-family: var(--ui);
   color: var(--text);
   background: var(--dock-hi);
   border: 1px solid var(--line-soft);
-  border-radius: 3px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
@@ -938,19 +981,19 @@ h2::after {
 }
 
 .lib-item strong {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .lib-item span {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-faint);
   line-height: 1.2;
 }
 
 .lib-item .swatch {
   height: 6px;
-  border-radius: 2px;
+  border-radius: 4px;
   margin-bottom: 3px;
 }
 
@@ -970,7 +1013,6 @@ h2::after {
 .field-hint {
   font-size: 12px;
   color: var(--text-faint);
-  font-style: italic;
 }
 
 .row-field {
@@ -982,7 +1024,7 @@ h2::after {
 }
 
 .row-field > span {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--text-soft);
 }
 
@@ -1013,30 +1055,31 @@ h2::after {
 
 .hint {
   margin: 3px 0 6px;
-  font-size: 12.5px;
-  font-style: italic;
+  font-size: 12px;
   color: var(--text-faint);
   line-height: 1.3;
 }
 
 .warn {
   color: var(--bad);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .help {
   margin: 0;
   padding-left: 16px;
   color: var(--text-soft);
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.35;
 }
 
 .back {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin: 2px 0;
   color: var(--gold);
-  font-size: 13px;
+  font-size: 12px;
   text-decoration: none;
 }
 
@@ -1048,7 +1091,7 @@ h2::after {
   border-left: 3px solid var(--line);
   background: var(--dock-hi);
   cursor: pointer;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .seam:hover {
@@ -1070,8 +1113,8 @@ h2::after {
 .verdict {
   padding: 5px 8px;
   border: 1px solid;
-  border-radius: 2px;
-  font-size: 13px;
+  border-radius: 4px;
+  font-size: 12px;
   line-height: 1.3;
 }
 
@@ -1090,15 +1133,14 @@ h2::after {
 table.report {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   margin: 4px 0;
 }
 
 .report th {
-  font-family: var(--caps);
+  font-family: var(--ui);
   font-size: 11px;
-  letter-spacing: 0.08em;
   text-align: left;
   color: var(--text-faint);
   border-bottom: 1px solid var(--line);
@@ -1117,7 +1159,7 @@ table.report {
 
 .stat-line {
   margin: 2px 0 4px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--text-soft);
 }
 
@@ -1131,7 +1173,7 @@ table.report {
 .metric {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 12px;
   padding: 1px 0;
   border-bottom: 1px dotted var(--line-soft);
 }
@@ -1144,7 +1186,7 @@ table.report {
 
 .metric.big b {
   color: var(--gold-hi);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .variant {
@@ -1166,7 +1208,7 @@ table.report {
 
 .variant-mm {
   flex: 1;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--text-faint);
   padding-bottom: 4px;
 }
@@ -1180,7 +1222,7 @@ table.report {
   gap: 8px;
   height: 28px;
   padding: 0 10px 0 6px;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-soft);
   background: var(--dock-lo);
   border-top: 1px solid var(--edge);
@@ -1189,11 +1231,10 @@ table.report {
 
 .cmd-prompt {
   flex: none;
-  font-family: var(--caps);
-  font-weight: 700;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  color: var(--gold);
+  font-family: var(--ui);
+  font-weight: 600;
+  font-size: 11px;
+  color: var(--text-faint);
   cursor: text;
 }
 
@@ -1201,8 +1242,8 @@ table.report {
   flex: none;
   width: 230px;
   height: 21px;
-  font-size: 14px;
-  color: var(--gold-hi);
+  font-size: 13px;
+  color: var(--text);
 }
 
 .status {
@@ -1215,12 +1256,11 @@ table.report {
 
 .status.prompt {
   color: var(--gold-hi);
-  font-style: italic;
 }
 
 .info {
   flex: none;
-  color: var(--gold);
+  color: var(--text-faint);
   white-space: nowrap;
 }
 
@@ -1242,7 +1282,7 @@ table.report {
   gap: 8px;
   padding: 3px 8px 3px 5px;
   cursor: pointer;
-  border-radius: 2px;
+  border-radius: 4px;
 }
 
 .cs-row:hover {
@@ -1256,11 +1296,11 @@ table.report {
 
 .cs-word {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .cs-name {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--text-faint);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1306,11 +1346,13 @@ table.report {
   max-width: calc((100vw - 32px) / var(--ui-scale, 1));
   padding: 16px 20px 12px;
   background: var(--dock);
-  border: 1px solid var(--gold);
+  border: 1px solid var(--line);
+  border-radius: 8px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
 }
 
 .modal-card h2 {
+  font-size: 16px;
   margin-bottom: 8px;
 }
 
@@ -1320,7 +1362,8 @@ table.report {
   width: min(1200px, calc(100vw - 40px));
   height: min(780px, calc(100vh - 40px));
   background: var(--dock);
-  border: 1px solid var(--gold);
+  border: 1px solid var(--line);
+  border-radius: 8px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
 }
 
@@ -1371,14 +1414,13 @@ table.report {
 }
 
 .drape-label strong {
-  font-family: var(--caps);
+  font-family: var(--ui);
   font-size: 11px;
   color: var(--oxblood);
 }
 
 .drape-label span {
-  font-style: italic;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 ::-webkit-scrollbar {
@@ -1417,7 +1459,7 @@ table.report {
   border-radius: 4px;
   background: #eef1f4;
   color: #3b4652;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 18px;
   cursor: pointer;
   padding: 0;
@@ -1469,8 +1511,7 @@ table.report {
 }
 
 #panel-library .tabs button {
-  font-size: 10px;
-  letter-spacing: 0.05em;
+  font-size: 11px;
   padding: 7px 1px 5px;
 }
 
@@ -1497,12 +1538,10 @@ table.report {
   align-items: center;
   gap: 5px;
   padding: 2px 2px;
-  font-family: var(--caps);
-  font-weight: 700;
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--gold);
+  font-family: var(--ui);
+  font-weight: 600;
+  font-size: 11px;
+  color: var(--text-soft);
   background: none;
   border: none;
   border-bottom: 1px solid var(--line);
@@ -1516,7 +1555,7 @@ table.report {
 
 .lib-sec-toggle .chev {
   width: 10px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-soft);
 }
 
@@ -1529,7 +1568,7 @@ table.report {
 }
 
 .lib-sec-count {
-  font-family: var(--serif);
+  font-family: var(--ui);
   font-weight: 400;
   font-size: 12px;
   letter-spacing: 0;
@@ -1552,23 +1591,23 @@ table.report {
   padding: 3px 7px 4px;
   margin-bottom: 2px;
   text-align: left;
-  font-family: var(--serif);
+  font-family: var(--ui);
   color: var(--text);
-  background: var(--dock-hi);
-  border: 1px solid var(--line-soft);
-  border-left: 2px solid var(--line);
-  border-radius: 2px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
   cursor: pointer;
 }
 
 .tpl-item:hover {
-  border-color: var(--gold);
+  background: var(--dock-hi);
+  border-color: var(--line);
 }
 
 .tpl-item strong {
   display: block;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1576,7 +1615,7 @@ table.report {
 
 .tpl-item span {
   display: block;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-faint);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1614,7 +1653,7 @@ table.report {
 .modal-filter {
   margin: 4px 0 8px;
   height: 26px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .tpl-dialog {
@@ -1625,12 +1664,10 @@ table.report {
 
 .tpl-cat {
   margin: 8px 0 3px;
-  font-family: var(--caps);
-  font-weight: 700;
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--gold);
+  font-family: var(--ui);
+  font-weight: 600;
+  font-size: 11px;
+  color: var(--text-soft);
   border-bottom: 1px solid var(--line);
 }
 
@@ -1640,7 +1677,7 @@ table.report {
   width: 100%;
   padding: 4px 8px;
   text-align: left;
-  font-family: var(--serif);
+  font-family: var(--ui);
   color: var(--text);
   background: none;
   border: none;
@@ -1648,12 +1685,12 @@ table.report {
 }
 
 .tpl-row strong {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .tpl-row span {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--text-faint);
 }
 
@@ -1708,7 +1745,7 @@ table.report {
 
 .help-intro p {
   margin: 6px 0;
-  font-size: 13.5px;
+  font-size: 12.5px;
   line-height: 1.45;
   color: var(--text-soft);
 }
@@ -1752,7 +1789,6 @@ table.report {
 
 .help-word .args {
   font-weight: 400;
-  font-style: italic;
   color: var(--text-faint);
 }
 
@@ -1924,7 +1960,7 @@ table.report {
 .btn.big {
   min-height: 44px;
   padding: 8px 18px;
-  font-size: 16px;
+  font-size: 14.5px;
 }
 
 /* ================= app bar extras ================= */
@@ -1935,12 +1971,12 @@ table.report {
   gap: 5px;
   height: 28px;
   padding: 0 10px;
-  font-family: var(--serif);
-  font-size: 13.5px;
+  font-family: var(--ui);
+  font-size: 12.5px;
   color: var(--text);
   background: var(--btn-bg);
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1954,8 +1990,8 @@ table.report {
   width: auto;
   gap: 5px;
   padding: 0 10px;
-  font-family: var(--serif);
-  font-size: 14px;
+  font-family: var(--ui);
+  font-size: 13px;
   font-weight: 600;
   color: var(--text);
   border-color: var(--line);
@@ -2001,7 +2037,7 @@ table.report {
 }
 
 .rb-simple .rb-label {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.1;
   text-align: center;
@@ -2028,7 +2064,7 @@ table.report {
 [data-mode="simple"] .help-btn,
 [data-mode="simple"] .file-btn {
   height: 36px;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 [data-mode="simple"] .win-head {
@@ -2044,7 +2080,7 @@ table.report {
 }
 
 .win-btn .opt-label {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text);
 }
 
@@ -2055,7 +2091,7 @@ table.report {
 }
 
 [data-mode="simple"] .navbar .rb-label {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 [data-mode="simple"] .dock .tabs button {
@@ -2075,14 +2111,14 @@ table.report {
 
 [data-mode="simple"] .statusbar {
   height: 36px;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 [data-mode="simple"] input[type="text"],
 [data-mode="simple"] input[type="number"],
 [data-mode="simple"] select {
   min-height: 28px;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 /* ================= New project gallery ================= */
@@ -2096,7 +2132,7 @@ table.report {
 }
 
 .gallery .help-head h2 {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .gallery .tpl-dialog {
@@ -2126,7 +2162,7 @@ table.report {
   min-width: 0;
   padding: 8px;
   text-align: left;
-  font-family: var(--serif);
+  font-family: var(--ui);
   color: var(--text);
   background: var(--dock-hi);
   border: 2px solid var(--line-soft);
@@ -2165,12 +2201,12 @@ table.report {
 }
 
 .tpl-card strong {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .tpl-card span {
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.25;
   color: var(--text-soft);
   overflow: hidden;
@@ -2184,11 +2220,10 @@ table.report {
 
 .modal-card h3 {
   margin: 14px 0 6px;
-  font-family: var(--caps);
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  color: var(--gold-hi);
+  font-family: var(--ui);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text);
 }
 
 .guide-card {
@@ -2209,15 +2244,14 @@ table.report {
 
 .guide-sec p {
   margin: 3px 0;
-  font-size: 16px;
+  font-size: 14.5px;
   line-height: 1.5;
   color: var(--text);
 }
 
 .guide-foot {
   margin-top: 16px;
-  font-size: 14px;
-  font-style: italic;
+  font-size: 13px;
   color: var(--text-soft);
 }
 
@@ -2232,17 +2266,17 @@ table.report {
 }
 
 .size-row .btn:first-child {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .size-row .btn:last-child {
-  font-size: 19px;
+  font-size: 17.5px;
 }
 
 .size-now {
   min-width: 70px;
   text-align: center;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
 }
 
@@ -2259,7 +2293,7 @@ table.report {
   min-height: 64px;
   padding: 10px 12px;
   text-align: left;
-  font-family: var(--serif);
+  font-family: var(--ui);
   color: var(--text);
   background: var(--dock-hi);
   border: 2px solid var(--line);
@@ -2268,11 +2302,11 @@ table.report {
 }
 
 .choice strong {
-  font-size: 16px;
+  font-size: 14.5px;
 }
 
 .choice span {
-  font-size: 13.5px;
+  font-size: 12.5px;
   color: var(--text-soft);
 }
 
@@ -2288,15 +2322,15 @@ table.report {
 /* ================= Light theme ================= */
 
 :root[data-theme="light"] {
-  --bg: #e7dfd1;
-  --dock: #f8f4ec;
-  --dock-hi: #efe7d8;
-  --dock-lo: #e6dccb;
-  --line: #b3a07c;
-  --line-soft: #d4c6aa;
-  --text: #24180c;
-  --text-soft: #46351f;
-  --text-faint: #65523a;
+  --bg: #dedad4;
+  --dock: #f8f6f3;
+  --dock-hi: #efebe6;
+  --dock-lo: #e9e5df;
+  --line: #b5aca0;
+  --line-soft: #d8d1c8;
+  --text: #221d18;
+  --text-soft: #4b433a;
+  --text-faint: #665c51;
   --gold: #765414;
   --gold-hi: #6e4a0c;
   --ok: #2c6420;
@@ -2304,29 +2338,25 @@ table.report {
   --oxblood: #8a2620;
   --oxblood-hi: #a83228;
   --field: #ffffff;
-  --ico-line: #2e2010;
-  --ico-accent: #c8922c;
+  --ico-line: #3a332c;
+  --ico-accent: #c08a2a;
   --ico-accent-line: #8a5a0c;
-  --ico-leather: #d59a63;
+  --ico-leather: #cf9a6c;
   --ico-steel: #b4c0c9;
   --ico-tint: 0.1;
-  --active-bg: linear-gradient(180deg, #f6e2b5, #ecd29c);
-  --edge: #b3a07c;
+  --active-bg: #f0ddb8;
+  --edge: #c3bbb0;
   --on-accent: #ffffff;
   --on-accent-soft: #fbe9e4;
-  --menu-bg: #fbf8f2;
+  --menu-bg: #fcfbf9;
   --kbd-bg: #ffffff;
-  --float-bg: rgba(250, 246, 238, 0.94);
+  --float-bg: rgba(251, 249, 246, 0.96);
   --sel-bg: #a83228;
   --sel-bg-soft: rgba(168, 50, 40, 0.18);
-  --bar-bg: linear-gradient(180deg, #f3ebdd, #e3d8c4);
-  --btn-bg: linear-gradient(180deg, #fffcf6, #ece3d3);
-  --tip-bg: #fffdf8;
+  --bar-bg: #e9e5df;
+  --btn-bg: #fdfcfa;
+  --tip-bg: #ffffff;
   color-scheme: light;
-}
-
-:root[data-theme="light"] .brand .title {
-  color: #6e4a0c;
 }
 
 /* ================= High contrast theme ================= */
@@ -2409,10 +2439,19 @@ table.report {
   justify-content: center;
 }
 .win-close .win-x {
-  font-size: 20px;
+  font-size: 18.5px;
   line-height: 1;
 }
 .win-close:hover {
   color: #f0d9b5;
   background: rgba(176, 60, 46, 0.55);
+}
+
+/* Lengths in tables stay on one line. */
+.report td {
+  white-space: nowrap;
+}
+.help-table td,
+.report td:first-child {
+  white-space: normal;
 }

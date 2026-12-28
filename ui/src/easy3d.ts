@@ -9,8 +9,8 @@ import { simple } from "./prefs";
 import { notify, setStatus } from "./store";
 import { resetSim, setRunning, sim3d } from "./view3d";
 
-function big(label: string, sub: string, run: () => void): HTMLButtonElement {
-  const b = h("button", { type: "button", class: "easy3d-cta" }, icon("see3d", 34), h("span", {}, h("strong", {}, label), h("small", {}, sub)));
+function big(label: string, run: () => void): HTMLButtonElement {
+  const b = h("button", { type: "button", class: "easy3d-cta" }, icon("see3d", 34), h("span", {}, h("strong", {}, label)));
   b.addEventListener("mousedown", (e) => e.preventDefault());
   b.addEventListener("click", run);
   return b;
@@ -39,28 +39,28 @@ export function renderEasy3d(el: HTMLElement): void {
     return;
   }
   if (fresh) {
-    el.replaceChildren(big("See it in 3D", "Watch it fold and settle, as if you had made it", () => runId("see3d")));
+    el.replaceChildren(big("View in 3D", () => runId("see3d")));
     el.className = "easy3d cta";
     return;
   }
   el.className = "easy3d bar";
   el.replaceChildren(
-    small("lift", suspended ? "Pull" : "Pick it up", "Drag the material to move it.", holding, () => {
+    small("lift", suspended ? "Pull" : "Pick up", "Drag the leather to move it.", holding, () => {
       setTool3d("move", false);
       if (!sim3d.running) setRunning(true);
-      setStatus("Drag the material to move it. Release to let it settle.");
+      setStatus("Drag the leather to move it.");
     }),
-    small("settle", suspended ? "Let go" : "Put it down", "Let go of it and let it settle.", !holding && sim3d.running, () => {
+    small("settle", suspended ? "Let go" : "Put down", "Release it and let it settle.", !holding && sim3d.running, () => {
       setTool3d("orbit", false);
       setRunning(true);
-      setStatus("Settling. It stops by itself when it has come to rest.");
+      setStatus("Settling…");
     }),
-    small("reset", "Start over", "Put it back as it started.", false, () => {
+    small("reset", "Reset", "Return to the starting position.", false, () => {
       setTool3d("orbit", false);
       setRunning(false);
       void resetSim().then(() => {
         sim3d.frames = 0;
-        setStatus(suspended ? "Back at the starting position. Drag the pouch to swing it." : "Back as it started. Click See it in 3D to watch it settle again.");
+        setStatus("Back at the starting position.");
         notify();
       });
     }),

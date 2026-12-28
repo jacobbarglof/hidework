@@ -1,5 +1,4 @@
-/* Drawing prompts and the edge size box in the 2D pattern window. The pattern itself is always on
-   parchment, so these use the parchment and ink colours in every theme. */
+/* Drawing prompts and the edge size box in the 2D pattern window, in the theme's panel colours. */
 
 .draw-prompt {
   position: absolute;
@@ -8,12 +7,12 @@
   transform: translateX(-50%);
   max-width: min(640px, calc(100% - 32px));
   padding: 8px 16px 9px;
-  background: rgba(255, 248, 230, 0.96);
-  color: #2b1d0e;
-  border: 2px solid #7a1f1a;
-  border-radius: 8px;
-  box-shadow: 0 3px 10px rgba(60, 35, 15, 0.25);
-  font-family: "EB Garamond", Garamond, Georgia, serif;
+  background: var(--float-bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  font-family: var(--ui);
   text-align: center;
   pointer-events: none;
   z-index: 3;
@@ -25,29 +24,28 @@
 }
 
 .draw-prompt .dp-step {
-  font-family: Cinzel, Georgia, serif;
+  font-family: var(--ui);
   font-size: 12px;
-  letter-spacing: 0.04em;
-  color: #7a1f1a;
+  color: var(--gold-hi);
 }
 
 .draw-prompt .dp-main {
-  font-size: 19px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   line-height: 1.2;
 }
 
 .draw-prompt .dp-alt {
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.25;
-  color: #5a4630;
+  color: var(--text-soft);
 }
 
 .draw-prompt .dp-typed {
   margin-top: 4px;
-  font-size: 18px;
-  font-weight: 700;
-  color: #7a1f1a;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gold-hi);
 }
 
 .draw-prompt .dp-modewrap {
@@ -57,20 +55,20 @@
 
 .draw-prompt .dp-modes {
   display: inline-flex;
-  border: 1.5px solid #7a1f1a;
+  border: 1px solid var(--line);
   border-radius: 6px;
   overflow: hidden;
 }
 
 .draw-prompt .dp-mode {
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   padding: 2px 10px;
   border: 0;
-  border-left: 1px solid rgba(122, 31, 26, 0.45);
+  border-left: 1px solid var(--line);
   background: transparent;
-  color: #2b1d0e;
+  color: var(--text);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -80,43 +78,43 @@
 }
 
 .draw-prompt .dp-mode:hover {
-  background: rgba(122, 31, 26, 0.1);
+  background: var(--dock-hi);
 }
 
 .draw-prompt .dp-mode.on {
-  background: #7a1f1a;
-  color: #fff8e6;
+  background: var(--active-bg);
+  color: var(--gold-hi);
 }
 
 .draw-prompt .dp-modehint {
-  font-size: 13px;
-  color: #5a4630;
+  font-size: 12px;
+  color: var(--text-soft);
   margin-top: 2px;
 }
 
 .draw-prompt.big .dp-mode {
-  font-size: 17px;
+  font-size: 15.5px;
   padding: 4px 14px;
 }
 
 .draw-prompt.big .dp-modehint {
-  font-size: 15px;
-}
-
-.draw-prompt.big .dp-step {
   font-size: 14px;
 }
 
+.draw-prompt.big .dp-step {
+  font-size: 13px;
+}
+
 .draw-prompt.big .dp-main {
-  font-size: 24px;
+  font-size: 18px;
 }
 
 .draw-prompt.big .dp-alt {
-  font-size: 17px;
+  font-size: 15.5px;
 }
 
 .draw-prompt.big .dp-typed {
-  font-size: 22px;
+  font-size: 20px;
 }
 
 .edge-box {
@@ -125,20 +123,20 @@
   flex-direction: column;
   gap: 4px;
   padding: 6px 9px 7px;
-  background: rgba(255, 248, 230, 0.97);
-  color: #2b1d0e;
-  border: 1.5px solid #7a1f1a;
-  border-radius: 7px;
-  box-shadow: 0 3px 10px rgba(60, 35, 15, 0.25);
-  font-family: "EB Garamond", Garamond, Georgia, serif;
-  font-size: 14px;
+  background: var(--float-bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  font-family: var(--ui);
+  font-size: 13px;
   z-index: 3;
 }
 
 .edge-box .eb-head {
-  font-family: Cinzel, Georgia, serif;
+  font-family: var(--ui);
   font-size: 11px;
-  color: #7a1f1a;
+  color: var(--gold-hi);
 }
 
 .edge-box label {
@@ -156,32 +154,31 @@
   width: 72px;
   padding: 2px 5px;
   font: inherit;
-  font-weight: 700;
-  color: #2b1d0e;
-  background: #fffaf0;
-  border: 1px solid #8a6a44;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
   border-radius: 4px;
 }
 
 .edge-box .eb-input:focus {
-  outline: 2px solid #b08a3e;
+  outline: 2px solid var(--gold);
   outline-offset: 0;
 }
 
 .edge-box .eb-unit {
   min-width: 18px;
-  color: #5a4630;
+  color: var(--text-soft);
 }
 
 .edge-box .eb-note {
   font-size: 12px;
-  font-style: italic;
-  color: #5a4630;
+  color: var(--text-soft);
   max-width: 170px;
 }
 
 .edge-box.big {
-  font-size: 17px;
+  font-size: 15.5px;
 }
 
 .edge-box.big .eb-input {
@@ -189,6 +186,6 @@
 }
 
 .edge-box.big .eb-note {
-  font-size: 14px;
+  font-size: 13px;
   max-width: 200px;
 }

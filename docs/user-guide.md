@@ -6,31 +6,51 @@ Hidework is an open-source desktop application for designing leather goods (wall
 
 ## Quick start
 
-1. Launch Hidework. On first start, the welcome window asks **"What would you like to make?"**
-2. Choose a category (Wallets, Card holders, Bags, Belts and straps, Covers, Cases and sheaths, Small goods, or For the home) and pick one of the 52 built-in patterns, or choose **Start from a blank page**, **Bring in my own pattern**, or **Open a saved project**.
-3. Follow the five-step **Your steps** checklist on the left:
+1. Launch Hidework. On first start, the **New project** window opens.
+2. Choose a category (Wallets, Card holders, Bags, Belts and straps, Covers, Cases and sheaths, Small goods, or Home) and pick one of the 52 built-in patterns, or choose **Blank project**, **Import pattern**, or **Open project**.
+3. Follow the five-step **Steps** checklist on the left:
    - Choose a pattern
-   - Change the size
-   - Check my pattern
-   - See it in 3D
-   - Print
-4. Save your work as a `.hidework` file with **Save** (`Ctrl+S`). Hidework also autosaves a recovery copy every minute and when the window is hidden, so you can click **Pick up where you left off** on the welcome screen after an unexpected close.
+   - Set the size
+   - Check the pattern
+   - View in 3D
+   - Print the pattern
+4. Save your work as a `.hidework` file with **Save** (`Ctrl+S`). Hidework also autosaves a recovery copy every minute and when the window is hidden, so you can click **Resume last project** in the New project window after an unexpected close.
+
+## Build a product from parts
+
+Draw one piece, then add the rest. Each part comes cut, stitched and in place, and is one step to undo.
+
+1. **Draw** a piece, such as the front of a pouch.
+2. Choose **Add**, on the toolbar or on the bar beside the selected piece:
+
+| Part | What it does |
+|---|---|
+| Pocket, Card pocket, Phone pocket | Follows the pointer; click where it goes on a piece. It keeps clear of edges and folds and settles on the centre line. The label says when a piece is too narrow for a card or phone. |
+| Handle or loop | A strip sewn down at both ends, placed the same way. |
+| Flap | Sewn along the top edge, or along the selected edge. |
+| Matching back | A mirrored copy, sewn on every side but the top. |
+| Lining | A thin layer glued inside, 2 mm in from the edge. |
+
+3. A sewn-on part shows as a dashed outline on the piece under it. Drag the outline to move the part. **Put inside** and **Put outside** change its side. On a folded piece, pockets start inside.
+4. To join two pieces yourself, choose **Sew** and click an edge. Edges of the same length light up green. Click the edge it sews to, or the middle of a piece to sew it on top.
+
+The bar beside the selection changes with what you click: a piece, an edge (sew, stitch, flap, side strip, shape and finish), a corner (rounding), a fold or hardware.
 
 ## Simple mode and All tools mode
 
-Hidework has two interface modes. Switch between them at any time with **Show all tools** / **Simple tools** or from **Help > Text size and colours**.
+Hidework has two interface modes. Switch between them at any time with **All tools** / **Simple** or from **Help > Display settings**.
 
 | Area | Simple mode (default) | All tools mode |
 |---|---|---|
-| Toolbar | One short row of labelled buttons (New project, Save, Undo, Draw a piece, Change the size, Check my pattern, See it in 3D, Print, Text size, Help) | 5 workspace tabs with compact Fusion-style toolbar groups and pinnable `CAPTION` dropdowns |
+| Toolbar | One row of labelled buttons in the order a product is made (New project, Undo, Draw, Add, Sew, Hardware, Decorate, Resize, Check pattern, View in 3D, Print); **Save** is on the bar above | 5 workspace tabs with compact Fusion-style toolbar groups and dropdown lists with pins |
 | Panels | Library open on the left (Patterns, 6 common Hardware items); Browser open on the right (Pieces, Seams, simplified Property Editor with advanced options under **More options**) | Dockable Library and Browser panels (Library starts collapsed as a thin strip on the left; Browser starts open on the right) |
-| 3D controls | **See it in 3D**, then **Pick it up**, **Put it down**, and **Start over**. Suspended slings use **Pull** and **Let go**. | Full simulation controls: drag, pin, hang weights, drop objects, props, stress map, fold angle, and load readout |
+| 3D controls | **View in 3D**, then **Pick up**, **Put down**, and **Reset**. Suspended slings use **Pull** and **Let go**. | Full simulation controls: drag, pin, hang weights, drop objects, props, stress map, fold angle, and load readout |
 | Shortcuts | `Ctrl`, function keys, `Space`, `Delete`, `Esc`, and arrow keys work; single letters start the command line instead of firing tool shortcuts | Full single-key shortcuts, Rhino-style typed command line, `S` command search at the cursor, and radial right-click marking menu |
 | Right-click menu | Plain list with large rows | 8-slot radial marking menu with context actions |
 
 ### Preview a zippered sling
 
-Open a compatible sling such as Pine 17 and choose **See it in 3D**. Look for **Suspended preview** in the viewport. Drag the pouch and release it to watch it swing. Press `Space` to pause or resume.
+Open a compatible sling such as Pine 17 and choose **View in 3D**. Look for **Suspended preview** in the viewport. Drag the pouch and release it to watch it swing. Press `Space` to pause or resume.
 
 In **All tools**, choose **View > Fit** (`0` or `Home`) to see the entire strap. **View > Home view** (`Shift+Home`) returns to a close-up of the pouch and clips.
 
@@ -38,36 +58,36 @@ The zipper stays closed and the padded panels move together. **View > Simulation
 
 ## Display, text size, and themes
 
-Open **Text size and colours** from the toolbar, **View > Text size and colours**, or **Help > Text size and colours**:
+Open **Help > Display settings** (or **View > Display settings** in All tools):
 
 - **Text and button size**: 85% to 200% (`Ctrl++` bigger, `Ctrl+-` smaller, `Ctrl+0` reset to 100%). At 145% and above, layouts automatically tighten to keep controls visible on screen. The 2D and 3D canvases remain at native display resolution.
-- **Follow the window** (on by default): text, buttons and panels grow in a large window and shrink a little in a small one, on top of the size you chose. In a tall, narrow window the 3D view sits above the pattern. The smallest window is 640 x 480. Choose **Always this size**, or turn off **View > Fit text to window**, to keep one size.
+- **Follow the window** (on by default): text, buttons and panels grow in a large window and shrink a little in a small one, on top of the size you chose. In a tall, narrow window the 3D view sits above the pattern. The smallest window is 640 x 480. Choose **Fixed**, or turn off **View > Text size > Fit text to window**, to keep one size.
 - **Colour themes**:
-  - **Leather**: dark brown workspace chrome with warm gold and oxblood accents; parchment background for the 2D pattern sheet.
+  - **Leather**: dark, neutral panels with brass and oxblood accents; parchment background for the 2D pattern sheet.
   - **Light**: dark ink on a light background.
   - **High contrast**: white and yellow controls on black for maximum readability.
-- **Welcome on startup**: toggle **"Show this when Hidework starts"** in the welcome screen footer.
+- **Welcome on startup**: toggle **Show at startup** in the New project window.
 
 ## Workbench layout (All tools mode)
 
 ### Top bar and menus
 
-- **File**: New project, All patterns in one list, Bring in a pattern (SVG/DXF/PDF/photo), Open, Save, Save as, Print template, Paper size (Letter or A4), Export (PDF, SVG sheet, Laser SVG, DXF, STL stencil), Save an image (3D or 2D PNG), How many can I make? (Hide layout and costing).
+- **File**: New project, All patterns, Import pattern (SVG/DXF/PDF/photo), Open, Save, Save as, Print template, Paper size (Letter or A4), Export (PDF, SVG sheet, Laser SVG, DXF, STL stencil), Save an image (3D or 2D PNG), Hide layout (count and cost).
 - **Edit** (All tools): Undo, Redo, Cut, Copy, Paste, Duplicate, Delete, Select, Select all, Cancel.
-- **View** (All tools): Layout (`3D only`, `3D and pattern`, `Pattern only`), Panels, Fit, Home view, Zoom in/out, Orbit, Pan, 3D views (Home, Front, Side, Top, Back), Grid snap, Smart snap, Grid size, Units (`mm` or `in`), Text size, Colours, Simulation quality, Show all tools.
-- **Help**: Help guide, Search commands, All commands and shortcuts, Show my steps, What would you like to make?, Text size and colours, Connect an AI agent (MCP).
+- **View** (All tools): Layout (`3D only`, `3D and pattern`, `Pattern only`), Panels, Fit, Home view, Zoom in/out, Orbit, Pan, 3D views (Home, Front, Side, Top, Back), Grid snap, Smart snap, Grid size, Units (`mm` or `in`), Text size, Colours, Display settings, Simulation quality, Full toolbar.
+- **Help**: Help guide, Search commands, Commands and shortcuts, Show steps, Welcome page, Display settings, Connect an AI agent.
 
 ### Five workspaces
 
-Each workspace group displays up to 6 pinned buttons. Click a group's bottom caption (such as `CREATE` or `MODIFY`) to view every command in that group and pin or unpin commands on the toolbar.
+Each workspace group displays up to 6 pinned buttons. Click a group's bottom caption (such as `Create` or `Modify`) to view every command in that group and pin or unpin commands on the toolbar.
 
 1. **Pattern** (`Pieces`):
    - `Select`: Select, Select all
-   - `Create`: Rectangle, Draw freely (Pen), Rounded rectangle, Circle, Oval, Mirror half, Slot shape, Strap end, Strap/Belt, Bag builder, Bring in a pattern, Add to a piece, Cut from a piece, Round piece with side wall (RoundGusset)
-   - `Modify`: Change the size, Mirror, Rotate, Round corner, Edge length, Add point, Delete point, Curve/straighten edge, Add dart, Merge pieces
+   - `Create`: Rectangle, Draw freely (Pen), Rounded rectangle, Circle, Oval, Mirror half, Slot shape, Strap end, Strap/Belt, Bag builder, Import pattern, Add to piece, Cut from piece, Round piece with side wall (RoundGusset)
+   - `Modify`: Resize, Mirror, Rotate, Round corner, Edge length, Add point, Delete point, Curve/straighten edge, Add dart, Merge pieces
    - `Arrange`: Align, Distribute
    - `Fold`: Fold line, Fold direction
-   - `Inspect`: Measure, Check my pattern
+   - `Inspect`: Measure, Check pattern
 2. **Sew** (`Seams`):
    - `Sew`: Sew edges, Seams panel
    - `Stitch`: Stitch type and iron spacing

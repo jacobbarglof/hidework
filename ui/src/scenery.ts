@@ -9,15 +9,16 @@ import { prefs } from "./prefs";
 /** Light grey-blue at the top to near white at the horizon, like Fusion's default canvas. */
 export function studioBackground(): THREE.Texture {
   const c = document.createElement("canvas");
-  c.width = 4;
+  c.width = 512;
   c.height = 512;
   const g = c.getContext("2d")!;
-  const grd = g.createLinearGradient(0, 0, 0, 512);
-  grd.addColorStop(0, "#9fb0c2");
-  grd.addColorStop(0.55, "#d9e0e7");
-  grd.addColorStop(1, "#f3f5f7");
+  // Warm workshop light: brightest behind the work, darker at the corners.
+  const grd = g.createRadialGradient(256, 270, 20, 256, 256, 400);
+  grd.addColorStop(0, "#f3eadb");
+  grd.addColorStop(0.5, "#dccdb6");
+  grd.addColorStop(1, "#9c866b");
   g.fillStyle = grd;
-  g.fillRect(0, 0, 4, 512);
+  g.fillRect(0, 0, 512, 512);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -27,9 +28,9 @@ export function studioBackground(): THREE.Texture {
 export function groundGrid(): THREE.Group {
   const group = new THREE.Group();
   const size = 3000;
-  const minor = new THREE.GridHelper(size, size / 10, 0xc4ccd5, 0xc4ccd5);
-  const major = new THREE.GridHelper(size, size / 50, 0x9aa5b1, 0x9aa5b1);
-  for (const [g, o] of [[minor, 0.35], [major, 0.6]] as [THREE.GridHelper, number][]) {
+  const minor = new THREE.GridHelper(size, size / 10, 0xbda98c, 0xbda98c);
+  const major = new THREE.GridHelper(size, size / 50, 0x94795a, 0x94795a);
+  for (const [g, o] of [[minor, 0.22], [major, 0.42]] as [THREE.GridHelper, number][]) {
     g.rotation.x = Math.PI / 2;
     const m = g.material as THREE.Material;
     m.transparent = true;

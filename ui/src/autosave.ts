@@ -125,7 +125,7 @@ export async function restore(): Promise<boolean> {
     if (m.where !== "saved") state.dirty = true;
     app.firstFit = true;
     lastVersion = version;
-    setStatus(m.where === "saved" ? `Opened ${m.name}, as you last saved it.` : `Here is ${m.name} as it was ${when(m.at)}. Click Save to keep it.`);
+    setStatus(m.where === "saved" ? `Opened ${m.name}.` : `Restored ${m.name} from ${when(m.at)}. Save to keep it.`);
     return true;
   } catch (e) {
     setStatus(`Could not bring back ${m.name}: ${e}. Choose what to make instead.`);

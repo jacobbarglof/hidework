@@ -20,12 +20,12 @@
   zoom: var(--ui-scale, 1);
   width: min(1280px, calc((100vw - 24px) / var(--ui-scale, 1)));
   height: min(900px, calc((100vh - 24px) / var(--ui-scale, 1)));
-  background: var(--dock, #2a1e16);
-  color: var(--text, #eadcc0);
-  border: 1px solid var(--gold, #c9a24a);
+  background: var(--dock);
+  color: var(--text);
+  border: 1px solid var(--line);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
-  font-family: var(--serif, Georgia, serif);
-  font-size: 18px;
+  font-family: var(--ui);
+  font-size: 16.5px;
   line-height: 1.4;
 }
 
@@ -34,12 +34,12 @@
   align-items: center;
   gap: 16px;
   padding: 12px 18px;
-  border-bottom: 1px solid var(--line, #4a3626);
+  border-bottom: 1px solid var(--line);
 }
 
 .hw-head h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 20px;
   white-space: nowrap;
 }
 
@@ -52,19 +52,19 @@
 
 .hw-tab {
   font: inherit;
-  font-size: 18px;
+  font-size: 16.5px;
   padding: 8px 16px;
-  color: var(--text-soft, #b9a789);
+  color: var(--text-soft);
   background: transparent;
-  border: 1px solid var(--line, #4a3626);
+  border: 1px solid var(--line);
   border-radius: 4px;
   cursor: pointer;
 }
 
 .hw-tab.on {
-  color: var(--text, #eadcc0);
-  border-color: var(--gold, #c9a24a);
-  background: var(--active-bg, #46301a);
+  color: var(--text);
+  border-color: var(--gold);
+  background: var(--active-bg);
 }
 
 .hw-body {
@@ -75,24 +75,24 @@
 
 .hw-body h3 {
   margin: 18px 0 8px;
-  font-size: 20px;
+  font-size: 18.5px;
 }
 
 .hw-lead {
-  font-size: 20px;
+  font-size: 18.5px;
   margin: 0 0 12px;
 }
 
 .hw-hint {
-  color: var(--text-soft, #b9a789);
-  font-size: 16px;
+  color: var(--text-soft);
+  font-size: 14.5px;
   margin: 4px 0;
 }
 
 .hw-error,
 .hw-warn {
-  color: var(--bad, #e06a55);
-  font-size: 18px;
+  color: var(--bad);
+  font-size: 16.5px;
 }
 
 .hw-note {
@@ -101,13 +101,13 @@
 
 .hw-btn {
   font: inherit;
-  font-size: 18px;
+  font-size: 16.5px;
   padding: 10px 18px;
   min-height: 44px;
-  color: var(--text, #eadcc0);
-  border: 1px solid var(--line, #4a3626);
+  color: var(--text);
+  border: 1px solid var(--line);
   border-radius: 4px;
-  background: var(--btn-bg, #3b2b1f);
+  background: var(--btn-bg);
   cursor: pointer;
 }
 
@@ -116,19 +116,19 @@
 .hw-tab:focus-visible,
 .hw-pick:focus-visible,
 .hw-chip:focus-visible {
-  border-color: var(--gold, #c9a24a);
-  outline: 2px solid var(--gold, #c9a24a);
+  border-color: var(--gold);
+  outline: 2px solid var(--gold);
   outline-offset: 1px;
 }
 
 .hw-btn.primary {
-  color: var(--on-accent, #fff3d9);
+  color: var(--on-accent);
   border-color: #5a1410;
-  background: linear-gradient(180deg, var(--oxblood-hi, #b23b30), var(--oxblood, #8a2620));
+  background: var(--oxblood);
 }
 
 .hw-btn.huge {
-  font-size: 24px;
+  font-size: 22px;
   padding: 14px 32px;
 }
 
@@ -157,35 +157,35 @@
   padding: 12px;
   font: inherit;
   text-align: left;
-  color: var(--text, #eadcc0);
-  background: var(--dock-lo, #20170f);
-  border: 2px solid var(--line, #4a3626);
+  color: var(--text);
+  background: var(--dock-lo);
+  border: 1px solid var(--line);
   border-radius: 6px;
   cursor: pointer;
 }
 
 .hw-pick.on {
-  border-color: var(--gold, #c9a24a);
-  background: var(--dock-hi, #34261c);
+  border-color: var(--gold);
+  background: var(--dock-hi);
 }
 
 .hw-pick strong {
-  font-size: 20px;
+  font-size: 18.5px;
 }
 
 .hw-size {
-  font-size: 16px;
-  color: var(--gold-hi, #e2c174);
+  font-size: 14.5px;
+  color: var(--text-soft);
 }
 
 .hw-desc {
-  font-size: 15px;
-  color: var(--text-soft, #b9a789);
+  font-size: 14px;
+  color: var(--text-soft);
 }
 
 .hw-thumb-shape {
-  fill: var(--parchment, #efe2c4);
-  stroke: var(--ink, #2b1d0e);
+  fill: var(--parchment);
+  stroke: var(--ink);
   stroke-width: 1.5;
 }
 
@@ -196,25 +196,25 @@
   flex-wrap: wrap;
   margin-top: 14px;
   padding: 12px;
-  border: 2px solid var(--line, #4a3626);
+  border: 1px solid var(--line);
   border-radius: 6px;
 }
 
 .hw-panel.on {
-  border-color: var(--gold, #c9a24a);
+  border-color: var(--gold);
 }
 
 .hw-card input.hw-num {
   font: inherit;
-  font-size: 18px;
+  font-size: 16.5px;
   width: 8em;
   flex: none;
   min-height: 40px;
   padding: 4px 8px;
-  color: var(--text, #eadcc0);
-  background: var(--field, #160f0a);
-  border: 1px solid var(--line, #4a3626);
-  border-radius: 3px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
 
 .hw-row {
@@ -256,19 +256,19 @@
 
 .hw-chip {
   font: inherit;
-  font-size: 17px;
+  font-size: 15.5px;
   padding: 8px 14px;
   min-height: 42px;
-  color: var(--text, #eadcc0);
-  background: var(--dock-lo, #20170f);
-  border: 1px solid var(--line, #4a3626);
+  color: var(--text);
+  background: var(--dock-lo);
+  border: 1px solid var(--line);
   border-radius: 20px;
   cursor: pointer;
 }
 
 .hw-chip.on {
-  color: var(--on-accent, #fff6e4);
-  border-color: var(--bad, #e06a55);
+  color: var(--on-accent);
+  border-color: var(--bad);
   background: #4a1f18;
 }
 
@@ -287,8 +287,8 @@
   display: block;
   width: 100%;
   height: 520px;
-  background: var(--bg, #1d1510);
-  border: 1px solid var(--line, #4a3626);
+  background: var(--bg);
+  border: 1px solid var(--line);
   cursor: crosshair;
 }
 
@@ -306,15 +306,15 @@
 .hw-result {
   margin-top: 8px;
   padding: 14px 16px;
-  border: 1px solid var(--gold, #c9a24a);
+  border: 1px solid var(--gold);
   border-radius: 6px;
-  background: var(--dock-lo, #20170f);
+  background: var(--dock-lo);
 }
 
 .hw-sentence {
-  font-size: 26px;
+  font-size: 24px;
   margin: 0 0 10px;
-  color: var(--gold-hi, #e2c174);
+  color: var(--text-soft);
 }
 
 .hw-stats,
@@ -331,28 +331,28 @@
   flex-direction: column;
   min-width: 170px;
   padding: 10px 14px;
-  border: 1px solid var(--line, #4a3626);
+  border: 1px solid var(--line);
   border-radius: 6px;
 }
 
 .hw-stat span,
 .hw-price span {
-  font-size: 16px;
-  color: var(--text-soft, #b9a789);
+  font-size: 14.5px;
+  color: var(--text-soft);
 }
 
 .hw-stat strong {
-  font-size: 22px;
+  font-size: 20px;
 }
 
 .hw-price strong {
-  font-size: 32px;
-  color: var(--gold-hi, #e2c174);
+  font-size: 29.5px;
+  color: var(--text-soft);
 }
 
 .hw-price em {
   font-style: normal;
-  font-size: 16px;
+  font-size: 14.5px;
 }
 
 .hw-summary {
@@ -375,24 +375,24 @@
 
 .hw-more summary {
   cursor: pointer;
-  font-size: 18px;
+  font-size: 16.5px;
 }
 
 .hw-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 17px;
+  font-size: 15.5px;
 }
 
 .hw-table td {
   padding: 6px 8px;
-  border-bottom: 1px solid var(--line-soft, #3a2a1e);
+  border-bottom: 1px solid var(--line-soft);
   vertical-align: top;
 }
 
 .hw-table td:first-child {
   white-space: nowrap;
-  color: var(--text-soft, #b9a789);
+  color: var(--text-soft);
 }
 
 .hw-table .num {
@@ -402,7 +402,7 @@
 
 .hw-table tfoot td {
   font-weight: 600;
-  color: var(--text, #eadcc0);
+  color: var(--text);
 }
 
 @media (max-width: 900px) {

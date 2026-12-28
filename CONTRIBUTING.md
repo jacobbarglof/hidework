@@ -22,7 +22,7 @@ cargo run --release --manifest-path tools/devbridge/Cargo.toml
 npm run dev
 ```
 
-`ui/src/chromedemo.ts` lists URL settings that open a given panel, theme or size. <http://localhost:1420/icons.html> shows every icon.
+`ui/src/chromedemo.ts` lists URL settings that open a given panel, theme or size. <http://localhost:1420/icons.html> shows every icon. To add or change one, edit the list in `tools/assets.mjs` and run `npm run assets`.
 
 ## Before you open a pull request
 

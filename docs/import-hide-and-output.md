@@ -2,7 +2,7 @@
 
 Hidework bridges digital pattern drafting with physical leatherworking workflows: bringing in existing vector patterns or paper photos, laying pieces out on real hides around flaws, pricing a build, and exporting true-scale files for printers, lasers, CNC routers, and 3D printers.
 
-## Bringing in patterns (`File > Bring in a pattern`)
+## Bringing in patterns (`File > Import pattern`)
 
 ### Vector pattern files (SVG, DXF, PDF)
 
@@ -31,23 +31,23 @@ Switch to the **A photo of a pattern** tab to trace a PNG or JPEG photograph or 
 3. Adjust the darkness threshold and foreground detection (`auto`, `dark`, or `light`) if needed.
 4. Hidework extracts contours with sub-pixel marching squares, fits smooth cubic Beziers, previews the measured piece dimensions, and imports the resulting pieces beside your current pattern.
 
-## Hide layout, nesting, and costing (`File > How many can I make?`)
+## Hide layout, nesting, and costing (`File > Hide layout`)
 
-Open the three-tab Hide Layout dialog from **File > How many can I make?**, **Output > Leather > Hide layout**, or the command `HideLayout`:
+Open the three-tab Hide Layout dialog from **File > Hide layout**, **Output > Leather > Hide layout**, or the command `HideLayout`:
 
-### 1. Your leather
+### 1. Leather
 
 - Pick from **10 built-in hide and panel presets**: Whole hide (`whole`), Side (`side`), Half back (`half-back`), Double shoulder (`double-shoulder`), Shoulder (`shoulder`), Belly (`belly`), Goatskin (`goat`), Lambskin (`lamb`), 12 x 12 in panel (`panel-12x12`), and 12 x 24 in panel (`panel-12x24`), or specify custom panel dimensions.
 - Mark real flaws directly on the hide outline across **6 flaw types** (scar, brand, hole, thin spot, loose grain, mark) with **minor** or **major** severity.
 - Hidework models leather quality zones (**Grade A, B, C**) and the **backbone** line automatically from the hide shape.
 
-### 2. How many can I make? (Nesting)
+### 2. Layout (nesting)
 
 - Configure per-piece visibility/grade rules, cutting margin, spacing, grain alignment mode (`all`, `long` straps only, or `none`) with angle tolerance, and number of sets to nest.
 - Runs a time-budgeted bitmap nester (`nest_on_hide`, default 1.5 s) that keeps straps aligned with the backbone, avoids marked flaws, respects quality zones, handles mirrored pairs, and reports yield percentage and piece counts.
 - Export or print the nested cutting map directly as an SVG cutting sheet.
 
-### 3. What does it cost? (BOM and costing)
+### 3. Cost (BOM and costing)
 
 Hidework provides both a quick **Bill of Materials** (in the inspector and over MCP) and a full **Costing** breakdown:
 
@@ -86,7 +86,7 @@ Hidework provides both a quick **Bill of Materials** (in the inspector and over 
   - `SCORE`: fold lines and marks
   - `TEXT`: piece labels
 
-### 3D-printable STL stencil (`Export > 3D-print a stencil (STL)`)
+### 3D-printable STL stencil (`Export > STL stencil`)
 
 - Generates a watertight binary STL plate (configurable thickness `plateMm`) for each selected piece, triangulated with every punch hole, slot, and stitch hole cut all the way through so you can trace or prick directly through the printed stencil.
 

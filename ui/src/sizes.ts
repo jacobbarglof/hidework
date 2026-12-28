@@ -12,6 +12,7 @@
 //   buckle end, the tip and the holes stay put.
 // - Just one piece: its flat width and height.
 
+import { icon } from "./icons";
 import { cachedTemplates } from "./actions";
 import { h } from "./dom";
 import { ensureVisible } from "./layout";
@@ -204,7 +205,7 @@ async function afterChange(what: string): Promise<void> {
   const broken = (state.computed?.joins ?? []).filter((r) => !r.ok && ok.has(r.id)).length;
   offerUndo(
     broken
-      ? `${what} ${broken} seam${broken === 1 ? " no longer matches" : "s no longer match"}: click Check my pattern to see ${broken === 1 ? "it" : "them"}, or Undo.`
+      ? `${what} ${broken} seam${broken === 1 ? " no longer matches" : "s no longer match"}: use Check pattern to see ${broken === 1 ? "it" : "them"}, or Undo.`
       : `${what} The seams still match.`,
   );
 }
@@ -310,7 +311,7 @@ export function openSizes(): void {
   panel.special = "size";
   revealPanel("browser");
   ensureVisible("2d");
-  setStatus("Change the size: type the size you want and press Enter, or use the − and + buttons.");
+  setStatus("Type a size and press Enter.");
   notify();
 }
 
@@ -331,7 +332,7 @@ function sizeRow(key: string, question: string, mm: number, apply: (mm: number) 
     if (e.key === "Enter") input.blur();
     e.stopPropagation();
   });
-  const bump = (d: number) => h("button", { type: "button", class: "btn size-bump", "aria-label": `${d < 0 ? "Smaller" : "Bigger"} by ${u === "in" ? "a quarter inch" : "5 mm"}`, onclick: () => apply(Math.max(step, mm + d)) }, d < 0 ? "−" : "+");
+  const bump = (d: number) => h("button", { type: "button", class: "btn size-bump", "aria-label": `${d < 0 ? "Smaller" : "Bigger"} by ${u === "in" ? "a quarter inch" : "5 mm"}`, onclick: () => apply(Math.max(step, mm + d)) }, icon(d < 0 ? "minus" : "plus", 18));
   return h(
     "div",
     { class: "size-q" },
@@ -343,29 +344,28 @@ function sizeRow(key: string, question: string, mm: number, apply: (mm: number) 
 
 export function sizeInspector(): Node[] {
   const p = state.project;
-  const back = h("a", { class: "back", href: "#", onclick: (e: Event) => { e.preventDefault(); panel.special = null; notify(); } }, "‹ Back");
+  const back = h("a", { class: "back", href: "#", onclick: (e: Event) => { e.preventDefault(); panel.special = null; notify(); } }, icon("c-left", 13), "Back");
   const main = mainPiece(p);
-  if (!main) return [back, h("div", { class: "section-head" }, h("h2", {}, "Change the size")), h("p", { class: "hint" }, "There are no pieces yet. Choose a pattern first (New project).")];
-  const noun = nounFor(p);
-  const out: Node[] = [back, h("div", { class: "section-head" }, h("h2", {}, "Change the size"))];
+  if (!main) return [back, h("div", { class: "section-head" }, h("h2", {}, "Resize")), h("p", { class: "hint" }, "No pieces yet.")];
+  const out: Node[] = [back, h("div", { class: "section-head" }, h("h2", {}, "Resize"))];
   if (isStrip(main)) {
     const b = box(main);
     const ax = longAxis(main);
     const long = Math.max(wOf(b), hOf(b));
     const short = Math.min(wOf(b), hOf(b));
     out.push(
-      sizeRow("sz-long", `How long is the ${noun}, from end to end?`, long, (v) => resizeWhole(ax, v), "Length is added or taken away in the middle, so the buckle end, the tip and the holes stay as they are."),
-      sizeRow("sz-wide", `How wide is the ${noun}?`, short, (v) => resizeWhole(ax === "x" ? "y" : "x", v)),
+      sizeRow("sz-long", "Length", long, (v) => resizeWhole(ax, v), "The ends and holes stay as they are."),
+      sizeRow("sz-wide", "Width", short, (v) => resizeWhole(ax === "x" ? "y" : "x", v)),
     );
   } else {
     const folded = main.folds.length > 0;
     out.push(
-      sizeRow("sz-w", `How wide is the finished ${noun}?`, finished(main, "x"), (v) => resizeWhole("x", v)),
-      sizeRow("sz-h", `How tall is the finished ${noun}?`, finished(main, "y"), (v) => resizeWhole("y", v)),
+      sizeRow("sz-w", "Finished width", finished(main, "x"), (v) => resizeWhole("x", v)),
+      sizeRow("sz-h", "Finished height", finished(main, "y"), (v) => resizeWhole("y", v)),
       h(
         "p",
         { class: "hint" },
-        `${folded ? "Measured once it is folded. " : ""}All the pieces grow or shrink together, so the seams keep matching. Stitch spacing, hole sizes and hardware stay the same size.`,
+        `${folded ? "Measured folded. " : ""}Stitch spacing, holes and hardware keep their size.`,
       ),
     );
   }
@@ -374,14 +374,13 @@ export function sizeInspector(): Node[] {
   if (sel && p.pieces.length > 1 && sel.vertices.length >= 3) {
     const b = box(sel);
     out.push(
-      h("div", { class: "section-head" }, h("h2", {}, `Just this piece: ${sel.name}`)),
-      sizeRow("sz-pw", "Width of this piece, laid flat", wOf(b), (v) => resizePiece(sel.id, "x", v)),
-      sizeRow("sz-ph", "Height of this piece, laid flat", hOf(b), (v) => resizePiece(sel.id, "y", v)),
-      h("p", { class: "hint" }, "Only this piece changes, and any long strip sewn to it. Other seams may then need a look: Check my pattern will tell you."),
+      h("div", { class: "section-head" }, h("h2", {}, sel.name)),
+      sizeRow("sz-pw", "Flat width", wOf(b), (v) => resizePiece(sel.id, "x", v)),
+      sizeRow("sz-ph", "Flat height", hOf(b), (v) => resizePiece(sel.id, "y", v)),
+      h("p", { class: "hint" }, "Changes this piece only. Check the pattern afterwards."),
     );
   } else if (p.pieces.length > 1) {
-    out.push(h("p", { class: "hint" }, "To change just one piece, click it in the pattern first."));
+    out.push(h("p", { class: "hint" }, "To resize one piece, select it first."));
   }
-  out.push(h("p", { class: "hint" }, "Changed your mind? Click Undo at the top."));
   return out;
 }

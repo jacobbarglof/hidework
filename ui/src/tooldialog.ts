@@ -204,7 +204,7 @@ function open(c: Command, spec: Spec): void {
     closeDialog();
     runCommand(c, args);
   };
-  const close = h("button", { type: "button", class: "td-x", title: "Cancel (Esc)" }, "✕");
+  const close = h("button", { type: "button", class: "td-x", title: "Cancel (Esc)" }, icon("close", 14));
   close.addEventListener("click", cancel);
   const el = h(
     "div",

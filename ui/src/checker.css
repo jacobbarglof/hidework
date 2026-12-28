@@ -9,18 +9,18 @@
   /* The panel is zoomed by the text-size setting, so sizes are divided by it (as in style.css).
      It leaves the left part of the window free so "Show me" can be seen in the pattern. */
   height: calc(100vh / var(--ui-scale, 1));
-  width: min(540px, calc(60vw / var(--ui-scale, 1)));
+  width: min(420px, calc(60vw / var(--ui-scale, 1)));
   min-width: min(360px, calc(100vw / var(--ui-scale, 1)));
   z-index: 900;
   display: flex;
   flex-direction: column;
   zoom: var(--ui-scale, 1);
-  background: var(--dock, #2a1e16);
-  color: var(--text, #eadcc0);
-  border-left: 2px solid var(--line, #4a3626);
+  background: var(--dock);
+  color: var(--text);
+  border-left: 2px solid var(--line);
   box-shadow: -8px 0 28px rgba(0, 0, 0, 0.45);
-  font-family: var(--serif, Georgia, serif);
-  font-size: 18px;
+  font-family: var(--ui);
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -32,38 +32,38 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--line, #4a3626);
-  background: var(--dock-hi, #34261c);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--dock-hi);
 }
 
 .checker-head h2 {
   flex: 1;
   margin: 0;
-  font-size: 24px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .checker-body {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 18px 28px;
+  padding: 14px 14px 24px;
 }
 
 .checker-headline {
-  padding: 16px 18px;
+  padding: 12px 14px;
   margin-bottom: 14px;
   border-radius: 8px;
-  border: 2px solid var(--gold, #c9a24a);
-  background: var(--dock-lo, #20170f);
+  border: 2px solid var(--gold);
+  background: var(--dock-lo);
 }
 
 .checker-headline.good {
-  border-color: var(--ok, #7fae5a);
+  border-color: var(--ok);
 }
 
 .checker-big {
-  font-size: 26px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.25;
 }
@@ -71,13 +71,13 @@
 .checker-sub,
 .checker-blurb {
   margin: 6px 0 0;
-  font-size: 17px;
-  color: var(--text-soft, #b9a789);
+  font-size: 13px;
+  color: var(--text-soft);
 }
 
 .checker-error {
-  font-size: 18px;
-  color: var(--bad, #e06a55);
+  font-size: 13px;
+  color: var(--bad);
 }
 
 .checker-notice {
@@ -87,9 +87,9 @@
   margin: 0 0 14px;
   padding: 12px 14px;
   border-radius: 6px;
-  background: var(--dock-lo, #20170f);
-  border: 1px solid var(--ok, #7fae5a);
-  font-size: 17px;
+  background: var(--dock-lo);
+  border: 1px solid var(--ok);
+  font-size: 13px;
 }
 
 .checker-notice span {
@@ -102,47 +102,47 @@
 
 .checker-group h3 {
   margin: 0;
-  font-size: 22px;
+  font-size: 14px;
   font-weight: 600;
 }
 
-.checker-group.problem h3 {
-  color: var(--bad, #e06a55);
+.checker-group.sev-problem h3 {
+  color: var(--bad);
 }
 
-.checker-group.warning h3 {
-  color: var(--gold-hi, #e2c174);
+.checker-group.sev-warning h3 {
+  color: var(--gold-hi);
 }
 
 .checker-group.sim {
   padding-top: 18px;
-  border-top: 1px solid var(--line, #4a3626);
+  border-top: 1px solid var(--line);
 }
 
 .checker-card {
   margin-top: 12px;
-  padding: 14px 16px;
+  padding: 11px 13px;
   border-radius: 8px;
-  border: 1px solid var(--line, #4a3626);
-  border-left: 8px solid var(--text-faint, #8c7a60);
-  background: var(--dock-lo, #20170f);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--text-faint);
+  background: var(--dock-lo);
 }
 
-.checker-card.problem {
-  border-left-color: var(--bad, #e06a55);
+.checker-card.sev-problem {
+  border-left-color: var(--bad);
 }
 
-.checker-card.warning {
-  border-left-color: var(--gold, #c9a24a);
+.checker-card.sev-warning {
+  border-left-color: var(--gold);
 }
 
-.checker-card.tip {
-  border-left-color: var(--ok, #7fae5a);
+.checker-card.sev-tip {
+  border-left-color: var(--ok);
 }
 
 .checker-card h4 {
   margin: 0 0 6px;
-  font-size: 21px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -150,7 +150,7 @@
 .checker-msg,
 .checker-fix {
   margin: 6px 0 0;
-  font-size: 18px;
+  font-size: 13px;
 }
 
 .checker-fix strong {
@@ -165,38 +165,54 @@
 }
 
 .checker-btn {
-  min-height: 48px;
-  min-width: 120px;
-  padding: 8px 20px;
+  min-height: 34px;
+  min-width: 84px;
+  padding: 4px 14px;
   font-family: inherit;
-  font-size: 18px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--text, #eadcc0);
-  background: var(--btn-bg, #3a2a1e);
-  border: 2px solid var(--line, #4a3626);
+  color: var(--text);
+  background: var(--btn-bg);
+  border: 1px solid var(--line);
   border-radius: 6px;
   cursor: pointer;
 }
 
 .checker-btn:hover,
 .checker-btn:focus-visible {
-  border-color: var(--gold, #c9a24a);
-  outline: 2px solid var(--gold, #c9a24a);
+  border-color: var(--gold);
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
 
 .checker-btn.primary {
-  color: var(--on-accent, #fff6e4);
-  background: var(--oxblood, #8a2620);
-  border-color: var(--oxblood-hi, #b23b30);
+  color: var(--on-accent);
+  background: var(--oxblood);
+  border-color: var(--oxblood-hi);
 }
 
 .checker-btn.primary:hover,
 .checker-btn.primary:focus-visible {
-  background: var(--oxblood-hi, #b23b30);
+  background: var(--oxblood-hi);
 }
 
 .checker-btn:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+
+.checker-sub:empty,
+.checker-blurb:empty {
+  display: none;
+}
+
+/* Simple mode keeps larger text and buttons. */
+[data-mode="simple"] .checker {
+  font-size: 15px;
+}
+[data-mode="simple"] .checker :is(.checker-sub, .checker-blurb, .checker-msg, .checker-fix, .checker-btn) {
+  font-size: 14.5px;
+}
+[data-mode="simple"] .checker-btn {
+  min-height: 40px;
 }

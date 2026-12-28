@@ -17,6 +17,8 @@ import { invoke } from "./tooldialog";
 export interface Entry {
   label: string;
   icon?: string;
+  /** A picture of a material (a CSS background) in place of the icon. */
+  swatch?: string;
   keys?: string;
   help?: string;
   run?(): void;
@@ -175,12 +177,13 @@ function rowFor(it: MenuItem, lv: Level, i: number, depth: number): HTMLElement 
   const on = c ? c.active?.() ?? false : (it as Entry).checked?.() ?? false;
   const off = !enabled(it);
   const iconName = c ? c.icon : (it as Entry).icon;
+  const swatch = c ? undefined : (it as Entry).swatch;
   const name = c ? c.name : (it as Entry).label;
   const keys = c ? keyText(c) : (it as Entry).keys ?? "";
   const tail: Node[] = [];
   if (isField(it)) tail.push(fieldInput(it.field));
   else tail.push(h("span", { class: "mi-key" }, keys));
-  if (hasSub(it)) tail.push(h("span", { class: "mi-end mi-arrow" }, "▸"));
+  if (hasSub(it)) tail.push(h("span", { class: "mi-end mi-arrow" }, icon("c-right", 12)));
   else if (isPin(it)) {
     const pin = h("span", { class: `mi-end mi-pin${it.pinned() ? " pinned" : ""}`, title: it.pinned() ? "Take off the toolbar" : "Pin to the toolbar" }, pinGlyph());
     pin.addEventListener("click", (e) => {
@@ -194,7 +197,7 @@ function rowFor(it: MenuItem, lv: Level, i: number, depth: number): HTMLElement 
   const row = h(
     "div",
     { class: `mi${on ? " on" : ""}${off ? " off" : ""}${isField(it) ? " field" : ""}`, role: "menuitem", "aria-disabled": off ? "true" : undefined },
-    h("span", { class: "mi-ico" }, iconName ? icon(iconName, 16) : on ? h("span", { class: "mi-tick" }, "✓") : null),
+    h("span", { class: "mi-ico" }, swatch ? h("span", { class: `mi-swatch${on ? " on" : ""}`, style: `background-image:${swatch}` }) : iconName ? icon(iconName, 16) : on ? h("span", { class: "mi-tick" }, icon("tick", 14)) : null),
     h("span", { class: "mi-name" }, name),
     ...tail,
   );

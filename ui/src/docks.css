@@ -100,11 +100,9 @@
 }
 
 .ph-title {
-  font-family: var(--caps);
-  font-weight: 700;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--ui);
+  font-weight: 600;
+  font-size: 11px;
   color: var(--text-soft);
   white-space: nowrap;
 }
@@ -117,13 +115,13 @@
   width: 20px;
   height: 18px;
   padding: 0;
-  font-family: var(--serif);
-  font-size: 15px;
+  font-family: var(--ui);
+  font-size: 14px;
   line-height: 1;
   color: var(--text-soft);
   background: none;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
@@ -374,7 +372,7 @@ body.dock-dragging * {
 /* Right-click menus in Simple mode: big rows. */
 .menu.dense.big .mi {
   height: 38px;
-  font-size: 15.5px;
+  font-size: 14.5px;
 }
 
 .menu.dense.big .menu-head {

@@ -4,16 +4,16 @@
   width: min(980px, calc((100vw - 40px) / var(--ui-scale, 1)));
   max-height: calc((100vh - 32px) / var(--ui-scale, 1));
   overflow-y: auto;
-  font-size: 16px;
+  font-size: 14.5px;
   padding: 18px 24px 16px;
 }
 
 .imp-card h2 {
-  font-size: 24px;
+  font-size: 22px;
 }
 
 .imp-lead {
-  font-size: 18px;
+  font-size: 16.5px;
   line-height: 1.4;
   margin: 6px 0 10px;
   color: var(--text);
@@ -25,7 +25,7 @@
 }
 
 .imp-hint {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--text-soft);
   margin: 4px 0;
 }
@@ -47,13 +47,13 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-height: 150px;
+  min-height: 84px;
   padding: 20px;
   text-align: left;
-  font-family: var(--serif);
+  font-family: var(--ui);
   color: var(--text);
   background: var(--btn-bg);
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -66,18 +66,18 @@
 }
 
 .imp-choice-title {
-  font-size: 22px;
-  color: var(--gold-hi);
+  font-size: 20px;
+  color: var(--text);
 }
 
 .imp-choice-sub {
-  font-size: 16px;
+  font-size: 14.5px;
   line-height: 1.4;
   color: var(--text-soft);
 }
 
 .btn.imp-btn {
-  font-size: 17px;
+  font-size: 15.5px;
   padding: 8px 18px;
   min-height: 42px;
 }
@@ -106,13 +106,13 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
+  font-size: 14.5px;
   color: var(--text-soft);
 }
 
 .imp-input {
-  font-family: var(--serif);
-  font-size: 17px;
+  font-family: var(--ui);
+  font-size: 15.5px;
   min-height: 38px;
   padding: 4px 8px;
   color: var(--text);
@@ -143,13 +143,13 @@
 }
 
 .imp-tab {
-  font-family: var(--serif);
-  font-size: 17px;
+  font-family: var(--ui);
+  font-size: 15.5px;
   padding: 8px 16px;
   min-height: 42px;
   color: var(--text-soft);
   background: transparent;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   border-radius: 6px;
   cursor: pointer;
 }
@@ -183,7 +183,7 @@
 }
 
 .imp-summary {
-  font-size: 17px;
+  font-size: 15.5px;
   margin: 6px 0;
   color: var(--text);
 }
@@ -193,7 +193,7 @@
 }
 
 .imp-error {
-  font-size: 18px;
+  font-size: 16.5px;
   line-height: 1.4;
   padding: 12px 14px;
   color: var(--bad);
@@ -202,7 +202,7 @@
 }
 
 .imp-notes {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--text-soft);
   margin: 4px 0;
 }

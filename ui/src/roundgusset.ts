@@ -125,7 +125,7 @@ export async function makeRoundGusset(o: RoundGusset): Promise<string> {
   state.sel = { kind: "piece", piece: gid };
   const u = state.project.units;
   setStatus(
-    `Made ${o.shape === "selected" ? "" : o.ends === 2 ? "two round ends and " : "a round base and "}a side wall ${fmtLen(total, u)} long and ${fmtLen(o.wallMm, u)} tall. Its stitch line matches the end's, ${fmtLen(stitchLen, u)}${all ? ", and its two short ends sew together" : ""}.${in3d ? " See it in 3D to check the shape." : ""} Ctrl+Z takes it back.`.replace(/\s+/g, " "),
+    `Made ${o.shape === "selected" ? "" : o.ends === 2 ? "two round ends and " : "a round base and "}a side wall ${fmtLen(total, u)} long and ${fmtLen(o.wallMm, u)} tall. Its stitch line matches the end's, ${fmtLen(stitchLen, u)}${all ? ", and its two short ends sew together" : ""}.${in3d ? " View it in 3D to check the shape." : ""} Ctrl+Z takes it back.`.replace(/\s+/g, " "),
   );
   notify();
   return gid;

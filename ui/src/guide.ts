@@ -3,6 +3,7 @@
 // step is one big button with a sentence of plain explanation. It never blocks anything and never
 // times out; Hide puts it away and Help › Show my steps brings it back.
 
+import { icon } from "./icons";
 import { h, keepScroll } from "./dom";
 import { notify } from "./store";
 
@@ -19,11 +20,11 @@ interface Step {
 }
 
 const STEPS: Step[] = [
-  { id: "choose", title: "Choose a pattern", explain: "Pick a picture of what you want to make. Every piece, seam and hole is drawn for you.", button: "Choose a pattern", again: "Choose another", run: "welcome" },
-  { id: "size", title: "Change the size", explain: "Type how wide and how tall you want it. All the pieces change together.", button: "Change the size", again: "Change it again", run: "size" },
-  { id: "check", title: "Check my pattern", explain: "Hidework looks for anything that will not fit together, and tells you in plain words.", button: "Check my pattern", again: "Check again", run: "check" },
-  { id: "see3d", title: "See it in 3D", explain: "See it folded and sewn up on screen, as if you had made it.", button: "See it in 3D", again: "See it again", run: "see3d" },
-  { id: "print", title: "Print the pattern", explain: "Print at Actual size (100%), then measure the test square with a ruler.", button: "Print", again: "Print again", run: "print" },
+  { id: "choose", title: "Choose a pattern", explain: "Start from a ready-made pattern.", button: "Choose a pattern", again: "Choose another", run: "welcome" },
+  { id: "size", title: "Set the size", explain: "Enter the finished width and height.", button: "Resize", again: "Resize again", run: "size" },
+  { id: "check", title: "Check the pattern", explain: "Find anything that will not fit together.", button: "Check pattern", again: "Check again", run: "check" },
+  { id: "see3d", title: "View in 3D", explain: "See it folded and sewn.", button: "View in 3D", again: "View again", run: "see3d" },
+  { id: "print", title: "Print the pattern", explain: "Print at 100%, then measure the test square.", button: "Print", again: "Print again", run: "print" },
 ];
 
 const KEY = "hidework.steps";
@@ -106,7 +107,7 @@ export function renderSteps(el: HTMLElement): void {
     return h(
       "li",
       { class: `step${done ? " done" : ""}${isNext ? " next" : ""}` },
-      h("span", { class: "step-num", "aria-hidden": "true" }, done ? "✓" : String(i + 1)),
+      h("span", { class: "step-num", "aria-hidden": "true" }, done ? icon("tick", 14) : String(i + 1)),
       h(
         "div",
         { class: "step-body" },
@@ -120,10 +121,10 @@ export function renderSteps(el: HTMLElement): void {
     h(
       "div",
       { class: "steps-head" },
-      h("h2", {}, "Your steps"),
-      h("button", { type: "button", class: "btn quiet steps-hide", title: "Put the steps away. Help › Show my steps brings them back.", onclick: hideSteps }, "Hide"),
+      h("h2", {}, "Steps"),
+      h("button", { type: "button", class: "btn quiet steps-hide", title: "Hide the steps. Help › Show steps brings them back.", onclick: hideSteps }, "Hide"),
     ),
     h("ol", { class: "steps-list" }, ...items),
-    ...(next ? [] : [h("p", { class: "steps-done" }, "All five steps are done. Click Hide to put this list away.")]),
+    ...(next ? [] : [h("p", { class: "steps-done" }, "All steps done.")]),
   ));
 }

@@ -1214,11 +1214,13 @@ impl Sim {
                     Box::new(bwd.1)
                 }
             } else {
-                // Centred across a and level with its bottom edge; turned over when glued flesh to flesh.
+                // Centred across a and level with its bottom edge, moved by the piece's own offset when
+                // it has been placed; turned over when glued flesh to flesh.
                 let (ba, bb) = (ca.bounds, cb.bounds);
                 let (cxa, cxb) = ((ba.min.x + ba.max.x) / 2.0, (bb.min.x + bb.max.x) / 2.0);
                 let mirror = *how == 1;
-                Box::new(move |q: Vec2| v(if mirror { cxa - (q.x - cxb) } else { cxa + (q.x - cxb) }, ba.max.y - (bb.max.y - q.y)))
+                let off = if *how == 2 { pb.place.as_ref().map_or(v(0.0, 0.0), |p| p.offset) } else { v(0.0, 0.0) };
+                Box::new(move |q: Vec2| v(if mirror { cxa - (q.x - cxb) } else { cxa + (q.x - cxb) } + off.x, ba.max.y - (bb.max.y - q.y) + off.y))
             };
             // Onto a folded piece only where it lies clear of the fold.
             let across_fold = rb.clone().any(|k| {
@@ -1233,9 +1235,26 @@ impl Sim {
             }
             let flat_a = folded.get(ida) == Some(&false);
             // Flesh side for seams and glue; the grain side for a pocket, unless a lies flat on the
-            // floor (then on top, where there is room).
-            let side = if *how == 2 && !flat_a { -1.0 } else { 1.0 };
+            // floor (then on top, where there is room). A negative layer puts the pocket inside.
+            let inside = pb.place.as_ref().is_some_and(|p| p.layer_mm < 0.0);
+            let on_stack = stacked.contains(ida);
+            let side = if *how == 2 && (!flat_a || on_stack) && !inside { -1.0 } else { 1.0 };
             let gap = (cp_thickness(ca) + cp_thickness(cb)) / 2000.0 + 0.0008;
+            // Between a panel and the one it already lies on: raise that panel, and what is on it,
+            // to make room.
+            let between = *how == 2 && flat_a && on_stack && inside;
+            if between {
+                let level = |x: &[P3], r: &std::ops::Range<usize>| r.clone().map(|k| x[k][2]).sum::<f64>() / r.len().max(1) as f64;
+                let host = level(&x, &piece_ranges[ida].0);
+                let lift = cp_thickness(cb) / 1000.0 + 0.0008;
+                for (id, (r, _, _)) in &piece_ranges {
+                    if id != idb && placed.get(id) == Some(&false) && level(&x, r) >= host - 1e-6 {
+                        for k in r.clone() {
+                            x[k][2] += lift;
+                        }
+                    }
+                }
+            }
             let new_x: Vec<P3> = rb
                 .clone()
                 .map(|k| {
@@ -1248,7 +1267,7 @@ impl Sim {
                 })
                 .collect();
             // On a flat base, also clear whatever is already stacked there.
-            let rise = if flat_a {
+            let rise = if flat_a && !between {
                 let zb = new_x.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
                 let (lo, hi) = bounds3(&new_x, 0.0);
                 let top = (0..x.len())
@@ -1434,6 +1453,9 @@ impl Sim {
                         Construction::Zipper => 0.007,
                         Construction::Butt => 0.0008,
                         _ if j.a.piece_id == j.b.piece_id && !j.onto_face() && d < 0.03 => d.max(half_t[a] + half_t[b]),
+                        // A pocket sewn over another layer (a second pocket, a handle's end) keeps the
+                        // height it was placed at: pulled shut, it would kick the bag over.
+                        _ if both_placed && j.onto_face() && d > half_t[a] + half_t[b] + 0.001 && d < 0.012 => d,
                         // Arranged pieces start sewn: where the stitch lines already meet (a corner),
                         // keep them there rather than pushing them apart in no particular direction.
                         _ if both_placed => d.min(half_t[a] + half_t[b] + extra),
@@ -3439,6 +3461,66 @@ mod tests {
             // Nothing is pinned: the floor is not a pin.
             assert_eq!(m.max_pin_n, 0.0);
         }
+    }
+
+    /// A bag panel with an extra pocket sewn on where the Add menu would put it.
+    fn tote_with_pocket(offset: Vec2, layer_mm: f64, w: f64, h: f64) -> Project {
+        let mut p = crate::bags::bag(&crate::bags::BagParams::default());
+        let mut pc = p.piece("pocket").or_else(|| p.piece("frontpocket")).cloned().unwrap_or_else(|| p.pieces.iter().find(|q| q.name == "Front pocket").unwrap().clone());
+        pc.id = "added".into();
+        pc.name = "Phone pocket".into();
+        pc.vertices = vec![v(0.0, 0.0), v(w, 0.0), v(w, h), v(0.0, h)];
+        pc.edges = (0..4).map(|k| crate::model::Edge::new(crate::model::EdgeKind::Line, k > 0)).collect();
+        let place = pc.place.as_mut().unwrap();
+        place.offset = offset;
+        place.layer_mm = layer_mm;
+        let host = p.pieces.iter().find(|q| q.name == "Front").unwrap().id.clone();
+        p.pieces.push(pc);
+        p.joins.push(serde_json::from_value(serde_json::json!({"id": "ja", "a": {"pieceId": "added", "edges": [1, 2, 3]}, "b": {"pieceId": host, "edges": []}})).unwrap());
+        p
+    }
+
+    #[test]
+    fn a_tote_with_an_added_pocket_still_stands() {
+        std::thread::scope(|sc| {
+            for (what, at, size, layer) in [("over the front pocket", v(-70.0, -83.0), (84.0, 133.0), 5.2), ("above it", v(0.0, -150.0), (60.0, 60.0), 5.2), ("inside", v(0.0, -80.0), (120.0, 100.0), -2.6)] {
+                sc.spawn(move || {
+                    let mut s = Sim::new(&tote_with_pocket(at, layer, size.0, size.1), SimSpec { resolution: 300, ..Default::default() }).unwrap();
+                    s.step(300);
+                    let lean = tilt(&s);
+                    assert!(lean < 8.0, "{what}: tipped {lean:.1} degrees");
+                });
+            }
+        });
+    }
+
+    #[test]
+    fn a_pocket_lies_where_it_was_placed_inside_or_out() {
+        // A flat 140 x 110 panel with a pocket 20 mm right of centre and 15 mm up from its bottom.
+        let make = |layer: f64| -> Project {
+            serde_json::from_value(serde_json::json!({
+                "format": "hidework", "version": 1, "name": "t", "units": "mm",
+                "materials": [{"id": "m", "name": "Veg-tan cowhide", "kind": "leather", "thicknessMm": 1.5}],
+                "pieces": [
+                    {"id": "host", "name": "Panel", "materialId": "m", "stitch": {"marginMm": 3.0, "pitchMm": 3.85, "holeMm": 1.0}, "position": {"x": 0.0, "y": 0.0}, "vertices": [{"x":0.0,"y":0.0},{"x":140.0,"y":0.0},{"x":140.0,"y":110.0},{"x":0.0,"y":110.0}], "edges": [{"type":"line","stitched":false},{"type":"line","stitched":false},{"type":"line","stitched":false},{"type":"line","stitched":false}]},
+                    {"id": "pk", "name": "Pocket", "materialId": "m", "stitch": {"marginMm": 3.0, "pitchMm": 3.85, "holeMm": 1.0}, "position": {"x": 200.0, "y": 0.0}, "vertices": [{"x":0.0,"y":0.0},{"x":60.0,"y":0.0},{"x":60.0,"y":50.0},{"x":0.0,"y":50.0}], "edges": [{"type":"line","stitched":false},{"type":"line","stitched":true},{"type":"line","stitched":true},{"type":"line","stitched":true}], "place": {"face": "flat", "offset": {"x": 20.0, "y": -15.0}, "layerMm": layer}}
+                ],
+                "joins": [{"id": "j", "a": {"pieceId": "pk", "edges": [1,2,3]}, "b": {"pieceId": "host", "edges": []}}]
+            })).unwrap()
+        };
+        let s = Sim::new(&make(2.1), SimSpec { resolution: 300, ..Default::default() }).unwrap();
+        let of = |s: &Sim, id: &str| {
+            let k = s.info.pieces.iter().position(|p| p.id == id).unwrap() as u32;
+            let pts: Vec<P3> = (0..s.x.len()).filter(|&i| s.piece_of[i] == k).map(|i| s.x[i]).collect();
+            let r = |a: usize| (pts.iter().map(|p| p[a]).fold(f64::INFINITY, f64::min) * 1000.0, pts.iter().map(|p| p[a]).fold(f64::NEG_INFINITY, f64::max) * 1000.0);
+            (r(0), r(1), r(2))
+        };
+        let (h, p) = (of(&s, "host"), of(&s, "pk"));
+        let dx = (p.0 .0 + p.0 .1 - h.0 .0 - h.0 .1) / 2.0;
+        let near = ((p.1 .0 - h.1 .0).abs()).min((p.1 .1 - h.1 .1).abs());
+        assert!((dx.abs() - 20.0).abs() < 1.0, "pocket is {dx:.1} mm off centre");
+        assert!((near - 15.0).abs() < 1.0, "pocket is {near:.1} mm from the bottom");
+        assert!((p.2 .0 - h.2 .0).abs() > 1.0, "the pocket lies on the panel, not in it");
     }
 
     #[test]
