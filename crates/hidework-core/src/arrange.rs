@@ -8,7 +8,8 @@
 
 use crate::compute::ComputedPiece;
 use crate::geom::{Rect, Vec2};
-use crate::model::{Face, Form, Piece, Place, Project};
+use crate::body::{self, Load};
+use crate::model::{Body, BodyPart, Carry, Face, Form, Piece, Place, Project};
 
 pub type P3 = [f64; 3];
 
@@ -37,6 +38,9 @@ fn unit(a: P3) -> P3 {
 pub struct Spine {
     pts: Vec<P3>,
     cum: Vec<f64>,
+    /// Round the mannequin: where the middle of a piece goes, and once round from there.
+    mid: f64,
+    turn: f64,
 }
 
 impl Spine {
@@ -52,7 +56,7 @@ impl Spine {
             let d = sub(w[1], w[0]);
             cum.push(cum.last().unwrap() + dot(d, d).sqrt());
         }
-        Spine { pts: p, cum }
+        Spine { pts: p, cum, mid: 0.0, turn: 0.0 }
     }
     pub fn len(&self) -> f64 {
         *self.cum.last().unwrap_or(&0.0)
@@ -74,8 +78,14 @@ impl Spine {
     }
     /// Arc length of the nearest point.
     pub fn project(&self, w: P3) -> f64 {
+        self.project_within(w, f64::NEG_INFINITY, f64::INFINITY)
+    }
+    fn project_within(&self, w: P3, from: f64, to: f64) -> f64 {
         let mut best = (f64::INFINITY, 0.0);
         for k in 0..self.pts.len().saturating_sub(1) {
+            if self.cum[k + 1] < from || self.cum[k] > to {
+                continue;
+            }
             let (a, b) = (self.pts[k], self.pts[k + 1]);
             let ab = sub(b, a);
             let l2 = dot(ab, ab).max(1e-12);
@@ -98,6 +108,12 @@ enum Kind {
     /// Follows a spine with the piece's x (or y when `along_y`). The cross direction is fixed
     /// (`cross`), or derived from a fixed normal (`normal`) for handles that bend in their plane.
     Path { spine: Spine, cross: Option<P3>, normal: Option<P3>, along_y: bool, anchor_end: bool },
+    /// Flat on its own with the grain up: turned over about its middle.
+    FaceUp { position: Vec2 },
+    /// Round a part of the mannequin: a line round it for every `ds` down from `from`.
+    Wrap { rows: Vec<Spine>, from: f64, ds: f64, down: P3 },
+    /// A strap over the body: along the spine, flat against `inward` at each of its points.
+    Strap { spine: Spine, inward: Vec<P3> },
 }
 
 /// Maps pattern coordinates (compensated, piece-local, y down) to the 3D start position.
@@ -111,13 +127,33 @@ pub struct Frame {
 
 impl Frame {
     pub fn is_flat(&self) -> bool {
-        matches!(self.kind, Kind::Flat { .. })
+        matches!(self.kind, Kind::Flat { .. } | Kind::FaceUp { .. })
     }
 
     /// Local frame (point, x axis, y axis, normal) at a pattern point.
     fn local(&self, p: Vec2) -> (P3, P3, P3, P3) {
         match &self.kind {
             Kind::Flat { position } => ([p.x + position.x, p.y + position.y, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
+            Kind::FaceUp { position } => ([p.x + position.x, 2.0 * self.center.y - p.y + position.y, 0.0], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]),
+            Kind::Wrap { rows, from, ds, down } => {
+                let d = p - self.center;
+                let u = (d.y - from) / ds;
+                let k = (u.floor().max(0.0) as usize).min(rows.len() - 2);
+                let at = |r: &Spine| r.at(r.mid + d.x);
+                let ((a, ta), (b, tb)) = (at(&rows[k]), at(&rows[k + 1]));
+                let f = u - k as f64;
+                let t = unit(add(mul(ta, 1.0 - f.clamp(0.0, 1.0)), mul(tb, f.clamp(0.0, 1.0))));
+                (add(a, mul(sub(b, a), f)), t, *down, unit(cross(t, *down)))
+            }
+            Kind::Strap { spine, inward } => {
+                let s = spine.len() / 2.0 + p.x - self.center.x;
+                let (o, t) = spine.at(s);
+                let k = spine.cum.iter().position(|&c| c > s).unwrap_or(spine.cum.len() - 1).max(1);
+                let f = ((s - spine.cum[k - 1]) / (spine.cum[k] - spine.cum[k - 1]).max(1e-9)).clamp(0.0, 1.0);
+                let n = add(mul(inward[k - 1], 1.0 - f), mul(inward[k], f));
+                let c = unit(cross(n, t));
+                (add(o, mul(c, p.y - self.center.y)), t, c, cross(t, c))
+            }
             Kind::Plane { origin, x, y } => {
                 let d = p - self.center;
                 (add(*origin, add(mul(*x, d.x), mul(*y, d.y))), *x, *y, cross(*x, *y))
@@ -161,6 +197,20 @@ impl Frame {
     pub fn inverse(&self, w: P3) -> Vec2 {
         match &self.kind {
             Kind::Flat { position } => Vec2 { x: w[0] - position.x, y: w[1] - position.y },
+            Kind::FaceUp { position } => Vec2 { x: w[0] - position.x, y: 2.0 * self.center.y - w[1] + position.y },
+            Kind::Wrap { rows, from, ds, down } => {
+                let y = dot(sub(w, rows[0].pts[0]), *down) + from;
+                let r = &rows[(((y - from) / ds).round().max(0.0) as usize).min(rows.len() - 1)];
+                // The turn nearest the middle: the line passes each place more than once.
+                let half = (r.mid - r.turn / 2.0, r.mid + r.turn / 2.0);
+                self.center + Vec2 { x: r.project_within(w, half.0, half.1) - r.mid, y }
+            }
+            Kind::Strap { spine, .. } => {
+                let s = spine.project(w);
+                let p = Vec2 { x: s - spine.len() / 2.0 + self.center.x, y: self.center.y };
+                let (o, _, c, _) = self.local(p);
+                Vec2 { x: p.x, y: p.y + dot(sub(w, o), c) }
+            }
             Kind::Plane { origin, x, y } => {
                 let d = sub(w, *origin);
                 self.center + Vec2 { x: dot(d, *x), y: dot(d, *y) }
@@ -249,10 +299,36 @@ fn thickness(project: &Project, piece: &Piece) -> f64 {
     project.material(&piece.material_id).map_or(1.5, |m| m.thickness_mm)
 }
 
+/// How thick what is already on the mannequin under a piece is (mm). Pieces go on in their order in
+/// the project, so a belt made after a breastplate goes over it.
+fn under(project: &Project, piece: &Piece, s: &body::Solid) -> f64 {
+    use BodyPart::*;
+    let limb = |p: BodyPart| match p {
+        Chest | Back | Waist | Hips => 0,
+        Neck | Head => 1,
+        LeftShoulder | LeftUpperArm | LeftForearm => 2,
+        RightShoulder | RightUpperArm | RightForearm => 3,
+        LeftThigh | LeftShin => 4,
+        RightThigh | RightShin => 5,
+    };
+    let span = |p: &Piece| {
+        let (b, pl) = (Rect::of(&p.vertices), p.place.clone().unwrap_or_default());
+        let mid = s.level(pl.part) + pl.offset.y;
+        (limb(pl.part), mid - b.height() / 2.0, mid + b.height() / 2.0)
+    };
+    let mine = span(piece);
+    project.pieces.iter().take_while(|p| p.id != piece.id)
+        .filter(|p| p.place.as_ref().is_some_and(|pl| pl.face == Face::Body))
+        .filter(|p| { let o = span(p); o.0 == mine.0 && o.1 < mine.2 && mine.1 < o.2 })
+        .map(|p| thickness(project, p) + 1.0).sum()
+}
+
 pub fn frame(project: &Project, piece: &Piece, cp: &ComputedPiece) -> Frame {
     let b = Rect::of(&cp.outline);
     let place = piece.place.clone().unwrap_or_default();
-    let flat = Frame { kind: Kind::Flat { position: piece.position }, center: b.center(), bounds: b };
+    // A piece on its own shows its grain; anything folded or sewn is built up from its flesh side.
+    let kind = if alone(project, piece) { Kind::FaceUp { position: piece.position } } else { Kind::Flat { position: piece.position } };
+    let flat = Frame { kind, center: b.center(), bounds: b };
     if place.face == Face::Flat {
         return flat;
     }
@@ -270,6 +346,22 @@ pub fn frame(project: &Project, piece: &Piece, cp: &ComputedPiece) -> Frame {
     let (xp, xn, yp, yn, zp, zn) = ([1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, -1.0]);
     match place.face {
         Face::Flat => flat,
+        Face::Body => {
+            let s = body_of(project).unwrap_or_default().solid();
+            let (top, foot) = (b.min.y - center.y, b.max.y - center.y);
+            // Something that goes nearly all the way round the waist or neck closes in front.
+            let round = s.tape(place.part, place.offset.y);
+            let to_back = matches!(place.part, BodyPart::Waist | BodyPart::Hips | BodyPart::Neck | BodyPart::Head) && b.width() > 0.8 * round;
+            let (lines, ds, down) = s.wraps(place.part, top, foot.max(top + 1.0), l + under(project, piece, &s) + t / 2.0 + 1.5, t, to_back);
+            let rows = lines.into_iter().map(|pts| {
+                let (m, third) = (pts.len() / 2, (pts.len() - 1) / 3);
+                let mut r = Spine::new(pts);
+                r.mid = r.cum[m.min(r.cum.len() - 1)];
+                r.turn = r.cum[(m + third / 2).min(r.cum.len() - 1)] - r.cum[m.saturating_sub(third - third / 2)];
+                r
+            }).collect();
+            Frame { kind: Kind::Wrap { rows, from: top, ds, down }, center, bounds: b }
+        }
         Face::Front => wall([0.0, -d / 2.0 - l, 0.0], xp),
         Face::Back => wall([0.0, d / 2.0 + l, 0.0], xn),
         Face::Left => wall([-w / 2.0 - l, 0.0, 0.0], yn),
@@ -331,6 +423,94 @@ pub fn frame(project: &Project, piece: &Piece, cp: &ComputedPiece) -> Frame {
             Frame { kind: Kind::Path { spine: Spine::new(pts), cross: Some(yn), normal: None, along_y: false, anchor_end: false }, center, bounds: b }
         }
     }
+}
+
+/// A flat piece with nothing folded, sewn, glued or riveted to it.
+fn alone(project: &Project, piece: &Piece) -> bool {
+    piece.folds.is_empty()
+        && !project.joins.iter().any(|j| j.a.piece_id == piece.id || j.b.piece_id == piece.id)
+        && !project.laminates.iter().any(|l| l.a == piece.id || l.b == piece.id)
+        && (piece.hardware.is_empty() || project.pieces.len() == 1)
+}
+
+/// The mannequin: the project's own, or a medium one when a piece is to go on one.
+pub fn body_of(project: &Project) -> Option<Body> {
+    project.body.clone().or_else(|| dressed(project).then(Body::default))
+}
+
+/// True when any piece goes on the mannequin.
+pub fn dressed(project: &Project) -> bool {
+    project.pieces.iter().any(|p| p.place.as_ref().is_some_and(|pl| pl.face == Face::Body))
+}
+
+/// The piece that is the bag's shoulder strap.
+pub fn strap_piece(project: &Project) -> Option<&Piece> {
+    project.pieces.iter().find(|p| p.place.as_ref().is_some_and(|pl| pl.face == Face::StrapSides))
+}
+
+/// The bag as its strap sees it.
+pub fn load_of(project: &Project) -> Load {
+    let f = form_of(project);
+    let strap = strap_piece(project);
+    let place = strap.and_then(|p| p.place.clone()).unwrap_or_default();
+    let t = strap.map_or(3.0, |p| thickness(project, p));
+    let lay = if place.layer_mm != 0.0 { place.layer_mm } else { t + 0.6 };
+    let flap = project.pieces.iter().find(|q| q.place.as_ref().is_some_and(|p| p.face == Face::BackFlap));
+    let m = flap.map_or(0.0, |q| q.stitch.margin_mm);
+    Load {
+        width: if place.span_mm > 0.0 { place.span_mm } else { f.width_mm.max(10.0) + 2.0 * lay },
+        depth: f.depth_mm.max(1.0) + if flap.is_some() { 2.0 * (m + t) } else { 0.0 },
+        height: f.height_mm.max(10.0),
+        tab: if place.tab_mm > 0.0 { place.tab_mm } else { 40.0 },
+        flare: if flap.is_some() && place.span_mm <= 0.0 { m + t + 2.0 } else { 0.0 },
+    }
+}
+
+/// The strap laid over the body on a path worked out for it.
+pub fn strap_frame(cp: &ComputedPiece, strap: &body::Strap) -> Frame {
+    let b = Rect::of(&cp.outline);
+    Frame { kind: Kind::Strap { spine: Spine::new(strap.pts.clone()), inward: strap.inward.clone() }, center: b.center(), bounds: b }
+}
+
+/// Strap lengths for this bag on this body: for each way of wearing it, with its middle at the
+/// waist, the hip and the thigh.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StrapLength {
+    pub carry: Carry,
+    pub level: String,
+    pub length_mm: f64,
+}
+
+pub fn strap_lengths(project: &Project) -> Vec<StrapLength> {
+    let load = load_of(project);
+    let t = strap_piece(project).map_or(3.0, |p| thickness(project, p));
+    let mut out = vec![];
+    for carry in [Carry::Shoulder, Carry::Across] {
+        let s = Body { carry, ..body_of(project).unwrap_or_default() }.solid();
+        for (level, z) in s.levels() {
+            let l = s.strap(&load, carry, (z - load.height / 2.0).max(0.0), t).length;
+            out.push(StrapLength { carry, level: level.into(), length_mm: (l / 5.0).round() * 5.0 });
+        }
+    }
+    out
+}
+
+/// Make a strap longer or shorter in the middle, so its ends (tips, buckle, holes) stay as they are.
+pub fn set_length(piece: &mut Piece, length: f64) {
+    let b = Rect::of(&piece.vertices);
+    let (mid, d) = ((b.min.x + b.max.x) / 2.0, length.clamp(100.0, 4000.0) - b.width());
+    // Shortening never pulls one end past the other.
+    let mv = |q: &mut Vec2| if q.x > mid { q.x += d };
+    piece.vertices.iter_mut().for_each(mv);
+    for e in &mut piece.edges {
+        if let crate::model::EdgeKind::Cubic { c1, c2 } = &mut e.kind {
+            mv(c1);
+            mv(c2);
+        }
+    }
+    piece.holes.iter_mut().for_each(|h| mv(&mut h.center));
+    piece.hardware.iter_mut().for_each(|h| mv(&mut h.at));
 }
 
 /// True when any piece in the project is arranged on the form.

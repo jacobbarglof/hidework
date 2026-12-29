@@ -179,6 +179,9 @@ impl Sim {
             };
             d.props.extend(rec.iter().map(|&v| v as f32));
         }
+        if self.info.body.is_some() {
+            d.cpu_only.push("body".into());
+        }
         if self.drag.is_some() {
             d.cpu_only.push("hand".into());
         }

@@ -13,6 +13,7 @@ import { initCommandLine, renderStatus } from "./commandline";
 import { onRun, runId } from "./commands";
 import { initAutosave } from "./autosave";
 import { renderEasy3d } from "./easy3d";
+import { renderMannequin } from "./mannequin";
 import { initSteps, markStep, renderSteps } from "./guide";
 import { openSizes } from "./sizes";
 import { showWelcome } from "./welcome";
@@ -47,7 +48,7 @@ function renderHud(): void {
   if (simple()) {
     // Plain words, no forces: how to move it, and later how much it carries.
     const kg = m.capacityKg;
-    const said = [...(sim3d.status!.fits ?? []).map((f) => f.message), m.settled || sim3d.status!.sit?.verdict === "held" ? sim3d.status!.sit.message : "", m.loadG > 0 && kg !== null ? `Strong enough for about ${kg.toFixed(1)} kg.` : ""].filter(Boolean);
+    const said = [...(sim3d.status!.fits ?? []).map((f) => f.message), m.settled || ["held", "worn"].includes(sim3d.status!.sit?.verdict) ? sim3d.status!.sit.message : "", m.loadG > 0 && kg !== null ? `Strong enough for about ${kg.toFixed(1)} kg.` : ""].filter(Boolean);
     hud.replaceChildren(...(said.length ? said : ["Drag the leather to bend it. Drag the background to turn. Scroll to zoom."]).map((t) => h("div", {}, t)));
     return;
   }
@@ -77,6 +78,7 @@ function refreshChrome(): void {
   setDrapeVisible(fabricTestOpen());
   renderHud();
   renderEasy3d($("easy3d"));
+  renderMannequin();
   renderSteps($("steps"));
   // Fit once the new project's own outlines have come back (not the previous project's).
   const fresh = !!state.computed && state.computed.pieces.length === state.project.pieces.length && state.computed.pieces.every((c, i) => c.id === state.project.pieces[i]?.id);

@@ -2,6 +2,7 @@
 // and glue, edge finishes, hardware, surface work (stamps, tooling, perforation), where a piece
 // sits in 3D, and the bag builder.
 
+import { PARTS } from "./mannequin";
 import { icon } from "./icons";
 import { api } from "./api";
 import { button, check, choose, field, h, num, text } from "./dom";
@@ -41,6 +42,7 @@ export const FACES: [Face, string][] = [
   ["handleFront", "Handle on the front"],
   ["handleBack", "Handle on the back"],
   ["strapSides", "Shoulder strap"],
+  ["body", "Mannequin"],
 ];
 
 export const MARKS: [MarkKind, string][] = [
@@ -115,10 +117,11 @@ export function arrangeSection(pc: Piece): Node[] {
         field("Shift across", num("pl-ox", pl.offset?.x ?? 0, (v) => set((p) => (p.offset = { x: v, y: p.offset?.y ?? 0 })), { step: 5 })),
         field("Shift down", num("pl-oy", pl.offset?.y ?? 0, (v) => set((p) => (p.offset = { x: p.offset?.x ?? 0, y: v })), { step: 5 })),
         field("Out from form", num("pl-layer", pl.layerMm ?? 0, (v) => set((p) => (p.layerMm = v)), { step: 0.5 })),
+        pl.face === "body" ? field("Part", choose("pl-part", PARTS, pl.part ?? "chest", (v) => set((p) => (p.part = v)))) : null,
         handle ? field("Span", num("pl-span", pl.spanMm ?? 0, (v) => set((p) => (p.spanMm = Math.max(0, v))), { step: 5, min: 0 })) : null,
         handle ? field("End tab", num("pl-tab", pl.tabMm ?? 0, (v) => set((p) => (p.tabMm = Math.max(0, v))), { step: 5, min: 0 })) : null,
       ),
-      h("p", { class: "hint" }, "Use a negative distance to place a lining inside the form."),
+      ...(pl.face === "body" ? [] : [h("p", { class: "hint" }, "Use a negative distance to place a lining inside the form.")]),
     );
   }
   return out;

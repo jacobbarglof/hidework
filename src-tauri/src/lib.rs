@@ -330,6 +330,45 @@ async fn sim_diagnose(project: Project, seconds: Option<f64>) -> Res<Vec<hidewor
 }
 
 #[tauri::command]
+fn body_sizes() -> Vec<hidework_core::body::BodySize> {
+    hidework_core::body::sizes()
+}
+
+/// The mannequin's skin, for drawing.
+#[tauri::command]
+async fn body_mesh(project: Project) -> Res<hidework_core::body::BodyMesh> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut body = hidework_core::arrange::body_of(&project).unwrap_or_default();
+        if hidework_core::arrange::dressed(&project) || hidework_core::arrange::strap_piece(&project).is_none() {
+            body.carry = Default::default();
+        }
+        hidework_core::body::mesh(&body)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// How long the strap has to be for this bag on this mannequin.
+#[tauri::command]
+async fn strap_lengths(project: Project) -> Res<Vec<hidework_core::arrange::StrapLength>> {
+    tauri::async_runtime::spawn_blocking(move || hidework_core::arrange::strap_lengths(&project)).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_strap_length(piece: Piece, length: f64) -> Piece {
+    let mut p = piece;
+    hidework_core::arrange::set_length(&mut p, length);
+    p
+}
+
+/// A piece cut to fit a part of the mannequin.
+#[tauri::command]
+fn make_fitted(project: Project, part: hidework_core::model::BodyPart, height: f64, gap: f64, material: String, id: String) -> Piece {
+    let t = project.material(&material).map_or(2.0, |m| m.thickness_mm);
+    hidework_core::body::fitted(&hidework_core::arrange::body_of(&project).unwrap_or_default(), part, height, gap, t, &material, &id)
+}
+
+#[tauri::command]
 fn sim_stop(state: State<'_, Arc<SimState>>) {
     if let Ok(mut g) = state.lock() {
         *g = None;
@@ -366,12 +405,14 @@ struct SimStatus {
     /// How each object fits what it is in, and how the piece sits.
     fits: Vec<hidework_core::sim::Fit>,
     sit: hidework_core::sim::Sit,
+    /// How what is on the mannequin fits it.
+    worn: Vec<hidework_core::sim::Worn>,
 }
 
 #[tauri::command]
 fn sim_status(state: State<'_, Arc<SimState>>) -> Res<SimStatus> {
     with_sim(&state, |s| {
-        Ok(SimStatus { metrics: s.metrics(), pins: s.pins(), objects: s.object_specs(), object_positions: s.objects(), weights: s.weights(), props: s.props().to_vec(), holds: s.holds(), fits: s.fits(), sit: s.sit() })
+        Ok(SimStatus { metrics: s.metrics(), pins: s.pins(), objects: s.object_specs(), object_positions: s.objects(), weights: s.weights(), props: s.props().to_vec(), holds: s.holds(), fits: s.fits(), sit: s.sit(), worn: s.worn() })
     })
 }
 
@@ -608,6 +649,11 @@ pub fn run() {
             mcp_path,
             autosave_path,
             control_ready,
+            body_sizes,
+            body_mesh,
+            strap_lengths,
+            set_strap_length,
+            make_fitted,
             sim_start,
             sim_diagnose,
             sim_stop,

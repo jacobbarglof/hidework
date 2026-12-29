@@ -42,7 +42,7 @@ const ICONS = {
   // 3D
   simulate: "p play a", pause: "p pause a", see3d: "p cube t", reset: "p arrow-counter-clockwise t", rebuild: "p arrows-clockwise t", pull: "p hand-grabbing h",
   lift: "p hand-arrow-up h", settle: "p hand-arrow-down h", pin: "p push-pin a", weight: "p barbell s", object: "p package h", drop: "p arrow-fat-line-down a",
-  props: "p picnic-table h", stress: "p thermometer a", fit: "p frame-corners t", home: "p house t", orbit: "t rotate-3d", pan: "p hand t",
+  props: "p picnic-table h", mannequin: "p person-arms-spread h", stress: "p thermometer a", fit: "p frame-corners t", home: "p house t", orbit: "t rotate-3d", pan: "p hand t",
   zoomin: "p magnifying-glass-plus t", zoomout: "p magnifying-glass-minus t",
   // panels and settings
   layout3d: "p cube-focus t", layoutboth: "p square-split-horizontal t", layoutpattern: "p blueprint t", panelleft: "t layout-sidebar", panelright: "t layout-sidebar-right",

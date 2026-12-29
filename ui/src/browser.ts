@@ -12,7 +12,7 @@ import { toggleInSelection } from "./editing";
 import { icon } from "./icons";
 import { colorFor, finishFor, leatherCss } from "./textures";
 import { OZ_MM } from "./units";
-import { OBJECT_PRESETS, bounds, dropObject, putInside, removeSceneItem, setProps, sim3d } from "./view3d";
+import { OBJECT_PRESETS, bounds, dropObject, putPreset, removeSceneItem, setProps, sim3d } from "./view3d";
 import type { Prop } from "./simtypes";
 import { MARKS, finishAll, loadCatalogue } from "./craftpanels";
 import { simple } from "./prefs";
@@ -497,7 +497,7 @@ function sceneBody(): Node[] {
           }, { active: sim3d.tool === "object" && sim3d.objectPreset === k, swatch: `linear-gradient(${o.color},${o.color})` }),
         ),
       ),
-      h("div", { class: "btn-row" }, h("button", { class: "btn primary", type: "button", onclick: () => void putInside(sim3d.objectPreset).catch((e) => setStatus(String(e))) }, "Put inside"), h("button", { class: "btn quiet", type: "button", onclick: () => void dropObject(sim3d.objectPreset, null).catch((e) => setStatus(String(e))) }, "Drop on top")),
+      h("div", { class: "btn-row" }, h("button", { class: "btn primary", type: "button", onclick: () => void putPreset(sim3d.objectPreset).catch((e) => setStatus(String(e))) }, "Put inside"), h("button", { class: "btn quiet", type: "button", onclick: () => void dropObject(sim3d.objectPreset, null).catch((e) => setStatus(String(e))) }, "Drop on top")),
     ]),
     section("props", "Props", [
       h("p", { class: "hint" }, "Changing props restarts the simulation."),

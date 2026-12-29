@@ -1,6 +1,7 @@
 // Handles calls from AI agents (via hidework-mcp and the Rust control channel). Each method maps
 // to the same edits a person makes in the interface, so everything stays undoable and visible.
 
+import { bodySizes, makeFitted, removeBody, setBody, setStrap, strapLengths, wear } from "./mannequin";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
 import { captureCanvas, fitView, zoomBy } from "./canvas";
@@ -20,6 +21,7 @@ import type { Prop } from "./simtypes";
 import { edit, fixSelection, historyCounts, notify, piece, redo, setProject, state, uid, undo, whenComputed, withBatch, type Sel } from "./store";
 import { OZ_MM, typing } from "./units";
 import type { Edge, Material, Physics, Piece, Project, Scene, StrapParams, V } from "./types";
+import type { BodyPart, Carry } from "./types";
 
 type Params = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Handler = (p: Params) => Promise<unknown> | unknown;
@@ -887,6 +889,38 @@ const handlers: Record<string, Handler> = {
     await rebuild();
     return { pieceId: x.id, place: x.place };
   },
+  mannequin: async (p) => {
+    const measures: Record<string, unknown> = {};
+    for (const k of ["heightMm", "neckMm", "shoulderMm", "chestMm", "waistMm", "hipsMm", "upperArmMm", "forearmMm", "wristMm", "thighMm", "calfMm"]) if (p[k] !== undefined) measures[k] = Number(p[k]);
+    if (p.carry !== undefined) measures.carry = String(p.carry);
+    if (p.remove) await removeBody();
+    else await setBody({ ...(p.size !== undefined ? { size: String(p.size) } : {}), ...measures });
+    await runFrames(state.project.body ? 180 : 0);
+    sim3d.running = false;
+    lastView = "3d";
+    return { body: state.project.body ?? null, sizes: (await bodySizes()).map((s) => s.id), strapLengths: await strapLengths(), worn: sim3d.status?.worn };
+  },
+  wear_piece: async (p) => {
+    await wear(pc(p).id, p.part && p.part !== "none" ? (String(p.part) as BodyPart) : null);
+    await runFrames(180);
+    sim3d.running = false;
+    lastView = "3d";
+    return { worn: sim3d.status?.worn };
+  },
+  make_fitted_piece: async (p) => {
+    const pieceId = await makeFitted(String(p.part) as BodyPart, Number(p.lengthMm ?? 180), Number(p.openingMm ?? 25), p.material === undefined ? undefined : String(p.material));
+    await runFrames(180);
+    sim3d.running = false;
+    lastView = "3d";
+    return { pieceId, worn: sim3d.status?.worn };
+  },
+  set_strap_length: async (p) => {
+    await setStrap(Number(p.lengthMm), (p.carry ?? state.project.body?.carry ?? "across") as Carry);
+    await runFrames(270);
+    sim3d.running = false;
+    lastView = "3d";
+    return { worn: sim3d.status?.worn };
+  },
   set_form: async (p) => {
     edit((proj) => {
       const f = { widthMm: 300, depthMm: 100, heightMm: 320, ...(proj.form ?? {}) };
@@ -1078,6 +1112,7 @@ const NON_PATTERN = new Set([
   "sim_pull", "screenshot", "view", "set_layout", "set_thread", "simulate", "sim_pin",
   "sim_weight", "sim_object", "sim_fit", "sim_let_go", "sim_remove", "sim_props", "sim_status", "run_drape",
   "look_from", "make_bag", "arrange_piece", "set_form",
+  "mannequin", "wear_piece", "make_fitted_piece", "set_strap_length",
 ]);
 
 /** Serialize incoming control calls so concurrent MCP requests never race on shared UI state. */

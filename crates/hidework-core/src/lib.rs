@@ -5,6 +5,7 @@
 
 pub mod arrange;
 pub mod bags;
+pub mod body;
 pub mod library;
 pub mod banded;
 pub mod bend;

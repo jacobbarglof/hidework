@@ -36,10 +36,21 @@ export interface Fit {
 
 /** How the piece sits, left to itself. */
 export interface Sit {
-  verdict: "stands" | "leans" | "slumps" | "falls" | "lies" | "held";
+  verdict: "stands" | "leans" | "slumps" | "falls" | "lies" | "held" | "worn";
   leanDeg: number;
   tipsAtDeg: number;
   heightMm: number;
+  message: string;
+}
+
+/** How something on the mannequin fits it. */
+export interface Worn {
+  pieceId: string;
+  name: string;
+  part: string | null;
+  verdict: "open" | "meets" | "laps" | "tight" | "loose" | "hangs" | "short";
+  gapMm: [number, number] | null;
+  offMm: number | null;
   message: string;
 }
 
@@ -66,6 +77,8 @@ export interface SimInfo {
   fasteners: number;
   laminated: number;
   warnings: string[];
+  /** Where the mannequin stands, and how far it is turned (degrees, seen from above). */
+  body: { at: [number, number, number]; turnDeg: number } | null;
 }
 
 export interface SimMetrics {
@@ -98,4 +111,5 @@ export interface SimStatus {
   holds: [string, [number, number, number], number][];
   fits: Fit[];
   sit: Sit;
+  worn?: Worn[];
 }

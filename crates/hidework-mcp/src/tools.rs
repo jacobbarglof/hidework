@@ -80,7 +80,9 @@ const FACES: &[&str] = &["flat", "front", "back", "left", "right", "bottom", "to
 const MARKS: &[&str] = &["stamp", "tooling", "emboss", "engrave", "paint", "text", "perforate"];
 const MAT_KINDS: &[&str] = &["leather", "waxedCanvas", "other"];
 const TOOLING_TOOLS: &[&str] = &["swivelKnife", "beveler", "backgrounder", "pearShader", "seeder", "camouflage", "veiner", "muleFoot", "basketweave", "border", "letter"];
-const OBJECT_PRESETS: &[&str] = &["cards", "phone", "keys", "notebook", "tablet", "bottle", "apple", "kilo"];
+const BODY_PARTS: &[&str] = &["none", "head", "neck", "chest", "back", "waist", "hips", "leftShoulder", "rightShoulder", "leftUpperArm", "rightUpperArm", "leftForearm", "rightForearm", "leftThigh", "rightThigh", "leftShin", "rightShin"];
+const CARRY: &[&str] = &["beside", "shoulder", "across"];
+const OBJECT_PRESETS: &[&str] = &["card", "cards", "phone", "keys", "notebook", "tablet", "bottle", "apple", "kilo"];
 
 pub fn list() -> Vec<Value> {
     vec![
@@ -641,6 +643,34 @@ pub fn list() -> Vec<Value> {
             json!({"preset": {"type": "string", "enum": ["floor", "table_edge", "pedestal", "hook_bar", "custom"]}, "radiusMm": {"type": "number"}, "props": {"type": "array", "items": {"type": "object"}}, "liftMm": {"type": "number"}}),
             &["preset"],
             MUT,
+        ),
+        tool_h(
+            "mannequin",
+            "Stand a mannequin in the 3D window, or change it: a size to start from, any measurement in mm (girths as a tape reads them), and how it wears a bag with a shoulder strap. Returns the strap lengths this bag needs at waist, hip and thigh, and how what is worn fits. remove takes it away.",
+            json!({"size": {"type": "string", "enum": ["women-s", "women-m", "women-l", "men-s", "men-m", "men-l", "child-8"]}, "carry": {"type": "string", "enum": CARRY}, "heightMm": {"type": "number"}, "neckMm": {"type": "number"}, "shoulderMm": {"type": "number", "description": "Across the shoulders"}, "chestMm": {"type": "number"}, "waistMm": {"type": "number"}, "hipsMm": {"type": "number"}, "upperArmMm": {"type": "number"}, "forearmMm": {"type": "number"}, "wristMm": {"type": "number"}, "thighMm": {"type": "number"}, "calfMm": {"type": "number"}, "remove": {"type": "boolean"}}),
+            &[],
+            MUT_IDEM,
+        ),
+        tool_h(
+            "wear_piece",
+            "Put a piece on a part of the mannequin (its x goes round the part, y down it), or take it off with none. Returns how far open or lapped it is.",
+            json!({"pieceId": {"type": "string"}, "part": {"type": "string", "enum": BODY_PARTS}}),
+            &["pieceId", "part"],
+            MUT_IDEM,
+        ),
+        tool_h(
+            "make_fitted_piece",
+            "Add a piece cut to fit a part of the mannequin (bracer, greave, belt, collar, breastplate) and put it on. openingMm is the gap left between its closing edges, with lace holes (negative laps them over).",
+            json!({"part": {"type": "string", "enum": &BODY_PARTS[1..]}, "lengthMm": {"type": "number", "description": "Along the limb or body (default 180)"}, "openingMm": {"type": "number", "description": "Default 25"}, "material": {"type": "string", "description": "Material id"}}),
+            &["part"],
+            MUT,
+        ),
+        tool_h(
+            "set_strap_length",
+            "Set the length of the bag's shoulder strap and hang the bag on the mannequin by it.",
+            json!({"lengthMm": {"type": "number"}, "carry": {"type": "string", "enum": CARRY}}),
+            &["lengthMm"],
+            MUT_IDEM,
         ),
         tool_h("sim_status", "Current simulation readout: metrics, pins, holds, objects, weights, props, how each object fits and how the piece sits.", json!({}), &[], READ),
         tool_h("history", "Undo or redo.", json!({"op": {"type": "string", "enum": ["undo", "redo"]}, "steps": {"type": "integer"}}), &["op"], MUT),

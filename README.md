@@ -73,6 +73,7 @@ Text, buttons and panels grow and shrink with the window. In a narrow window the
 | | |
 |---|---|
 | **Drawing** | Eight shape tools with add and cut, curve bending, typed edge lengths and angles, smart snapping, millimetres or fractional inches |
+| **Mannequin** | Seven sizes or your own measurements; pieces cut to fit an arm, leg, waist, neck or chest; strap lengths for a bag on the shoulder or across the body |
 | **Generators** | Straps and belts, gussets, linings, and five styles of bag |
 | **Craft catalogue** | 12 stitch and lacing types, 12 threads and laces, 8 seam constructions, 5 adhesives, 23 hardware items in 5 finishes, 11 tooling tools |
 | **Pattern check** | Finds seams that do not match, holes too near an edge and more, most with a one-click fix |
@@ -80,7 +81,7 @@ Text, buttons and panels grow and shrink with the window. In a narrow window the
 | **Import** | SVG, DXF, PDF, or a photo corrected for perspective |
 | **Hide layout** | Nest pieces on a hide around its flaws, with materials, hardware and labour costed |
 | **Output** | Tiled Letter or A4 PDF with test squares, SVG, laser SVG with kerf, layered DXF, and STL stencils for 3D printing |
-| **AI control** | An [MCP server](docs/mcp.md) with 76 tools, so an assistant such as Claude can work in the open project with you |
+| **AI control** | An [MCP server](docs/mcp.md) with 80 tools, so an assistant such as Claude can work in the open project with you |
 
 ## Get started
 

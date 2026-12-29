@@ -9,7 +9,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { invoke } from "@tauri-apps/api/core";
-import { generation, notify, setStatus, state, subscribe, uid, version } from "./store";
+import { computedPiece, generation, notify, selectedPieceId, setStatus, state, subscribe, uid, version } from "./store";
 import { colorFor, finishFor, surfaces } from "./textures";
 import type { Prop, SimInfo, SimObject, SimStatus, Shape } from "./simtypes";
 import { createViewCube, groundGrid, studioBackground, type ViewCube } from "./scenery";
@@ -43,7 +43,8 @@ export const sim3d = {
 };
 
 export const OBJECT_PRESETS: Record<string, { name: string; shape: Shape; grams: number; color: string; cornerMm?: number }> = {
-  cards: { name: "5 cards", shape: { type: "box", size: [85.6, 54, 4] }, grams: 25, color: "#2f5d8a", cornerMm: 3 },
+  card: { name: "Card", shape: { type: "box", size: [85.6, 54, 0.8] }, grams: 5, color: "#efe4c8", cornerMm: 3 },
+  cards: { name: "5 cards", shape: { type: "box", size: [85.6, 54, 4] }, grams: 25, color: "#efe4c8", cornerMm: 3 },
   phone: { name: "Phone", shape: { type: "box", size: [72, 147, 8] }, grams: 190, color: "#1b1b1f", cornerMm: 10 },
   keys: { name: "Keys", shape: { type: "box", size: [60, 30, 12] }, grams: 60, color: "#9a9aa2" },
   notebook: { name: "A5 notebook", shape: { type: "box", size: [148, 210, 12] }, grams: 300, color: "#7a2e24" },
@@ -65,6 +66,7 @@ let sun: THREE.DirectionalLight;
 const cloth = new THREE.Group();
 const extras = new THREE.Group();
 const propGroup = new THREE.Group();
+const bodyGroup = new THREE.Group();
 let positions: Float32Array | null = null;
 interface PieceMeshes {
   geo: THREE.BufferGeometry;
@@ -143,7 +145,7 @@ export function initView3d(el: HTMLElement): void {
   ground.receiveShadow = true;
   scene.add(ground);
   scene.add(groundGrid());
-  scene.add(cloth, extras, propGroup, markerGroup);
+  scene.add(cloth, extras, propGroup, bodyGroup, markerGroup);
   extras.add(decor);
   extras.add(hardware);
   composer = new EffectComposer(renderer);
@@ -229,6 +231,39 @@ async function remeshNow(): Promise<void> {
   if (sim3d.info && !sim3d.error) sim3d.running = true;
 }
 
+/** The mannequin and all that decides where it stands and what goes where on it. */
+function dressing(): string {
+  const { body, form, pieces: all } = state.project;
+  const on = all.filter((p) => p.place?.face === "body" || (body?.carry && body.carry !== "beside" && p.place?.face === "strapSides"));
+  return body || on.length ? JSON.stringify([body, form, on.map((p) => [p.id, p.place, p.vertices])]) : "";
+}
+let dressed = "";
+
+const SKIN = new THREE.MeshStandardMaterial({ color: "#b9ab97", roughness: 0.82 });
+let skinKey = "";
+
+/** Stand the mannequin where the simulation has it. */
+async function buildBody(info: SimInfo): Promise<void> {
+  bodyGroup.visible = !!info.body;
+  if (!info.body) return;
+  const key = JSON.stringify([state.project.body, state.project.pieces.map((p) => p.place?.face)]);
+  if (key !== skinKey) {
+    const m = await invoke<{ positions: number[]; normals: number[]; indices: number[] }>("body_mesh", { project: state.project });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(m.positions), 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(m.normals), 3));
+    geo.setIndex(new THREE.BufferAttribute(new Uint32Array(m.indices), 1));
+    for (const c of bodyGroup.children) (c as THREE.Mesh).geometry.dispose();
+    bodyGroup.clear();
+    const mesh = new THREE.Mesh(geo, SKIN);
+    mesh.castShadow = mesh.receiveShadow = true;
+    bodyGroup.add(mesh);
+    skinKey = key;
+  }
+  bodyGroup.position.set(...info.body.at);
+  bodyGroup.rotation.z = (-info.body.turnDeg * Math.PI) / 180;
+}
+
 /** (Re)start the simulation from the current pattern. */
 export async function rebuild(keepRunning = false, carry = false): Promise<void> {
   if (sim3d.building) return;
@@ -237,6 +272,10 @@ export async function rebuild(keepRunning = false, carry = false): Promise<void>
   sim3d.building = true;
   // The pattern this build is made from; edits made while it runs leave it out of date.
   const startVersion = version;
+  const dress = dressing();
+  // On the mannequin, a change of body, place or strap starts it afresh where it now belongs.
+  if (dress !== dressed) carry = false;
+  dressed = dress;
   sim3d.error = "";
   const was = sim3d.running;
   sim3d.running = false;
@@ -259,6 +298,17 @@ export async function rebuild(keepRunning = false, carry = false): Promise<void>
   }
   builtGeneration = generation;
   try {
+    // Nothing to simulate yet: clear what was there, and stand the mannequin on its own.
+    if (!state.project.pieces.length) {
+      build(EMPTY);
+      await buildBody({ ...EMPTY, body: state.project.body ? { at: [0, 0, 0], turnDeg: 0 } : null });
+      sim3d.info = null;
+      sim3d.status = null;
+      sim3d.builtVersion = startVersion;
+      sim3d.frames = 0;
+      if (bodyGroup.visible) frameView();
+      return;
+    }
     const wasSuspended = sim3d.info?.suspended;
     const info = await invoke<SimInfo>("sim_start", {
       project: state.project,
@@ -273,6 +323,7 @@ export async function rebuild(keepRunning = false, carry = false): Promise<void>
     sim3d.builtVersion = startVersion;
     sim3d.frames = 0;
     build(info);
+    await buildBody(info);
     if (keep) {
       for (const o of keep.objects) await invoke("sim_add_object", { object: o });
       for (const [id, grams, at] of keep.weights) await invoke("sim_add_weight", { id, target: { world: at }, grams });
@@ -295,6 +346,8 @@ export async function rebuild(keepRunning = false, carry = false): Promise<void>
     notify();
   }
 }
+
+const EMPTY: SimInfo = { suspended: false, pieces: [], rest: [], indices: [], boundary: [], boundaryFinish: [], stitches: [], rings: [], hardware: [], decor: [], seams: 0, fasteners: 0, laminated: 0, warnings: [], body: null };
 
 function build(info: SimInfo): void {
   // A stress overlay from Detailed must not keep Auto on the full solver.
@@ -708,6 +761,49 @@ function roundedBox(size: [number, number, number], cornerMm: number): THREE.Buf
   return geo.applyMatrix4(new THREE.Matrix4().makeBasis(axis(a), axis(b), axis(t)));
 }
 
+let cardFace: { geo: THREE.PlaneGeometry; mat: THREE.MeshPhysicalMaterial } | undefined;
+
+/** The printed face of the test cards: Dr. Jekyll and Mr. Hide's business card, on both sides. */
+function printCard(mesh: THREE.Mesh, size: [number, number, number]): void {
+  if (!cardFace) {
+    const [w, h, k] = [size[0] - 4, size[1] - 4, 16];
+    const c = document.createElement("canvas");
+    [c.width, c.height] = [w * k, h * k];
+    const g = c.getContext("2d")!;
+    g.scale(k, k);
+    g.fillStyle = "#efe4c8";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#a8822f";
+    g.lineWidth = 0.35;
+    g.strokeRect(2.2, 2.2, w - 4.4, h - 4.4);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    const line = (text: string, y: number, font: string, color: string, gap = 0) => {
+      g.font = font;
+      g.letterSpacing = `${gap}px`;
+      g.fillStyle = color;
+      g.fillText(text, w / 2 + gap / 2, h / 2 + y);
+    };
+    line("HIDEWORK", -8.4, "700 3.4px Georgia, serif", "#8c2320", 1.3);
+    line("Dr. Jekyll", -1.6, "700 7.2px Georgia, serif", "#2b1a10");
+    line("& Mr. Hide", 6.6, "italic 700 7.2px Georgia, serif", "#2b1a10");
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    cardFace = { geo: new THREE.PlaneGeometry(w, h), mat: new THREE.MeshPhysicalMaterial({ map, roughness: 0.5 }) };
+  }
+  // The right way up from the front, however it went in.
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(mesh.quaternion);
+  const turn = up.y + 2 * up.z < -0.01 ? Math.PI : 0;
+  for (const side of [1, -1]) {
+    const face = new THREE.Mesh(cardFace.geo, cardFace.mat.clone());
+    face.position.z = side * (size[2] / 2 + 0.03);
+    face.rotation.set(0, side < 0 ? Math.PI : 0, turn);
+    face.receiveShadow = true;
+    mesh.add(face);
+  }
+}
+
 function syncObjects(): void {
   const objs = sim3d.status?.objects ?? [];
   for (const [id, m] of objectMeshes) {
@@ -730,14 +826,14 @@ function syncObjects(): void {
     const at = sim3d.status!.objectPositions[k]?.[1] ?? o.pos;
     mesh.position.set(at[0], at[1], at[2]);
     if (o.rot) mesh.quaternion.set(o.rot[1], o.rot[2], o.rot[3], o.rot[0]);
+    if ((preset === OBJECT_PRESETS.card || preset === OBJECT_PRESETS.cards) && s.type === "box") printCard(mesh, s.size);
     extras.add(mesh);
     objectMeshes.set(o.id, mesh);
   });
   // Red where it does not fit.
   for (const o of objs) {
     const f = sim3d.status?.fits?.find((x) => x.id === o.id);
-    const mat = objectMeshes.get(o.id)?.material as THREE.MeshPhysicalMaterial | undefined;
-    mat?.emissive.set(f && f.overMm > 0.5 ? "#a01810" : "#000000");
+    objectMeshes.get(o.id)?.traverse((m) => ((m as THREE.Mesh).material as THREE.MeshPhysicalMaterial).emissive.set(f && f.overMm > 0.5 ? "#a01810" : "#000000"));
   }
 }
 
@@ -828,7 +924,8 @@ const span = (): number => (positions?.length ? new THREE.Box3().setFromArray(po
 let framedSpan = 0;
 
 export function frameView(preview = false): void {
-  if (!positions || positions.length === 0) return;
+  const alone = !positions?.length && bodyGroup.visible;
+  if (!positions?.length && !alone) return;
   framedSpan = span();
   const box = new THREE.Box3();
   if (preview && sim3d.info?.suspended) {
@@ -845,8 +942,14 @@ export function frameView(preview = false): void {
   }
   const closeUp = !box.isEmpty();
   if (!closeUp) {
-    box.setFromArray(positions);
+    if (alone) box.setFromObject(bodyGroup);
+    else box.setFromArray(positions!);
     for (const m of propGroup.children) box.expandByObject(m);
+    if (sim3d.info?.body) {
+      // Worn pieces close up with some body round them; a bag with the whole figure.
+      if (state.project.pieces.some((p) => p.place?.face === "body")) box.expandByVector(new THREE.Vector3(1, 1, 1).multiplyScalar(Math.max(60, 260 - span() / 4)));
+      else box.expandByObject(bodyGroup);
+    }
   }
   const c = box.getCenter(new THREE.Vector3());
   const size = box.getSize(new THREE.Vector3());
@@ -859,7 +962,7 @@ export function frameView(preview = false): void {
     ? Math.max(size.z, Math.hypot(size.x, size.y) / camera.aspect) * 0.58 / Math.tan(vHalf)
     : (r / Math.sin(Math.min(vHalf, hHalf))) * 1.1;
   controls.target.copy(c);
-  const dir = closeUp ? suspendedAngle : new THREE.Vector3(0.55, -0.75, 0.6).normalize();
+  const dir = closeUp ? suspendedAngle : bodyGroup.visible ? new THREE.Vector3(sim3d.info?.body?.turnDeg ? -0.6 : 0.5, -0.8, 0.16).normalize() : new THREE.Vector3(0.55, -0.75, 0.6).normalize();
   camera.position.copy(c).addScaledVector(dir, dist);
   camera.near = Math.max(0.5, dist / 200);
   camera.far = dist * 30;
@@ -1048,7 +1151,7 @@ export function poseNote(): string {
   const st = sim3d.status;
   if (!st || sim3d.info?.suspended) return "";
   const said = (st.fits ?? []).map((f) => f.message);
-  if (st.metrics.settled || st.sit?.verdict === "held") said.push(st.sit.message);
+  if (st.metrics.settled || st.sit?.verdict === "held" || st.sit?.verdict === "worn") said.push(st.sit.message);
   return said.join(" ");
 }
 
@@ -1076,6 +1179,21 @@ export async function putInside(what: string | { name: string; size: [number, nu
   sim3d.running = true;
   notify();
   return id;
+}
+
+/** Put a preset inside. A card goes in the slot behind the selected piece, if that is the size of one slot. */
+export async function putPreset(k: string): Promise<void> {
+  const id = selectedPieceId();
+  const b = id && computedPiece(id)?.bounds;
+  if (k === "card" && b && state.project.pieces.length > 1 && Math.max(b.max.x - b.min.x, b.max.y - b.min.y) < 130) {
+    try {
+      await putInside(k, { pieceId: id, at: { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 } });
+      return;
+    } catch {
+      // No slot behind that piece: the best one there is.
+    }
+  }
+  await putInside(k);
 }
 
 /** Drop a library object above a point (or above the middle of the piece). */
