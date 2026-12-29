@@ -40,7 +40,7 @@ test("suspended inspector omits strength estimates and dropped object loads", ()
 
 test("an active stress map cannot lock an eligible sling into Detailed physics", async () => {
   sim3d.info = sim3d.status = null;
-  state.project = { pieces: [], materials: [] };
+  state.project = { pieces: [{ id: "sling" }], materials: [] };
   const requests = [];
   globalThis.window = { __TAURI_INTERNALS__: { invoke(command, args) {
     if (command === "sim_start") {
@@ -63,4 +63,15 @@ test("an active stress map cannot lock an eligible sling into Detailed physics",
   assert.equal(sim3d.heat, false);
   setHeat(true);
   assert.equal(sim3d.heat, false);
+});
+
+test("a blank project clears the 3D window without starting a simulation", async () => {
+  sim3d.info = { suspended: false };
+  state.project = { pieces: [], materials: [] };
+  const calls = [];
+  globalThis.window = { __TAURI_INTERNALS__: { invoke: async (command) => { calls.push(command); } } };
+  await rebuild();
+  assert.equal(sim3d.error, "");
+  assert.deepEqual(calls, []);
+  assert.equal(sim3d.info, null);
 });
