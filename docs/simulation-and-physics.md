@@ -36,11 +36,20 @@ When the 3D window is visible, Hidework meshes each pattern piece into a triangu
 - **Pull / Move** (`G` or default drag on leather): drag leather with the mouse (12 mm grab radius). It stays where you leave it, marked with a dot. **Let go** releases every hold so the item settles by itself. Hold `Shift` while dragging to pull without leaving a hold. The hand eases off before the leather would tear, and it cannot push leather through the floor.
 - **Pin** (`I`): click leather to pin a point in space (like holding a handle or hanging from a hook). Click an existing pin to remove it.
 - **Hang a weight** (`W`): attach a load in grams to any point on the leather.
-- **Put inside**: place an object in the pocket nearest the point you choose, or in the roomiest one. Hidework reports whether it fits, is tight, sticks out or is too big, and by how much. Presets: `cards`, `phone`, `keys`, `notebook`, `tablet`, `bottle`, `apple`, and `kilo` (1 kg), or enter another size.
+- **Put inside**: place an object in the pocket nearest the point you choose, or in the roomiest one. Hidework reports whether it fits, is tight, sticks out or is too big, and by how much. For a card slot it gives the room between the stitching. Select a pocket first to choose its slot. Presets: `card` (one bank-size card, 85.6 x 54 mm), `cards` (five), `phone`, `keys`, `notebook`, `tablet`, `bottle`, `apple`, and `kilo` (1 kg), or enter another size.
 - **Drop objects** (`O`, or `Shift+O` to drop in the middle): drop the same objects onto the item from above.
 - **How it sits**: once the item settles, the 3D view says whether it stands, leans, slumps, falls over or lies flat, and how far it can tilt before it tips.
 - **Props**: switch scene geometry between `floor` (default), `table_edge`, `pedestal`, and `hook_bar`.
 - **Camera & ViewCube**: drag empty space or right-drag to orbit, middle-drag to pan, scroll to zoom, or click the ViewCube faces/edges/corners (`1` Front, `3` Side, `7` Top, `9` Back, `Shift+Home` Home).
+
+### Mannequin
+
+**Mannequin** in the 3D window stands a figure with the measurements you give it (seven sizes to start from, or your own). It is saved with the pattern.
+
+- **Clothing and armor**: *New piece to fit* cuts a bracer, greave, belt, collar, headband, breastplate and so on from the measurements, with lace holes along its opening, and puts it on. Any piece can be put on a part of the body: its width goes round the part and its length down it. The panel says how far each piece is open or laps over, and whether it stands off. A piece made later goes over an earlier one.
+- **Bags**: with a shoulder strap, choose how the bag is worn. It then hangs by its own strap, over the shoulder or across the body. The table gives the strap length that puts the middle of the bag at the waist, hip or thigh; click one to set it.
+
+The figure is rigid, with the arms held a little out. A light pressure (350 Pa) stands for the laces or buckles that hold a worn piece on, so it does not show that a loose piece would slide down.
 
 ### Stress map and carrying capacity
 

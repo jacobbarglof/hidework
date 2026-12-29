@@ -144,13 +144,36 @@ export interface DesignRequest {
   rect?: Rect | null;
 }
 
-export type Face = "flat" | "front" | "back" | "left" | "right" | "bottom" | "top" | "wrapSides" | "wrapAround" | "backFlap" | "handleFront" | "handleBack" | "strapSides";
+export type Face = "flat" | "front" | "back" | "left" | "right" | "bottom" | "top" | "wrapSides" | "wrapAround" | "backFlap" | "handleFront" | "handleBack" | "strapSides" | "body";
+export type BodyPart =
+  | "chest" | "back" | "waist" | "hips" | "neck" | "head" | "leftShoulder" | "rightShoulder" | "leftUpperArm" | "rightUpperArm"
+  | "leftForearm" | "rightForearm" | "leftThigh" | "rightThigh" | "leftShin" | "rightShin";
+/** How the mannequin wears a bag with a shoulder strap. */
+export type Carry = "beside" | "shoulder" | "across";
+/** A mannequin by its measurements. */
+export interface Body {
+  size: string;
+  heightMm: number;
+  neckMm: number;
+  shoulderMm: number;
+  chestMm: number;
+  waistMm: number;
+  hipsMm: number;
+  upperArmMm: number;
+  forearmMm: number;
+  wristMm: number;
+  thighMm: number;
+  calfMm: number;
+  carry?: Carry;
+}
 export interface Place {
   face: Face;
   offset?: V;
   layerMm?: number;
   spanMm?: number;
   tabMm?: number;
+  /** On the mannequin: which part. */
+  part?: BodyPart;
 }
 
 export interface Form {
@@ -199,6 +222,7 @@ export interface Project {
   thread?: string | null;
   form?: Form | null;
   laminates?: Laminate[];
+  body?: Body | null;
 }
 
 export interface Rect {

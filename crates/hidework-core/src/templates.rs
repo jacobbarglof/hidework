@@ -68,6 +68,7 @@ fn base(name: &str) -> Project {
         thread: None,
         form: None,
         laminates: vec![],
+        body: None,
     }
 }
 

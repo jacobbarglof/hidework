@@ -74,6 +74,16 @@ export function initDraw(h: Host): void {
   promptEl.className = "draw-prompt hidden";
   promptEl.setAttribute("aria-live", "polite");
   h.el.parentElement!.append(promptEl);
+  // The prompt gives way to the pointer: faint while it is under it, out of reach during a stroke.
+  window.addEventListener("mousemove", (e) => {
+    const p = promptEl!;
+    if (p.classList.contains("hidden")) return;
+    const r = p.getBoundingClientRect();
+    const over = e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
+    p.classList.toggle("under", over && !(e.target instanceof Element && e.target.closest(".dp-modes")));
+  });
+  window.addEventListener("mousedown", (e) => { if (e.target === h.el) promptEl!.classList.add("drawing"); }, { capture: true });
+  window.addEventListener("mouseup", () => promptEl!.classList.remove("drawing"), { capture: true });
   window.addEventListener("keydown", onKey, { capture: true });
   const ctrlUp = () => {
     if (!ctrlHeld) return;
@@ -218,14 +228,16 @@ function renderPrompt(): void {
   }
   const p = prompt();
   const t = typedLabel();
+  const modes = draw.shape !== "mirror" && !inProgress();
   promptEl.classList.toggle("big", simple());
   promptEl.style.setProperty("zoom", String(prefs.scale));
   promptEl.replaceChildren(
-    el("div", "dp-step", p.step),
+    // Which way it works shows on the buttons, until a shape is begun: then they give way to it.
+    ...(modes ? [] : [el("div", "dp-step", p.step)]),
     el("div", "dp-main", p.main),
     el("div", "dp-alt", p.alt),
     ...(t ? [el("div", "dp-typed", t)] : []),
-    ...(draw.shape === "mirror" ? [] : [modesRow()]),
+    ...(modes ? [modesRow()] : []),
   );
   promptEl.classList.remove("hidden");
 }
@@ -236,7 +248,7 @@ const MODE_HINT: Record<Combine, string> = {
   cut: "Cuts this shape out of the piece it overlaps.",
 };
 
-/** New piece / Add to piece / Cut from piece, as three buttons, with a line on what the choice does. */
+/** New piece / Add to piece / Cut from piece, as three buttons. */
 function modesRow(): HTMLElement {
   const row = el("div", "dp-modes", "");
   row.setAttribute("role", "radiogroup");
@@ -247,6 +259,7 @@ function modesRow(): HTMLElement {
     b.type = "button";
     b.className = `dp-mode${now === c ? " on" : ""}`;
     b.textContent = COMBINE_WORDS[c];
+    b.title = MODE_HINT[c];
     b.setAttribute("role", "radio");
     b.setAttribute("aria-checked", String(now === c));
     b.addEventListener("mousedown", (e) => {
@@ -256,9 +269,7 @@ function modesRow(): HTMLElement {
     b.addEventListener("click", () => setCombine(c));
     row.append(b);
   }
-  const wrap = el("div", "dp-modewrap", "");
-  wrap.append(row, el("div", "dp-modehint", MODE_HINT[now]));
-  return wrap;
+  return row;
 }
 
 function el(tag: string, cls: string, text: string): HTMLElement {

@@ -193,7 +193,7 @@ fn box_stitches(s: &mut Sim, cp: &ComputedPiece, pi: &PieceInfo) {
 /// Extra exposed panels, missing end seams and a form incompatible with the cut
 /// dimensions must be left to the independent cloth solver.
 pub(super) fn shell_panels<'a>(project: &'a Project, computed: &ComputedProject, spec: &SimSpec) -> Option<[&'a Piece; 4]> {
-    if !spec.interactive || !spec.pieces.is_empty() || !spec.props.is_empty() || spec.fold_angle_deg < 179.9 {
+    if !spec.interactive || project.body.is_some() || !spec.pieces.is_empty() || !spec.props.is_empty() || spec.fold_angle_deg < 179.9 {
         return None;
     }
     let f = project.form.as_ref()?;

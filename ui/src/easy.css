@@ -448,8 +448,15 @@ details.more[open] > summary {
   right: 0;
   bottom: 84px;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
+  gap: 8px;
   pointer-events: none;
+}
+
+.easy3d.cta .easy3d-btn {
+  pointer-events: auto;
 }
 
 .easy3d-cta {

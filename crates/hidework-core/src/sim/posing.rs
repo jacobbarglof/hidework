@@ -576,7 +576,8 @@ impl Sim {
 
     // ---------- putting something inside ----------
 
-    /// How far from `a` along the unit way `d` the leather is, up to `far` (m).
+    /// How far from `a` along the unit way `d` the leather is, up to `far` (m). A window cut in a
+    /// wall is still part of the wall: a card behind it is in the pocket.
     fn ray(&self, a: P3, d: P3, far: f64) -> Option<(f64, usize)> {
         let b = add(a, scale(d, far));
         let mut best: Option<(f64, usize)> = None;
@@ -584,6 +585,16 @@ impl Sim {
             if let Some(s) = segment_hits(a, b, t.map(|i| self.x[i])) {
                 if best.map_or(true, |x| s * far < x.0) {
                     best = Some((s * far, k));
+                }
+            }
+        }
+        for (k, ring) in &self.windows {
+            let mid = scale(ring.iter().fold([0.0; 3], |m, &i| add(m, self.x[i])), 1.0 / ring.len() as f64);
+            for (j, &i) in ring.iter().enumerate() {
+                if let Some(s) = segment_hits(a, b, [mid, self.x[i], self.x[ring[(j + 1) % ring.len()]]]) {
+                    if best.map_or(true, |x| s * far < x.0) {
+                        best = Some((s * far, *k));
+                    }
                 }
             }
         }
@@ -628,6 +639,39 @@ impl Sim {
         hits as f64 / (n * n) as f64
     }
 
+    /// How far from `at` (the middle of a card lying across `n`) its slot goes along `d`, up to the
+    /// stitching or a wall of leather. `half` and `beside` are the card's half sizes along `d` and `e`.
+    fn slot_end(&self, at: P3, n: P3, d: P3, half: f64, e: P3, beside: f64) -> Option<f64> {
+        let far = half + 0.06;
+        let stitches = self.welds.iter().filter(|w| w.seam).filter_map(|w| {
+            let p = sub(scale(add(w.a.pos(&self.x), w.b.pos(&self.x)), 0.5), at);
+            let s = dot(p, d);
+            (dot(p, n).abs() < 0.008 && dot(p, e).abs() < 0.6 * beside && s > 0.3 * half && s < far).then_some(s)
+        }).reduce(f64::min);
+        // (Leather that turns across the way, not a wall the card leans on.)
+        let wall = self.ray(at, d, far).filter(|&(l, t)| {
+            let p = self.tris[t].map(|i| self.x[i]);
+            l > 0.5 * half && dot(unit(cross(sub(p[1], p[0]), sub(p[2], p[0]))), d).abs() > 0.6
+        }).map(|(l, t)| l - self.half_t[self.tris[t][0]]);
+        stitches.into_iter().chain(wall).reduce(f64::min)
+    }
+
+    /// Where a card (half sizes `hu`, `hw`) near `mid` comes to rest in its slot: midway between two
+    /// rows of stitching, or clear of one.
+    fn between_stitches(&self, g: &Gap, mut mid: P3, hu: f64, hw: f64) -> P3 {
+        for (d, half, e, beside) in [(g.w, hw, g.u, hu), (g.u, hu, g.w, hw), (g.w, hw, g.u, hu)] {
+            let end = |way: f64| self.slot_end(mid, g.n, scale(d, way), half, e, beside);
+            let shift = match (end(-1.0), end(1.0)) {
+                (Some(lo), Some(hi)) => (hi - lo) / 2.0,
+                (Some(lo), None) => (half + 0.001 - lo).max(0.0),
+                (None, Some(hi)) => -(half + 0.001 - hi).max(0.0),
+                _ => 0.0,
+            };
+            mid = add(mid, scale(d, shift));
+        }
+        mid
+    }
+
     /// Put a thing inside: in the pocket behind `vertex`, or where it fits best. It goes in flat to
     /// the leather and swells to its thickness, so it opens the pocket instead of falling on it.
     pub fn put_in(&mut self, mut spec: ObjectSpec, vertex: Option<usize>) -> Result<(), String> {
@@ -644,6 +688,7 @@ impl Sim {
             Shape::Sphere { radius } => (radius / 500.0, vec![(2, 0, 1, radius / 1000.0, radius / 1000.0)]),
             Shape::Cylinder { radius, height } => (radius / 500.0, vec![(0, 1, 2, radius / 1000.0, height / 2000.0), (0, 2, 1, height / 2000.0, radius / 1000.0)]),
         };
+        let card = matches!(spec.shape, Shape::Box { .. }) && thick < 0.006;
         let mut gaps: Vec<Gap> = Vec::new();
         match vertex.filter(|&v| v < self.x.len()) {
             Some(v) => {
@@ -694,7 +739,11 @@ impl Sim {
                 continue;
             }
             most = most.max(top);
-            let mean = scale(spots.iter().fold([0.0; 3], |a, p| add(a, *p)), 1.0 / spots.len() as f64);
+            let mut mean = scale(spots.iter().fold([0.0; 3], |a, p| add(a, *p)), 1.0 / spots.len() as f64);
+            if card {
+                mean = self.between_stitches(g, mean, way.3, way.4);
+                top = self.covered(g, mean, way.3, way.4, 6);
+            }
             // A bottle stands up in a bag; a book stands on its long edge.
             let up = (if matches!(spec.shape, Shape::Cylinder { .. }) == (way.4 > way.3) { g.w } else { g.u })[2].abs();
             let score = top + 0.35 * roomy(g) + 0.05 * up;
@@ -723,6 +772,9 @@ impl Sim {
                 let shift = if lo + hi < 2.0 * need { (hi - lo) / 2.0 } else { (need - lo).max(0.0) - (need - hi).max(0.0) };
                 mid = add(mid, scale(d, shift));
             }
+        }
+        if card {
+            mid = self.between_stitches(&g, mid, hu, hw);
         }
         // Its own axes in the world: thickness across the gap, right handed.
         let mut cols = [[0.0; 3]; 3];
@@ -809,6 +861,16 @@ impl Sim {
             }
             if v.len() < 2 { None } else { percentile(v, 0.0) }
         };
+        // A card slot ends at its stitching, or where the leather folds round: how far apart those
+        // are, less the card. Below zero it is too big for the slot.
+        let thin = matches!(o.spec.shape, Shape::Box { .. }) && half[0] < 0.003;
+        let slot = |k: usize| -> Option<f64> {
+            let other = 3 - k;
+            let end = |way: f64| self.slot_end(o.pos, dir[0], scale(dir[k], way), half[k], dir[other], half[other]);
+            Some((end(1.0)? + end(-1.0)? - 2.0 * half[k]) * 1000.0)
+        };
+        let slots = if thin { [slot(1), slot(2)] } else { [None; 2] };
+        let too_big = slots.iter().flatten().fold(0.0f64, |m, s| m.max(-s));
         // Rows at an end that are open to the air stick out.
         let bare = |long: bool, k: usize| (0..N).filter(|&j| if long { beside[j][k] } else { beside[k][j] }).count() * 2 < N;
         let out = |long: bool| -> f64 {
@@ -824,17 +886,21 @@ impl Sim {
         let strain = self.strain_round(o);
         let full = Obj::new(o.spec.clone()).half()[ax[0]];
         let missing = if o.stuck { 2000.0 * (full - half[0]).max(0.0) } else { 0.0 };
-        let over_mm = (missing + if press > 0.0015 { press * 1000.0 } else { 0.0 }).max(0.0);
-        let spare_mm = [percentile(room, 0.1).map(|r| r * 1000.0), across(1), across(2)];
+        let over_mm = (missing + if press > 0.0015 { press * 1000.0 } else { 0.0 }).max(if too_big > 0.5 { too_big } else { 0.0 });
+        let least = |a: Option<f64>, b: Option<f64>| a.into_iter().chain(b.map(|s| s.max(0.0))).reduce(f64::min);
+        let spare_mm = [percentile(room, 0.1).map(|r| r * 1000.0), least(across(1), slots[0]), least(across(2), slots[1])];
         let mm = |v: f64| format!("{:.0} mm", v.max(1.0));
         let (verdict, message) = if inside < 0.12 {
             ("loose", if o.inside { format!("{name}: does not fit in there.") } else { format!("{name}: not inside.") })
+        } else if too_big > 0.5 {
+            ("tight", format!("{name}: does not fit, about {} too wide for the slot.", mm(too_big)))
         } else if missing > 0.5 {
             ("tight", format!("{name}: does not fit, about {} too thick.", mm(missing)))
         } else if over_mm > 0.0 || strain > TIGHT {
             ("tight", format!("{name}: tight fit, it stretches the leather."))
         } else if out_mm > 4.0 {
-            ("out", format!("{name}: fits, sticks out {}.", mm(out_mm)))
+            let side = spare_mm[1].into_iter().chain(spare_mm[2]).reduce(f64::min).filter(|_| thin);
+            ("out", format!("{name}: fits{}, sticks out {}.", side.map_or(String::new(), |s| format!(", {} to spare at the sides", mm(s))), mm(out_mm)))
         } else {
             let side = spare_mm[1].into_iter().chain(spare_mm[2]).fold(f64::INFINITY, f64::min);
             ("fits", if side < 1.0 { format!("{name}: fits snugly.") } else if side == f64::INFINITY { format!("{name}: fits.") } else if side < 60.0 { format!("{name}: fits, {} to spare at the sides.", mm(side)) } else { format!("{name}: fits with room to spare.") })
@@ -868,6 +934,11 @@ impl Sim {
             room = room.min((e.x * (c[1] - a.y) - e.y * (c[0] - a.x)) / e.len().max(1e-9));
         }
         s.tips_at_deg = if base.len() >= 3 { room.atan2(c[2].max(1e-4)).to_degrees().max(0.0) } else { 0.0 };
+        if let Some(m) = self.worn_note() {
+            s.verdict = "worn".into();
+            s.message = m;
+            return s;
+        }
         if !self.pins.is_empty() || !self.holds.is_empty() || self.drag.is_some() {
             s.verdict = "held".into();
             s.message = "Held in place. Let go to see how it sits.".into();
@@ -924,6 +995,37 @@ fn hull(mut p: Vec<Vec2>) -> Vec<Vec2> {
     let mut out = half(&mut p.iter());
     out.extend(half(&mut p.iter().rev()));
     out
+}
+
+/// The rims of the openings inside each piece: a triangle beside each, and its points in order.
+pub(super) fn windows(tris: &[[usize; 3]], rest: &[Vec2], piece_of: &[u32]) -> Vec<(usize, Vec<usize>)> {
+    use std::collections::BTreeMap;
+    let sides = |t: &[usize; 3]| [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])];
+    let all: std::collections::HashSet<(usize, usize)> = tris.iter().flat_map(|t| sides(t)).collect();
+    // Edges with leather on one side only, each leading to the next.
+    let mut next: BTreeMap<usize, (usize, usize)> = BTreeMap::new();
+    for (k, t) in tris.iter().enumerate() {
+        for (a, b) in sides(t).into_iter().filter(|&(a, b)| !all.contains(&(b, a))) {
+            next.insert(a, (b, k));
+        }
+    }
+    let mut rims: BTreeMap<u32, Vec<(f64, usize, Vec<usize>)>> = BTreeMap::new();
+    while let Some((&first, &(_, k))) = next.iter().next() {
+        let (mut ring, mut at) = (vec![], first);
+        while let Some((b, _)) = next.remove(&at) {
+            ring.push(at);
+            at = b;
+        }
+        if at == first && ring.len() > 2 {
+            let area = (0..ring.len()).map(|i| { let (p, q) = (rest[ring[i]], rest[ring[(i + 1) % ring.len()]]); p.x * q.y - q.x * p.y }).sum::<f64>().abs();
+            rims.entry(piece_of[first] as u32).or_default().push((area, k, ring));
+        }
+    }
+    // The largest rim of a piece is its own outline.
+    rims.into_values().flat_map(|mut v| {
+        v.sort_by(|a, b| b.0.total_cmp(&a.0));
+        v.into_iter().skip(1).map(|(_, k, ring)| (k, ring))
+    }).collect()
 }
 
 /// The unit quaternion (w, x, y, z) whose turn takes the axes to `cols` (right handed, unit).
@@ -986,6 +1088,90 @@ mod tests {
     fn cards_fit_a_card_sleeve() {
         let (_, f) = put("card-sleeve", a_box("Cards", [86.0, 54.0, 3.0], 20.0));
         assert!(f.verdict == "fits" || f.verdict == "out" && f.out_mm < 15.0, "{f:?}");
+    }
+
+    #[test]
+    fn a_card_measures_the_slot_between_its_stitches() {
+        let card = || a_box("Card", [85.6, 54.0, 0.8], 5.0);
+        // 100 mm wide, stitched up both sides.
+        let base = by_id("card-wallet").unwrap();
+        let c = crate::compute::compute(&base);
+        let xs: Vec<f64> = c.pieces[0].stitch_runs.iter().flat_map(|s| s.holes.iter().map(|h| h.x)).collect();
+        let slot = xs.iter().copied().fold(f64::MIN, f64::max) - xs.iter().copied().fold(f64::MAX, f64::min);
+        let (_, f) = put("card-wallet", card());
+        let spare = f.spare_mm[2].unwrap();
+        assert!((spare - (slot - 85.6)).abs() < 1.5, "slot {slot:.1}: {f:?}");
+        assert!(f.verdict == "fits", "{f:?}");
+        // The same wallet made too narrow for it.
+        let mut p = base.clone();
+        let k = 86.0 / 100.0;
+        for vx in p.pieces[0].vertices.iter_mut() {
+            vx.x *= k;
+        }
+        let mut s = Sim::new(&p, SimSpec { resolution: 300, ..Default::default() }).unwrap();
+        s.step(180);
+        s.put_in(card(), None).unwrap();
+        s.step(270);
+        let f = s.fits().remove(0);
+        eprintln!("narrow: {f:?}");
+        assert!(f.verdict == "tight" && f.message.contains("too wide"), "{f:?}");
+    }
+
+    #[test]
+    fn card_slots_of_the_templates_take_a_card() {
+        for id in ["card-sleeve", "card-holder", "front-pocket-wallet", "bifold", "trifold", "long-wallet"] {
+            if by_id(id).is_some() {
+                let (_, f) = put(id, a_box("Card", [85.6, 54.0, 0.8], 5.0));
+                assert!(f.verdict == "fits" || f.verdict == "out", "{id}: {f:?}");
+            } else {
+                panic!("no template {id}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_card_goes_in_the_slot_behind_the_piece_picked() {
+        for id in ["card-holder", "bifold", "front-pocket-wallet"] {
+            let p = by_id(id).unwrap();
+            let c = crate::compute::compute(&p);
+            // (A piece about the size of a card slot, as in the app; a whole liner has several.)
+            for (pc, cp) in p.pieces.iter().zip(&c.pieces).filter(|(_, c)| c.bounds.width().max(c.bounds.height()) < 130.0) {
+                let mut s = made(id);
+                let v = s.vertex_at(&pc.id, cp.bounds.center());
+                if s.put_in(a_box("Card", [85.6, 54.0, 0.8], 5.0), v).is_err() {
+                    eprintln!("{id} {}: no slot", pc.name);
+                    continue;
+                }
+                s.step(270);
+                let f = s.fits().remove(0);
+                eprintln!("{id} {} {:.0}x{:.0}: {} {:?} {:?}", pc.name, cp.bounds.width(), cp.bounds.height(), f.message, f.spare_mm, s.objects[0].pos.map(|v| (v * 1000.0).round()));
+                assert!(f.verdict == "fits" || f.verdict == "out", "{id} {}: {f:?}", pc.name);
+            }
+        }
+    }
+
+    #[test]
+    fn a_window_does_not_change_what_fits() {
+        for (id, hu, hw) in [("card-wallet", 30.0, 14.0), ("card-sleeve", 32.0, 17.0)] {
+            let mut p = by_id(id).unwrap();
+            let c = crate::compute::compute(&p).pieces[0].bounds.center();
+            let at = if id == "card-wallet" { crate::geom::v(c.x, 31.0) } else { c };
+            let outline = (0..32).map(|k| std::f64::consts::TAU * k as f64 / 32.0).map(|a| {
+                let f = |v: f64| v.signum() * v.abs().sqrt();
+                crate::geom::v(hu * f(a.cos()), hw * f(a.sin()))
+            }).collect();
+            p.pieces[0].holes.push(crate::model::Hole { id: "w".into(), center: at, diameter_mm: 2.0 * hw, label: "Window".into(), length_mm: 2.0 * hu, angle_deg: 0.0, outline });
+            let mut s = Sim::new(&p, SimSpec { resolution: 300, ..Default::default() }).unwrap();
+            s.step(180);
+            assert_eq!(s.windows.len(), 1, "{id}");
+            let cards = || a_box("Cards", [85.6, 54.0, 4.0], 25.0);
+            s.put_in(cards(), None).unwrap();
+            s.step(270);
+            let (_, plain) = put(id, cards());
+            let f = s.fits().remove(0);
+            eprintln!("{id} with a window: {f:?}");
+            assert_eq!(f.verdict, plain.verdict, "{id}: {f:?} but without the window {plain:?}");
+        }
     }
 
     #[test]

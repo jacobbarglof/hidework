@@ -5,6 +5,7 @@
   top: 10px;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
   max-width: min(640px, calc(100% - 32px));
   padding: 8px 16px 9px;
   background: var(--float-bg);
@@ -48,11 +49,6 @@
   color: var(--gold-hi);
 }
 
-.draw-prompt .dp-modewrap {
-  margin-top: 6px;
-  pointer-events: auto;
-}
-
 .draw-prompt .dp-modes {
   display: inline-flex;
   flex-wrap: wrap;
@@ -61,6 +57,22 @@
   border: 1px solid var(--line);
   border-radius: 6px;
   overflow: hidden;
+}
+
+/* Only its buttons take the mouse; a stroke can start anywhere else under it. */
+.draw-prompt .dp-modes {
+  margin-top: 5px;
+  pointer-events: auto;
+}
+
+/* The pattern shows through while the pointer is under it, and nothing is in a stroke's way. */
+.draw-prompt.under {
+  opacity: 0.22;
+}
+
+.draw-prompt.drawing,
+.draw-prompt.drawing * {
+  pointer-events: none;
 }
 
 .draw-prompt .dp-mode {
@@ -89,19 +101,9 @@
   color: var(--gold-hi);
 }
 
-.draw-prompt .dp-modehint {
-  font-size: 12px;
-  color: var(--text-soft);
-  margin-top: 2px;
-}
-
 .draw-prompt.big .dp-mode {
   font-size: 15.5px;
   padding: 4px 14px;
-}
-
-.draw-prompt.big .dp-modehint {
-  font-size: 14px;
 }
 
 .draw-prompt.big .dp-step {

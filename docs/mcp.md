@@ -1,6 +1,6 @@
 # AI Control (MCP Server Reference)
 
-Hidework ships with `hidework-mcp`, a Model Context Protocol (MCP) server over stdio (JSON-RPC 2.0, supporting protocol versions `2025-06-18`, `2025-03-26`, and `2024-11-05`) exposing **76 tools** and **4 read-only resources** for creating, editing, checking, importing, nesting, costing, simulating, and exporting leather patterns inside the live desktop app.
+Hidework ships with `hidework-mcp`, a Model Context Protocol (MCP) server over stdio (JSON-RPC 2.0, supporting protocol versions `2025-06-18`, `2025-03-26`, and `2024-11-05`) exposing **80 tools** and **4 read-only resources** for creating, editing, checking, importing, nesting, costing, simulating, and exporting leather patterns inside the live desktop app.
 
 Every mutating tool runs through the same frontend edit pipeline as user actions, so every AI edit stays visible in real time and undoable with `Ctrl+Z`.
 
@@ -66,7 +66,7 @@ Set `HIDEWORK_APP` only if `hidework.exe` is not in the same directory as `hidew
 | `hidework://templates` | `application/json` | All 52 built-in starter templates |
 | `hidework://bom` | `application/json` | Bill of materials for the open project |
 
-## Tool reference (76 tools)
+## Tool reference (80 tools)
 
 Required parameters are in **bold**. All tools except `launch_app` and `screenshot` accept optional `screenshot: boolean` (defaults to `false` on read-only tools and `true` on mutating tools).
 
@@ -161,6 +161,10 @@ Required parameters are in **bold**. All tools except `launch_app` and `screensh
 |---|---|---|---|
 | `make_bag` | **`style`**, plus optional overrides | 3D | Generate a complete 3D-arranged bag (`tote`, `boxedTote`, `messenger`, `bucket`, `zipPouch`), replacing the project. |
 | `arrange_piece` | **`pieceId`**, **`face`**, `offsetX?`, `offsetY?`, `layerMm?`, `spanMm?`, `tabMm?` | 3D | Position a piece on the 3D bag form. |
+| `mannequin` | `size?`, `carry?`, measurements in mm, `remove?` | 3D | Stand a mannequin in the 3D window; returns the strap lengths a bag needs at waist, hip and thigh, and how worn pieces fit. |
+| `wear_piece` | **`pieceId`**, **`part`** | 3D | Put a piece on a part of the mannequin, or take it off (`none`). |
+| `make_fitted_piece` | **`part`**, `lengthMm?`, `openingMm?`, `material?` | 3D | Add a piece cut to fit a part (bracer, greave, belt, collar, breastplate) and put it on. |
+| `set_strap_length` | **`lengthMm`**, `carry?` | 3D | Set the shoulder strap's length and hang the bag on the mannequin by it. |
 | `set_form` | `widthMm?`, `depthMm?`, `heightMm?`, `cornerMm?`, `round?` | 3D | Configure the 3D bag form dimensions and shape. |
 
 ### 3D simulation and fabric test (9)

@@ -31,6 +31,114 @@ pub struct Project {
     /// Pieces glued face to face (linings, stiffeners, doubled straps).
     #[serde(default)]
     pub laminates: Vec<Laminate>,
+    /// The mannequin, when there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<Body>,
+}
+
+/// A mannequin by its measurements (millimetres; girths are what a tape reads).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Body {
+    /// The size it started from (`body::sizes`).
+    pub size: String,
+    pub height_mm: f64,
+    pub neck_mm: f64,
+    /// Across the shoulders, tip to tip.
+    pub shoulder_mm: f64,
+    pub chest_mm: f64,
+    pub waist_mm: f64,
+    pub hips_mm: f64,
+    pub upper_arm_mm: f64,
+    pub forearm_mm: f64,
+    pub wrist_mm: f64,
+    pub thigh_mm: f64,
+    pub calf_mm: f64,
+    /// How it wears a bag with a shoulder strap.
+    pub carry: Carry,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Carry {
+    /// It stands behind the bag.
+    #[default]
+    Beside,
+    /// Over the shoulder on the bag's side.
+    Shoulder,
+    /// Over the other shoulder, across the body.
+    Across,
+}
+
+/// Parts of the mannequin a piece can go on. Left and right are the wearer's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BodyPart {
+    #[default]
+    Chest,
+    Back,
+    Waist,
+    Hips,
+    Neck,
+    Head,
+    LeftShoulder,
+    RightShoulder,
+    LeftUpperArm,
+    RightUpperArm,
+    LeftForearm,
+    RightForearm,
+    LeftThigh,
+    RightThigh,
+    LeftShin,
+    RightShin,
+}
+
+impl BodyPart {
+    /// The part, as in "round the left forearm".
+    pub fn name(self) -> &'static str {
+        use BodyPart::*;
+        match self {
+            Chest => "chest",
+            Back => "back",
+            Waist => "waist",
+            Hips => "hips",
+            Neck => "neck",
+            Head => "head",
+            LeftShoulder => "left shoulder",
+            RightShoulder => "right shoulder",
+            LeftUpperArm => "left upper arm",
+            RightUpperArm => "right upper arm",
+            LeftForearm => "left forearm",
+            RightForearm => "right forearm",
+            LeftThigh => "left thigh",
+            RightThigh => "right thigh",
+            LeftShin => "left shin",
+            RightShin => "right shin",
+        }
+    }
+
+    /// What a piece made for it is called.
+    pub fn piece_name(self) -> &'static str {
+        use BodyPart::*;
+        match self {
+            Chest => "Breastplate",
+            Back => "Backplate",
+            Waist => "Waist belt",
+            Hips => "Hip belt",
+            Neck => "Collar",
+            Head => "Headband",
+            LeftShoulder => "Left shoulder",
+            RightShoulder => "Right shoulder",
+            LeftUpperArm => "Left armband",
+            RightUpperArm => "Right armband",
+            LeftForearm => "Left bracer",
+            RightForearm => "Right bracer",
+            LeftThigh => "Left thigh",
+            RightThigh => "Right thigh",
+            LeftShin => "Left greave",
+            RightShin => "Right greave",
+        }
+    }
 }
 
 /// The shape pieces are arranged on in 3D: width (x), depth (y) and height (z), millimetres.
@@ -77,6 +185,8 @@ pub enum Face {
     HandleBack,
     /// A shoulder strap from one side over the top to the other. Follows the piece's x.
     StrapSides,
+    /// Round a part of the mannequin (`Place::part`). Follows the piece's x round it, y down it.
+    Body,
 }
 
 /// Where a piece sits in 3D before simulating (CLO's arrangement points).
@@ -92,6 +202,13 @@ pub struct Place {
     pub span_mm: f64,
     /// Handles and straps: length of each end lying flat on the panel (0 = 40 mm).
     pub tab_mm: f64,
+    /// On the mannequin: which part.
+    #[serde(skip_serializing_if = "is_default")]
+    pub part: BodyPart,
+}
+
+fn is_default<T: Default + PartialEq>(x: &T) -> bool {
+    *x == T::default()
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

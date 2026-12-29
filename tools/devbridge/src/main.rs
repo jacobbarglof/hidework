@@ -201,6 +201,27 @@ impl Bridge {
                 self.sim = Some(sim);
                 ok(info)
             }
+            "body_sizes" => ok(hidework_core::body::sizes()),
+            "body_mesh" => {
+                let p = project()?;
+                let mut body = arrange::body_of(&p).unwrap_or_default();
+                if arrange::dressed(&p) || arrange::strap_piece(&p).is_none() {
+                    body.carry = Default::default();
+                }
+                ok(hidework_core::body::mesh(&body))
+            }
+            "strap_lengths" => ok(arrange::strap_lengths(&project()?)),
+            "set_strap_length" => {
+                let mut pc: hidework_core::model::Piece = arg(a, "piece")?;
+                arrange::set_length(&mut pc, arg(a, "length")?);
+                ok(pc)
+            }
+            "make_fitted" => {
+                let p = project()?;
+                let material: String = arg(a, "material")?;
+                let t = p.material(&material).map_or(2.0, |m| m.thickness_mm);
+                ok(hidework_core::body::fitted(&arrange::body_of(&p).unwrap_or_default(), arg(a, "part")?, arg(a, "height")?, arg(a, "gap")?, t, &material, &arg::<String>(a, "id")?))
+            }
             "sim_stop" => {
                 self.sim = None;
                 ok(())
@@ -224,6 +245,7 @@ impl Bridge {
                     "holds": s.holds(),
                     "fits": s.fits(),
                     "sit": s.sit(),
+                    "worn": s.worn(),
                 }))
             }
             "sim_pin" => {

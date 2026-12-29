@@ -2,6 +2,7 @@
 // navigation bars, the command line, the keyboard and the shortcuts dialog are all built from
 // it, so a command's name, icon, shortcut and help are written once.
 
+import { mannequinOpen, toggleMannequin } from "./mannequin";
 import { addRect, addRegularPolygon, cancelAll, exportFile, fabDialog, mirrorSelected, newFromName, openFile, parseLen, print, rotateSelected, saveFile, setTool, setTool3d, showMcp, showTemplates, startShape, toggleSim, type ExportKind } from "./actions";
 import { LEVELS, machine, quality, qualityPref, setQualityPref, type QualityPref } from "./quality";
 import { applyProp, showBrowserTab, showLibraryTab, type PropKind } from "./browser";
@@ -33,7 +34,7 @@ import { setSmartSnap, smart } from "./smartsnap";
 import { changed, edit, notify, piece, placing, redo, setStatus, state, undo, version } from "./store";
 import type { Metal } from "./fittings";
 import type { PageSize, Units } from "./types";
-import { OBJECT_PRESETS, dropObject, frameView, letGo, needsRebuild, putInside, rebuild, resetSim, setHeat, setMetal, sim3d, viewPreset, zoom3d } from "./view3d";
+import { OBJECT_PRESETS, dropObject, frameView, letGo, needsRebuild, putInside, putPreset, rebuild, resetSim, setHeat, setMetal, sim3d, viewPreset, zoom3d } from "./view3d";
 
 export type TabId = "pattern" | "sew" | "finish" | "simulate" | "output" | "view" | "file" | "edit" | "help";
 
@@ -493,7 +494,7 @@ export const COMMANDS: Command[] = [
       ensureVisible("3d");
       const k = a[0]?.toLowerCase();
       if (k && OBJECT_PRESETS[k]) sim3d.objectPreset = k;
-      try { await putInside(sim3d.objectPreset); } catch (e) { setStatus(String(e)); }
+      try { await putPreset(sim3d.objectPreset); } catch (e) { setStatus(String(e)); }
     },
   },
   {
@@ -537,6 +538,7 @@ export const COMMANDS: Command[] = [
     help: "Add a table, pedestal or hook bar.",
     run: (a) => { const k = (a[0] ?? "").toLowerCase(); const kinds: Record<string, PropKind> = { floor: "floor", table: "table", pedestal: "pedestal", stand: "pedestal", bar: "bar", hook: "bar" }; if (kinds[k]) void applyProp(kinds[k]); else showLibraryTab("scene"); },
   },
+  { id: "mannequin", name: "Mannequin", word: "Mannequin", aliases: ["body", "dummy", "wear", "strap-length"], icon: "mannequin", tab: "simulate", group: "Scene", help: "Fit clothing, armor and bag straps on a body.", run: () => toggleMannequin(), active: () => mannequinOpen() },
   { id: "fabrictest", name: "Fabric test", short: "Fabric test", word: "FabricTest", aliases: ["drape"], icon: "fabrictest", tab: "simulate", group: "Material", help: "Test and calibrate how a leather bends.", run: () => openFabricTest(state.sel.kind === "material" ? state.sel.id : undefined) },
   { id: "fabrics", name: "Edit fabrics", short: "Fabrics", word: "Fabrics", aliases: ["materials", "leather"], icon: "fabric", tab: "simulate", group: "Material", help: "Edit the project's leathers and linings.", run: () => { const m = state.project.materials[0]; if (m) state.sel = { kind: "material", id: m.id }; showBrowserTab("fabrics"); } },
 

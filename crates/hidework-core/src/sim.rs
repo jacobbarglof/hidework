@@ -50,6 +50,7 @@ use crate::physics::{flexural_rigidity, physics_of, G};
 mod carry;
 mod layup;
 mod posing;
+mod worn; pub use worn::{BodyPose, Worn};
 mod rings;
 use posing::Obj;
 pub use posing::{Fit, Sit};
@@ -287,6 +288,8 @@ pub struct SimInfo {
     pub fasteners: usize,
     pub laminated: usize,
     pub warnings: Vec<String>,
+    /// Where the mannequin stands.
+    pub body: Option<BodyPose>,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -448,6 +451,8 @@ struct Grab {
 pub struct Sim {
     hanging: Option<suspended::Rig>,
     spec: SimSpec,
+    /// The mannequin and what is worn on it.
+    wear: worn::Wear,
     x: Vec<P3>,
     start: Vec<P3>,
     vel: Vec<P3>,
@@ -461,6 +466,8 @@ pub struct Sim {
     rest2d: Vec<Vec2>,
     piece_of: Vec<u32>,
     tris: Vec<[usize; 3]>,
+    /// Openings cut inside the pieces: a triangle beside each, and its rim.
+    windows: Vec<(usize, Vec<usize>)>,
     /// Pattern centroid of each triangle (for telling near neighbours on one piece).
     tri_c: Vec<Vec2>,
     springs: Vec<Spring>,
@@ -953,9 +960,11 @@ impl Sim {
             fasteners: 0,
             laminated: 0,
             warnings: computed.warnings.clone(),
+            body: None,
         };
         let arranged = arrange::arranged(project);
         let form = arrange::form_of(project);
+        let mut wear = worn::Wear::new(project, &computed);
         // Pieces left flat in an arranged project lie on the floor beside the form.
         let mut flat_min = v(f64::INFINITY, f64::INFINITY);
         for cp in &computed.pieces {
@@ -965,7 +974,7 @@ impl Sim {
                 }
             }
         }
-        let flat_shift = if arranged && flat_min.x.is_finite() { [form.width_mm / 2.0 + 120.0 - flat_min.x, -form.depth_mm / 2.0 - flat_min.y, 0.0] } else { [0.0; 3] };
+        let flat_shift = if arranged && flat_min.x.is_finite() { [form.width_mm / 2.0 + if wear.dressed() { 900.0 } else { 120.0 } - flat_min.x, -form.depth_mm / 2.0 - flat_min.y, 0.0] } else { [0.0; 3] };
         // Share the vertex budget by area when there are several pieces.
         let areas: Vec<f64> = computed.pieces.iter().filter(|cp| spec.pieces.is_empty() || spec.pieces.contains(&cp.id)).map(|cp| signed_area(&cp.outline).abs()).collect();
         let total_area: f64 = areas.iter().sum::<f64>().max(1.0);
@@ -1016,12 +1025,15 @@ impl Sim {
                 info.warnings.push(format!("{}: could not mesh", pc.name));
                 continue;
             }
-            let frame = arrange::frame(project, pc, cp);
+            let frame = wear.strap_frame(pc, cp).unwrap_or_else(|| arrange::frame(project, pc, cp));
             // A flap laid over the form already turns where its fold is.
             let wrapped = pc.place.as_ref().is_some_and(|p| p.face == crate::model::Face::BackFlap);
             let bender = Bender::new(cp, if wrapped { 0.0 } else { fold_deg });
             folded.insert(cp.id.clone(), !bender.is_flat());
-            let shift = if frame.is_flat() { flat_shift } else { [0.0; 3] };
+            let on_body = pc.place.as_ref().is_some_and(|p| p.face == crate::model::Face::Body);
+            wear.pieces.push(on_body);
+            // Beside a dressed mannequin, a bag stands clear of it.
+            let shift = if frame.is_flat() { flat_shift } else if wear.dressed() && !on_body { [900.0, 0.0, 12.0] } else { [0.0; 3] };
             placed.insert(cp.id.clone(), !frame.is_flat());
             use crate::model::Face;
             standing.push(pc.place.as_ref().is_some_and(|p| matches!(p.face, Face::Front | Face::Back | Face::Left | Face::Right | Face::WrapSides | Face::WrapAround | Face::BackFlap)));
@@ -1433,10 +1445,11 @@ impl Sim {
         }
         // Sit on the floor.
         let min_z = x.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
-        let lift = spec.lift_mm / 1000.0 + half_t.iter().cloned().fold(0.0, f64::max) + 0.0006 - min_z;
+        let lift = wear.lift_m().unwrap_or(spec.lift_mm / 1000.0 + half_t.iter().cloned().fold(0.0, f64::max) + 0.0006 - min_z);
         for p in x.iter_mut() {
             p[2] += lift;
         }
+        info.body = wear.stand(&x);
         let h = hs.iter().sum::<f64>() / hs.len() as f64 / 1000.0;
         // Reference stiffness of a seam (newtons per metre of gape); braces, glue and laminates
         // are fractions of it, rivets and snaps a multiple.
@@ -1856,6 +1869,7 @@ impl Sim {
             inv,
             half_t,
             friction,
+            windows: posing::windows(&tris, &rest2d, &piece_of),
             rest2d,
             piece_of,
             tris,
@@ -1878,6 +1892,7 @@ impl Sim {
             grip_ease: 1.0,
             holds: vec![],
             objects: vec![],
+            wear,
             rings,
             weights: vec![],
             edge_list: vec![],
@@ -1934,6 +1949,7 @@ impl Sim {
         } else {
             sim.factor_bending()?;
         }
+        sim.string_strap();
         Ok(sim)
     }
 
@@ -2221,6 +2237,13 @@ impl Sim {
             let d = sdf_prop(prop, p);
             if d < r {
                 let n = gradient(|q| sdf_prop(prop, q), p);
+                p = add(p, scale(n, r - d));
+                p = friction(p, self.prev[i], n, r - d, mu);
+                touched = true;
+            }
+        }
+        if let Some((d, n)) = self.wear.skin(p) {
+            if d < r {
                 p = add(p, scale(n, r - d));
                 p = friction(p, self.prev[i], n, r - d, mu);
                 touched = true;
@@ -2914,6 +2937,7 @@ impl Sim {
                 acc[i][2] -= f / self.mass[i];
             }
         }
+        self.snug(&mut acc);
         let mut s_lambda = vec![0.0; self.springs.len()];
         let mut w_lambda = vec![0.0; self.welds.len()];
         let damp = (-DAMPING * dt).exp();
@@ -2991,6 +3015,7 @@ impl Sim {
                 self.solve_springs(dt, &mut s_lambda, Some(&touched));
                 self.touched = touched;
             }
+            self.hold_strap(dt, &mut s_lambda);
             lap(5, &mut tm);
             for i in 0..n {
                 self.supported[i] = self.inv[i] > 0.0 && self.contact_cloth(i);
